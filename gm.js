@@ -206,7 +206,7 @@ function runScore() {
   G.events.filter(e => e.mine).forEach(e => { sur += e.mine.sur; pkv += e.mine.pkv; mon += e.mine.mon });
   const dT = (a.title1 - i.title1) * 100, d6 = (a.top6_1 - i.top6_1) * 100;
   const parts = [['Title odds', g.title * dT, `${pc(i.title1)} → ${pc(a.title1)}`], ['Top 6 seed odds', g.top6 * d6, `${Math.round(i.top6_1 * 100)}% → ${Math.round(a.top6_1 * 100)}%`],
-    ['Contracts (worth minus pay)', g.sur * sur / E.FIRST_M, sm(sur)], ['Draft picks', g.pick * pkv, fu(pkv) + ' firsts'], ['Money (tax and cash)', g.money * mon / E.FIRST_M, sm(mon)]];
+    ['Contracts (worth minus pay)', g.sur * sur / E.FIRST_M, sm(sur)], ['Draft picks', g.pick * pkv, fu(pkv) + ' of a first'], ['Money (tax and cash)', g.money * mon / E.FIRST_M, sm(mon)]];
   const total = parts.reduce((x, y) => x + y[1], 0);
   return { total, parts, grade: letter(total), wins0: i.m1, wins1: a.m1, league: (i.title1 - a.title0) * 100, start: a.title0 };
 }
@@ -214,12 +214,6 @@ function letter(v) { return v >= 1.5 ? 'A+' : v >= 1 ? 'A' : v >= .6 ? 'A−' : 
 const GOAL = { Buy: 'win now: title odds count most, and future value only matters as the price', Hold: 'stay flexible: title odds and future value both count', Sell: 'build for later: picks, good contracts and money count, title odds don\'t' };
 const mineOf = r => ({ sur: r.sur, pkv: r.pkv, mon: (r.taxB - r.taxA) + r.cash });
 
-// ---------- other teams' answers ----------
-function reason(r, t) {
-  const T = D.teams[t], worst = [...r.gain.parts].sort((a, b) => a[1] - b[1])[0];
-  const why = { Buy: 'they are trying to win now', Hold: 'they are holding: they want value back', Sell: 'they are selling, so they want picks and good contracts, not win-now salary' }[T.stance] || '';
-  return `${t} says no: ${why}. Biggest problem for them: ${worst[0].toLowerCase()} (${worst[2]}). They come out ${fu(r.gain.total)} firsts.`;
-}
 function counter(st) {   // smallest add from your picks that gets every other team to yes (fixes the team furthest short first)
   const me = G.team; let cur = E.clone(st); const adds = [];
   for (let round = 0; round < 3; round++) {
@@ -235,268 +229,571 @@ function counter(st) {   // smallest add from your picks that gets every other t
   return null;
 }
 
-// ---------- screens ----------
+
 async function start(t) {
   let locked = false;
   try { const txt = await (await fetch('trade_data.js', { cache: 'no-store' })).text(); localStorage.setItem(SNAP, txt.slice(txt.indexOf('=') + 1).trim().replace(/;$/, '')); locked = true } catch (e) { }
-  G = { team: t, began: D.asof, date: D.asof, seed: String(Date.now()), events: [], offers: [], done: false, locked }; save(); location.reload();
-}
-function pickScreen() {
-  const opts = E.TEAMS.map(t => { const T = D.teams[t]; return `<option value="${t}">${t} · ${esc(NM[t])} (${T.w}-${T.l}, ${T.stance.toLowerCase()})</option>` }).join('');
-  $('#gm').innerHTML = `<section class="card"><div class="ch"><h2>Pick your team</h2></div><div class="cb">
-<p class="note" style="margin-top:0">You take over one team on ${fmtD(D.asof)} with real rosters, contracts, picks and cap rules, locked in as of today so later data can't change your run. Trade, sign and waive, then advance the calendar a week at a time to the deadline (${fmtD(D.deadline)}). The other 29 teams make their own deals as the weeks go by. Every move is final, and you're graded on your team's own goal.</p>
-<div class="filters"><select class="jump" id="gm-t" aria-label="Team">${opts}</select><button class="btn pri" type="button" id="gm-go">Take over</button></div></div></section>`;
-  $('#gm-go').onclick = () => { $('#gm-go').disabled = true; start($('#gm-t').value) };
-}
-function report() {
-  const t = G.team, T = D.teams[t], tp = (T.tpe || []).filter(x => x.amount > 0.5), left = Math.max(0, days(G.date, DEADLINE));
-  return `<section class="card"><div class="ch"><h2>${esc(NM[t])}</h2>${window.GM_PUBLIC ? '' : `<a class="note" href="teams/${t}.html" style="color:var(--accent)">Full DSCO console (today's data)</a>`}</div><div class="cb">
-<div class="feed">
-<div class="fi"><span class="dt">Date</span><span><b>${fmtD(G.date)}</b> · ${left ? `${left} days to the deadline (${fmtD(DEADLINE)})` : 'deadline passed: no more trades'}. Data locked as of ${fmtD(G.began)}${G.locked ? '' : ' (this browser could not save a copy, so a refresh may change it)'}.</span></div>
-<div class="fi"><span class="dt">Record</span><span>${T0.w}-${T0.l} when you took over, net ${f1(T0.net)} per 100 (looks say ${f1(T0.xnet)}). Projected ${T0.wins} wins then.</span></div>
-<div class="fi"><span class="dt">Goal</span><span><b>${T0.stance}</b>: ${GOAL[T0.stance]}.</span></div>
-<div class="fi"><span class="dt">Weak spots</span><span>${T0.needs.map(n => `${esc(n.need)} (${n.rank}${[11, 12, 13].includes(n.rank % 100) ? 'th' : ['th', 'st', 'nd', 'rd'][n.rank % 10] || 'th'})`).join(', ')}</span></div>
-<div class="fi"><span class="dt">Cap</span><span>Payroll ${m1(T.pay)}, <b>${E.status(T.pay)}</b>. Tax ${m1(D.tax)}, aprons ${m1(D.a1)} and ${m1(D.a2)}.${T.hard_cap ? ` Hard capped at ${m1(T.hard_cap)}.` : ''} Roster ${T.roster} of 15.</span></div>
-<div class="fi"><span class="dt">Tools</span><span>${tp.length ? tp.map(x => `${m1(x.amount)} trade exception (${esc(x.from)})`).join('; ') + '.' : 'No usable trade exceptions.'} ${T.mle && T.mle.available > 0.5 ? `${esc(T.mle.type)}: ${m1(T.mle.available)} left.` : 'No mid-level left.'} ${T.bae > 0.5 ? `Bi-annual: ${m1(T.bae)}.` : ''} Cash left to send: ${m1(Math.max(0, D.cash_limit - cashUsed(t)))}. Firsts: ${Object.entries(T.firsts).filter(([y, n]) => n > 0).map(([y, n]) => n > 1 ? `${y} (${n})` : y).join(', ') || 'none'}.</span></div>
-</div></div></section>`;
-}
-function scoreCard(sc) {
-  const col = sc.total >= .05 ? 'var(--good)' : sc.total > -.05 ? 'var(--fg)' : 'var(--bad)', n = G.events.filter(e => !e.ai && e.kind !== 'week').length;
-  return `<section class="card"><div class="ch"><h2>${G.done ? 'Final grade' : 'Your grade so far'}</h2><span class="note">graded on your goal: ${T0.stance.toLowerCase()}</span></div><div class="cb">
-<div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap"><div style="font:700 44px/1 var(--sans);color:${col}">${sc.grade}</div>
-<div><div><b>${fu(sc.total)}</b> firsts of value, by what ${G.team} is trying to do</div><div class="note">Projected wins ${sc.wins0} → ${sc.wins1} from your ${n} move${n === 1 ? '' : 's'}</div></div></div>
-<div class="tw" style="margin-top:10px"><table><thead><tr><th style="text-align:left">Part</th><th>Without your moves → with</th><th>Counts as</th></tr></thead><tbody>
-${sc.parts.map(p => `<tr><td style="text-align:left">${p[0]}</td><td>${p[2]}</td><td>${fu(p[1])}</td></tr>`).join('')}</tbody></table></div>
-<p class="note">Title odds were ${pc(sc.start)} when you took over. Other teams' deals moved them ${sc.league >= 0 ? 'up' : 'down'} ${Math.abs(sc.league).toFixed(1)} points; that isn't graded, only what you did. C means you stood pat or broke even; B− +0.05, B +0.15, B+ +0.35, A− +0.6, A +1, A+ +1.5 firsts. ${NSIM.toLocaleString()} season simulations, same random draws every time.</p></div></section>`;
-}
-function logCard() {
-  const mine = G.events.filter(e => !e.ai && e.kind !== 'week'), league = G.events.filter(e => e.ai).slice().reverse();
-  return (mine.length ? `<section class="card"><div class="ch"><h2>Your moves</h2></div><div class="cb"><div class="feed">${mine.map(m => `<div class="fi"><span class="dt">${fmtD(m.date)}</span><span>${esc(m.text)}<br><span class="note">${esc(m.note)}</span></span></div>`).join('')}</div></div></section>` : '') +
-    (league.length ? `<section class="card"><div class="ch"><h2>Around the league</h2><span class="note">${(n => `${n} trade${n === 1 ? '' : 's'}`)(league.filter(m => m.kind === 'trade').length)}, ${(n => `${n} signing${n === 1 ? '' : 's'} and waiver${n === 1 ? '' : 's'}`)(league.filter(m => m.kind !== 'trade').length)} by other teams</span></div><div class="cb"><div class="feed" style="max-height:320px;overflow:auto">${league.map(m => `<div class="fi"><span class="dt">${fmtD(m.date)}</span><span>${esc(m.text)}</span></div>`).join('')}</div></div></section>` : '');
-}
-function offersCard() {
-  if (!G.offers || !G.offers.length) return '';
-  const rows = G.offers.map((o, i) => {
-    let res; try { res = E.evaluate(o.st) } catch (e) { return '' }
-    if (!legalAll(o.st, res)) return '';
-    const s = res[G.team].s, get = s.inP.map(p => `${p.name} (${m1(p.sal)})`).concat(s.pkIn.map(e => e.label.split(' (')[0])).join(' + ') || 'cap relief';
-    return `<div class="sug"><span><b>${o.from}</b> wants ${esc(o.player)} and offers ${esc(get)}. By your goal you come out <b style="color:${res[G.team].gain.total >= 0 ? 'var(--good)' : 'var(--bad)'}">${fu(res[G.team].gain.total)}</b> firsts.</span><span><button class="btn pri" type="button" data-oa="${i}">Accept</button> <button class="btn" type="button" data-od="${i}">Decline</button></span></div>` }).join('');
-  return rows ? `<section class="card"><div class="ch"><h2>Offers on your desk</h2><span class="note">gone when you advance the week</span></div><div class="cb"><div class="sugs">${rows}</div></div></section>` : '';
-}
-function wireOffers() {
-  document.querySelectorAll('#gm [data-oa]').forEach(b => b.onclick = () => { const o = G.offers[+b.dataset.oa]; if (!confirmBox(`Accept ${o.from}'s offer for ${o.player}? Moves are final.`)) return; G.offers.splice(+b.dataset.oa, 1); commitTrade(o.st, `Accepted ${o.from}'s offer.`) });
-  document.querySelectorAll('#gm [data-od]').forEach(b => b.onclick = () => { G.offers.splice(+b.dataset.od, 1); save(); render(true) });
+  G = { team: t, began: D.asof, date: D.asof, seed: String(Date.now()), events: [], offers: [], results: {}, done: false, locked }; save(); location.reload();
 }
 
-// trade desk
-function assetRows(t, label) {
-  const st = desk, ps = (E.PL[t] || []), ks = (D.picks[t] || []), three = st.teams.length > 2;
-  const dsel = k => three && st.sel[k] ? `<select class="jump" data-dest="${esc(k)}" style="margin-top:4px">${st.teams.filter(x => x !== t).map(x => `<option value="${x}"${(st.dest[k] || st.teams.find(y => y !== t)) === x ? ' selected' : ''}>goes to ${x}</option>`).join('')}</select>` : '';
-  const row = (k, lab, sub, dis, extra) => `<div class="fi" style="opacity:${dis ? .5 : 1}"><span class="dt"><input type="checkbox" data-k="${esc(k)}"${st.sel[k] ? ' checked' : ''}${dis ? ' disabled' : ''} aria-label="Select"></span><span>${lab}<br><span class="note">${sub}</span>${dsel(k)}${extra || ''}</span></div>`;
-  const pickExtra = q => { const k = E.key('k', q.id); if (!st.sel[k] || !q.clean) return '';
-    return `<div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap"><select class="jump" data-prot="${esc(k)}"${st.swap[k] ? ' disabled' : ''}>${E.PROT.map(n => `<option value="${n}"${(st.prot[k] || 0) === n ? ' selected' : ''}>${n ? `top ${n} protected` : 'unprotected'}</option>`).join('')}</select>
-<select class="jump" data-swap="${esc(k)}"${st.prot[k] ? ' disabled' : ''}><option value="">send the pick</option><option value="best"${st.swap[k] === 'best' ? ' selected' : ''}>swap instead: they get the better of the two</option><option value="worst"${st.swap[k] === 'worst' ? ' selected' : ''}>swap: they get the worse</option></select></div>` };
-  const cashTo = three && (st.cash[t] || 0) > 0 ? `<select class="jump" data-cto="${t}">${['', ...st.teams.filter(x => x !== t)].map(x => `<option value="${x}"${(st.cashTo[t] || '') === x ? ' selected' : ''}>${x ? 'to ' + x : 'cash goes to…'}</option>`).join('')}</select>` : '';
-  return `<h3 class="bh" style="margin:6px 0">${label}</h3>
-<div class="filters" style="margin-bottom:6px"><label class="note">Cash ($M) <input type="number" min="0" step="0.5" max="${Math.max(0, D.cash_limit - cashUsed(t)).toFixed(2)}" value="${st.cash[t] || 0}" data-cash="${t}" style="width:70px"></label>${cashTo}</div>
-<div class="feed" style="max-height:360px;overflow:auto">` +
-    ps.map(p => { const k = E.key('p', t + '~' + p.name), lock = p.elig && p.elig > st.date; return row(k, `<b>${esc(p.name)}</b> ${m1(p.sal)}${p.years > 1 ? ` · ${p.years} yrs` : ''}`, `impact ${f1(p.imp)} · ${p.mpg} mpg · worth ${sm(p.surplus)} over the deal${lock ? ` · can't be traded until ${fmtD(p.elig)}` : ''}`, lock) }).join('') +
-    ks.map(q => row(E.key('k', q.id), esc(q.label), `worth ${q.value.toFixed(2)} firsts${q.frozen ? ' · frozen' : ''}`, q.frozen, pickExtra(q))).join('') + '</div>';
+// ---------- styles for the tabbed layout (injected once; works on the DSCO site and the public War Room page) ----------
+(function () {
+  if (document.getElementById('gx-css')) return;
+  const s = document.createElement('style'); s.id = 'gx-css';
+  s.textContent = `
+.pagehead{display:none}
+.gx{--o:var(--accent,#ff8a3d);--gd:var(--gold,#f5c96a);--pn:var(--panel,#0f1729);--ln:var(--line,#1f2b45);--l2:var(--line2,#172138);font-size:14px}
+.gx *{box-sizing:border-box}
+.gx-sub{font-size:12.5px;color:var(--muted)}
+.gx .pos{color:var(--good)}.gx .neg{color:var(--bad)}
+.gx-top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:14px 16px;border:1px solid var(--ln);border-radius:16px;background:linear-gradient(135deg,rgba(255,138,61,.14),rgba(110,168,255,.08) 60%,transparent),var(--pn);box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.gx-id{display:flex;align-items:center;gap:12px;min-width:0}
+.gx-id b{display:block;font:800 19px/1.15 var(--sans)}.gx-id span{font-size:12.5px;color:var(--muted)}
+.gx-logo{display:inline-grid;place-items:center;flex:none;width:46px;height:46px;border-radius:12px;background:rgba(255,138,61,.16);color:#ffb27a;font:800 13px/1 var(--sans);letter-spacing:.02em;box-shadow:inset 0 0 0 1.5px rgba(255,138,61,.6)}
+.gx-logo.sm{width:34px;height:34px;border-radius:9px;font-size:10.5px;background:rgba(255,255,255,.07);color:var(--fg);box-shadow:inset 0 0 0 1px var(--ln)}
+.gx-logo.xs{width:28px;height:20px;border-radius:5px;font-size:9.5px;background:rgba(255,255,255,.07);color:var(--fg);box-shadow:inset 0 0 0 1px var(--ln);vertical-align:middle}
+.gx-logo.own{background:linear-gradient(160deg,#f5c96a,#c9962f);color:#1a1404}.gx-logo.lg{background:rgba(110,168,255,.18);color:#bcd4ff}
+.gx-clock b{display:block;font:800 17px var(--sans)}.gx-clock span{font-size:12.5px;color:var(--muted)}
+.gx-gr{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.gx-letter{display:inline-grid;place-items:center;min-width:40px;height:40px;padding:0 6px;border-radius:10px;font:900 20px/1 var(--sans);background:rgba(255,255,255,.07);color:var(--fg)}
+.gx-letter.big{min-width:68px;height:68px;font-size:36px;border-radius:14px}
+.gx-letter.g-A{background:var(--good-bg);color:var(--good)}.gx-letter.g-B{background:rgba(110,168,255,.15);color:#9cc2ff}.gx-letter.g-D,.gx-letter.g-F{background:var(--bad-bg);color:var(--bad)}
+.gx-acts{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.gx-btn{display:inline-flex;align-items:center;gap:6px;font:700 13px/1 var(--sans);padding:10px 16px;border-radius:999px;border:1px solid var(--ln);background:rgba(255,255,255,.05);color:var(--fg);cursor:pointer;white-space:nowrap}
+.gx-btn:hover:not(:disabled){border-color:var(--muted)}.gx-btn:disabled{opacity:.45;cursor:not-allowed}
+.gx-btn.pri{background:linear-gradient(180deg,#ff9a52,#f07a2a);border-color:#f07a2a;color:#1b0e04;box-shadow:0 6px 18px rgba(255,138,61,.25)}
+.gx-btn.ghost{background:transparent}.gx-btn.sm{padding:7px 12px;font-size:12px}.gx-btn.big{padding:13px 24px;font-size:15px}
+.gx-tabs{display:flex;gap:4px;margin:14px 0 4px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--ln)}
+.gx-tabs button{font:700 14px var(--sans);color:var(--muted);background:none;border:0;border-bottom:3px solid transparent;padding:10px 14px 11px;cursor:pointer;white-space:nowrap}
+.gx-tabs button:hover{color:var(--fg)}.gx-tabs button.on{color:var(--fg);border-bottom-color:var(--o)}
+.gx-dot{font-style:normal;display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:9px;background:var(--o);color:#1b0e04;font-size:11px;margin-left:4px}
+.gx-status{min-height:18px;font-size:12.5px;color:var(--gd);padding:4px 2px}
+.gx-body{display:grid;gap:14px}
+.gx-card{background:linear-gradient(180deg,rgba(255,255,255,.025),transparent 40%),var(--pn);border:1px solid var(--ln);border-radius:16px;padding:16px;min-width:0;box-shadow:0 10px 30px rgba(0,0,0,.2)}
+.gx-ch{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:12px}
+.gx-ch h3{margin:0;font:800 16px var(--sans);letter-spacing:-.005em}
+.gx-h4{margin:16px 0 8px;font:800 13px var(--sans);text-transform:uppercase;letter-spacing:.06em;color:var(--gd)}.gx-h4 .gx-sub{text-transform:none;letter-spacing:0;font-weight:500;margin-left:6px}
+.gx-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.gx-two{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:14px;align-items:start}.gx-two>div{display:grid;gap:14px}
+.gx-home{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:14px;align-items:start}.gx-home>div{display:grid;gap:14px}
+.gx-tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.gx-tile{background:var(--pn);border:1px solid var(--ln);border-radius:14px;padding:12px 14px;min-width:0}
+.gx-tile span{display:block;font:700 11px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.gx-tile b{display:block;font:800 26px/1.15 var(--sans);margin:4px 0 2px;white-space:nowrap}.gx-tile i{font-style:normal;font-size:12px;color:var(--faint)}
+.gx-msgs{display:grid;gap:12px}
+.gx-msg{border:1px solid var(--l2);border-radius:12px;padding:14px;background:rgba(255,255,255,.02)}
+.gx-msg.offer{border-color:rgba(255,138,61,.45);box-shadow:inset 3px 0 0 var(--o)}.gx-msg.owner{box-shadow:inset 3px 0 0 var(--gd)}
+.gx-msg p{margin:8px 0 0;line-height:1.5}
+.gx-mfrom{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.gx-mfrom b{font-size:14.5px}
+.gx-tag{font:700 11px var(--sans);padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.07);color:var(--muted);white-space:nowrap}
+.gx-tag.Buy{background:var(--good-bg);color:var(--good)}.gx-tag.Sell{background:var(--bad-bg);color:var(--bad)}.gx-tag.Hold{background:var(--warn-bg);color:var(--warn)}
+.gx-chip{display:inline-block;font:600 12px var(--sans);padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid var(--ln);margin:2px 2px 0 0}
+.gx-ovr{display:inline-grid;place-items:center;flex:none;width:34px;height:28px;border-radius:7px;font:800 14px/1 var(--sans);font-variant-numeric:tabular-nums}
+.gx-ovr.e{background:linear-gradient(160deg,#f5c96a,#c9962f);color:#1a1404}.gx-ovr.g{background:rgba(79,209,139,.18);color:var(--good)}.gx-ovr.m{background:rgba(110,168,255,.15);color:#9cc2ff}.gx-ovr.l{background:rgba(255,255,255,.06);color:var(--muted)}
+.gx-pk{display:inline-grid;place-items:center;flex:none;width:34px;height:28px;border-radius:7px;font:800 11.5px/1 var(--sans);background:rgba(255,255,255,.06);color:var(--muted)}.gx-pk.r1{background:rgba(255,138,61,.18);color:var(--o)}
+.gx-list{display:grid;gap:2px}
+.gx-li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--l2)}.gx-li:last-child{border-bottom:0}
+.gx-li>span:nth-child(2){flex:1;min-width:0}.gx-li b{display:block;font-size:14px}.gx-li small,.gx-t small{display:block;font-size:12px;color:var(--muted);font-weight:400}
+.gx-feed{display:grid;gap:0}.gx-fi{display:grid;grid-template-columns:58px minmax(0,1fr);gap:10px;padding:8px 0;border-bottom:1px solid var(--l2);font-size:13px}.gx-fi:last-child{border-bottom:0}.gx-fi>span{color:var(--faint);font-size:12px}.gx-fi p{margin:0}.gx-fi small{display:block;color:var(--muted)}
+.gx-grade{display:flex;gap:14px;align-items:center;margin-bottom:10px}.gx-grade p{margin:4px 0 0}
+.gx-tw{overflow-x:auto}
+.gx-t{width:100%;border-collapse:collapse;font-size:13.5px}
+.gx-t th{font:700 11px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:6px 8px;border-bottom:1px solid var(--ln);text-align:left;white-space:nowrap}
+.gx-t td{padding:8px;border-bottom:1px solid var(--l2);vertical-align:middle;font-family:var(--sans);font-weight:400;white-space:normal;text-align:left;font-variant-numeric:tabular-nums}.gx-t td.r{white-space:nowrap}
+.gx-t .r{text-align:right}.gx-t .l{text-align:left}.gx-t tr.gone{opacity:.45}.gx-t tr.me td{background:rgba(255,138,61,.1)}.gx-t tr.cut td{border-bottom:1px dashed var(--muted)}
+.gx-sm{font-size:12.5px;color:var(--muted)}
+.gx-pr{cursor:pointer}.gx-pr:hover td{background:rgba(255,255,255,.03)}.gx-pr.on td{background:rgba(255,138,61,.08)}
+.gx-pd td{background:rgba(255,138,61,.05);padding:4px 12px 14px}.gx-pdin{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:flex-end}.gx-pdin p{margin:6px 0 0;max-width:560px;line-height:1.5}
+.gx-cap{position:relative;height:16px;border-radius:999px;background:rgba(255,255,255,.06);margin:28px 0 34px}
+.gx-capfill{position:absolute;inset:0 auto 0 0;border-radius:999px;background:linear-gradient(90deg,#4fd18b,#6ea8ff)}.gx-capfill.warm{background:linear-gradient(90deg,#6ea8ff,#f2c14e)}.gx-capfill.hot{background:linear-gradient(90deg,#f2c14e,#ff6b6b)}
+.gx-capmk{position:absolute;top:-6px;height:28px;border-left:2px dashed rgba(255,255,255,.35)}
+.gx-capmk i,.gx-capmk em{position:absolute;left:-40px;width:80px;text-align:center;font-size:10.5px;font-style:normal;white-space:nowrap}.gx-capmk i{bottom:30px;color:var(--muted);font-weight:700}.gx-capmk em{top:30px;color:var(--faint)}
+.gx-kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:13.5px}.gx-kv span{color:var(--muted)}.gx-kv b{text-align:right;font-weight:600}
+.gx-in{font:14px var(--sans);padding:9px 12px;border:1px solid var(--ln);border-radius:10px;background:#0b1222;color:var(--fg);min-width:260px}.gx-in.sm{min-width:0;width:80px;padding:6px 8px}
+.gx-dest,.gx select{font:13px var(--sans);padding:6px 8px;border:1px solid var(--ln);border-radius:8px;background:#0b1222;color:var(--fg)}
+.gx-teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+.gx-team{display:flex;align-items:center;gap:10px;text-align:left;padding:10px;border-radius:12px;border:1px solid var(--ln);background:rgba(255,255,255,.03);color:var(--fg);cursor:pointer;font:inherit}
+.gx-team:hover{border-color:var(--o);background:rgba(255,138,61,.07)}.gx-team b{display:block;font-size:13.5px}.gx-team small{font-size:12px;color:var(--muted)}
+.gx-team.Buy{box-shadow:inset 3px 0 0 var(--good)}.gx-team.Sell{box-shadow:inset 3px 0 0 var(--bad)}.gx-team.Hold{box-shadow:inset 3px 0 0 var(--warn)}
+.gx-bhead{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.gx-bhead h3{margin:0;font:800 17px var(--sans)}
+.gx-board{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1fr);gap:14px;align-items:start}
+.gx-board.n3{grid-template-columns:repeat(3,minmax(0,1fr))}.gx-board.n3 .gx-mid{grid-column:1/-1;order:9!important}
+.gx-side{background:var(--pn);border:1px solid var(--ln);border-radius:16px;overflow:hidden;min-width:0}
+.gx-sh{display:flex;align-items:center;gap:10px;padding:12px;border-bottom:1px solid var(--l2)}.gx-sh b{flex:1;font-size:14.5px}
+.gx-assets{max-height:560px;overflow:auto;padding:6px;overscroll-behavior:contain}
+.gx-asset{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px;border-radius:10px;border:1px solid transparent;background:none;color:var(--fg);cursor:pointer;font:inherit}
+.gx-asset:hover:not(:disabled){background:rgba(255,255,255,.04)}.gx-asset:disabled{opacity:.45;cursor:not-allowed}
+.gx-asset.on{background:rgba(255,138,61,.12);border-color:rgba(255,138,61,.5)}
+.gx-an{flex:1;min-width:0}.gx-an b{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gx-an small{font-size:12px;color:var(--muted)}
+.gx-add{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--ln);color:var(--muted);font-weight:800}.gx-asset.on .gx-add{background:var(--o);border-color:var(--o);color:#1b0e04}
+.gx-mid{position:sticky;top:76px}
+.gx-tray{background:linear-gradient(180deg,rgba(255,138,61,.07),transparent 50%),var(--pn);border:1px solid rgba(255,138,61,.35);border-radius:16px;padding:14px;display:grid;gap:12px}
+.gx-recv h4{margin:0 0 6px;font:800 12px var(--sans);text-transform:uppercase;letter-spacing:.06em;color:var(--gd)}
+.gx-ti{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--l2);font-size:13.5px}.gx-ti>span:nth-child(2){flex:1;min-width:0}.gx-ti small{color:var(--muted)}
+.gx-x{flex:none;width:26px;height:26px;border-radius:50%;border:1px solid var(--ln);background:none;color:var(--muted);cursor:pointer;font-size:15px;line-height:1}
+.gx-pko{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.gx-pko select,.gx-ti .gx-dest{font-size:12px;padding:4px 6px}
+.gx-legal{border-radius:12px;padding:10px 12px;font-size:13px;display:grid;gap:4px}.gx-legal.ok{background:var(--good-bg)}.gx-legal.ok b{color:var(--good)}.gx-legal.bad{background:var(--bad-bg)}.gx-legal.bad b{color:var(--bad)}
+.gx-legal span{color:var(--muted);font-size:12.5px}.gx-legal ul,.gx-bad{margin:4px 0 0;padding-left:18px;font-size:12.5px}.gx-legal li.bad,.gx-bad li{color:var(--bad)}.gx-legal li.warn{color:var(--warn)}
+.gx-ans{border:1px solid var(--l2);border-radius:12px;padding:12px}.gx-ans.me{opacity:.92}
+.gx-meter{display:grid;gap:6px}.gx-mtop{display:flex;justify-content:space-between;align-items:baseline;font:700 13.5px var(--sans)}
+.gx-mtop b{font:900 15px var(--sans)}.gx-mtop b.yes{color:var(--good)}.gx-mtop b.close{color:var(--warn)}.gx-mtop b.no{color:var(--bad)}
+.gx-mbar{position:relative;display:flex;height:12px;border-radius:999px;overflow:visible;background:rgba(255,255,255,.05)}
+.gx-mbar i{display:block;height:100%}.mz-no{width:55.9%;background:linear-gradient(90deg,rgba(255,107,107,.55),rgba(255,107,107,.25));border-radius:999px 0 0 999px}.mz-close{width:14.7%;background:rgba(242,193,78,.4)}.mz-yes{flex:1;background:linear-gradient(90deg,rgba(79,209,139,.35),rgba(79,209,139,.7));border-radius:0 999px 999px 0}
+.gx-mk{position:absolute;top:-5px;width:6px;height:22px;margin-left:-3px;border-radius:3px;background:#fff;box-shadow:0 0 0 2px #0b1222,0 0 12px rgba(255,255,255,.6);transition:left .35s cubic-bezier(.2,.8,.2,1)}
+.gx-mlab{position:relative;height:14px;font-size:11px;color:var(--faint)}.gx-mlab span{position:absolute;top:0}.gx-mlab span:nth-child(1){left:0}.gx-mlab span:nth-child(2){left:63.2%;transform:translateX(-50%)}.gx-mlab span:nth-child(3){right:0}
+.gx-whyd{margin-top:8px}.gx-whyd summary{cursor:pointer;font:700 12.5px var(--sans);color:var(--muted)}
+.gx-why-h{margin:8px 0 4px;font-weight:600;font-size:13.5px;line-height:1.45}
+.gx-why{margin:0;padding-left:0;list-style:none;display:grid;gap:6px;font-size:13px;line-height:1.45}.gx-why li{padding-left:10px;border-left:2px solid var(--ln)}.gx-why li b{margin-right:4px}
+.gx-reply{border-radius:12px;padding:12px;font-size:13.5px}.gx-reply.no{background:var(--bad-bg)}.gx-reply.close{background:var(--warn-bg)}.gx-reply p{margin:6px 0 0}
+.gx-more{border-top:1px solid var(--l2);padding-top:8px}.gx-more summary{cursor:pointer;font:700 12.5px var(--sans);color:var(--muted)}.gx-moreb{display:grid;gap:8px;margin-top:8px}
+.gx-offers{display:grid;gap:8px;margin-top:10px}
+.gx-offer{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--ln);border-radius:12px;background:rgba(255,255,255,.02)}.gx-offer>span:nth-child(2){flex:1;min-width:0}.gx-offer b{display:block;font-size:13.5px}.gx-offer small{color:var(--muted);font-size:12px}
+.gx-seg{display:inline-flex;border:1px solid var(--ln);border-radius:999px;padding:3px;gap:2px}.gx-seg button{font:700 12.5px var(--sans);padding:6px 12px;border-radius:999px;border:0;background:none;color:var(--muted);cursor:pointer}.gx-seg button.on{background:rgba(255,255,255,.1);color:var(--fg)}
+.gx-fit{display:inline-block;min-width:44px;padding:3px 6px;border-radius:6px;text-align:right;font-weight:700;background:linear-gradient(90deg,rgba(79,209,139,.3) var(--w),rgba(255,255,255,.05) var(--w))}
+.gx-sign{border:1px solid rgba(255,138,61,.45);border-radius:14px;padding:14px;margin:12px 0;background:rgba(255,138,61,.05)}
+.gx-wk{border:1px solid var(--l2);border-radius:12px;padding:10px 12px;margin-top:10px}.gx-wk.cur{border-color:rgba(255,138,61,.55);background:rgba(255,138,61,.05)}.gx-wk.after{opacity:.55}
+.gx-wkh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.gx-games{display:grid;gap:2px}
+.gx-g{display:grid;grid-template-columns:110px 34px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 0;font-size:13.5px}
+.gx-gd{color:var(--muted);font-size:12.5px}.gx-go small{display:block;color:var(--faint);font-size:11.5px}.gx-gr2{text-align:right}.gx-gr2 small{color:var(--muted)}
+.gx-g.w .gx-gr2 b{color:var(--good);font-size:15px}.gx-g.l .gx-gr2 b{color:var(--bad);font-size:15px}
+.gx-newsl{display:grid;gap:10px;max-height:640px;overflow:auto}
+.gx-news{border:1px solid var(--l2);border-radius:12px;padding:10px 12px;font-size:13.5px}.gx-news.sm{display:flex;gap:8px;align-items:center;border:0;border-bottom:1px solid var(--l2);border-radius:0;padding:6px 0;font-size:13px}
+.gx-nh{display:flex;align-items:center;gap:6px;margin-bottom:6px}.gx-nh>b{font:800 11px var(--sans);letter-spacing:.08em;color:var(--o);margin-right:4px}
+.gx-nd{color:var(--faint);font-size:12px;min-width:46px}.gx-nl{padding:2px 0}.gx-nl b{color:var(--muted);font-weight:600}
+.gx-foot{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:18px}
+.gx-pick{text-align:center;padding:18px 10px 4px}.gx-pick h2,.gx-final h2{font:900 34px/1.1 var(--sans);margin:0 0 8px}.gx-pick p{max-width:680px;margin:0 auto;color:var(--muted);line-height:1.55}
+.gx-teams.big{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.gx-final{text-align:center;padding:20px 10px}.gx-final .gx-logo{margin:0 auto 10px;width:60px;height:60px;font-size:16px}.gx-final p{color:var(--muted);max-width:620px;margin:0 auto}
+.gx-toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,30px);opacity:0;pointer-events:none;z-index:50;max-width:min(560px,92vw);padding:12px 18px;border-radius:12px;background:#1b2540;border:1px solid var(--ln);color:var(--fg);font:600 14px var(--sans);box-shadow:0 14px 40px rgba(0,0,0,.45);transition:all .25s}
+.gx-toast.good,.gx-toast.bad,.gx-toast.show{opacity:1;transform:translate(-50%,0)}.gx-toast.good{border-color:var(--good)}.gx-toast.bad{border-color:var(--bad)}
+@media (max-width:1000px){.gx-board{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.gx-board .gx-mid{grid-column:1/-1;order:9!important;position:static}.gx-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}.gx-two,.gx-home{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:640px){.gx-board,.gx-board.n3{grid-template-columns:minmax(0,1fr)}.gx-assets{max-height:340px}.gx-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.gx-acts{margin-left:0;width:100%}.gx-acts .gx-btn{flex:1;justify-content:center}.gx-g{grid-template-columns:84px 30px minmax(0,1fr) auto}.gx-in{min-width:0;width:100%}.hide-s{display:none}}
+@media (max-width:420px){.hide-xs{display:none}}
+@media (prefers-reduced-motion:reduce){.gx-mk,.gx-toast{transition:none}}
+`;
+  document.head.appendChild(s);
+})();
+
+// ---------- v3 (12/3): tabs like a franchise mode. Home, Roster, Trade, Free agents, Schedule, League ----------
+// Same engine and rules as v2. What changed is how it's shown: one job per tab, a 2K style rating, and trade answers in
+// plain words (which players, how much value) instead of a bare number in "firsts".
+const OVR = imp => Math.max(50, Math.min(99, Math.round(75 + 3 * (imp || 0))));   // impact per 100 on a familiar scale: 0 (average) = 75, +5 = 90
+const ovrCls = o => o >= 86 ? 'e' : o >= 80 ? 'g' : o >= 73 ? 'm' : 'l';
+const badge = imp => { const o = OVR(imp); return `<span class="gx-ovr ${ovrCls(o)}" title="Rating ${o}: impact ${f1(imp || 0)} per 100 possessions on a 2K style scale (75 = average)">${o}</span>` };
+const STANCE = { Buy: 'Buying', Hold: 'Holding', Sell: 'Selling' };
+const GOAL_SHORT = { Buy: 'Win now', Hold: 'Stay flexible', Sell: 'Build for later' };
+const thru = p => p.years > 1 ? `thru ${String(2026 + p.years).slice(2)}` : 'expiring';
+const shortPick = l => l.split(' (')[0].replace(/ · own$/, '');
+function worthWords(v) { v = Math.abs(v); return v < .1 ? 'about a late 2nd round pick' : v < .25 ? 'about one 2nd round pick' : v < .45 ? 'about a couple of 2nds' : v < .75 ? 'about half a first round pick' : v < 1.3 ? 'about one first round pick' : `about ${Math.round(v)} first round picks` }
+const VAL_NOTE = 'Value is counted in average first round picks: 1.0 means what a typical first is worth. Nobody has to trade a first for it to show up.';
+
+// plain reasons for one team's answer: which players, how much value, in that team's terms
+function whyLines(r, t) {
+  const me = t === G.team, who = me ? 'you' : t, g = r.gain, s = r.s, L = [];
+  const part = n => (g.parts.find(x => x[0].startsWith(n)) || [0, 0])[1];
+  const pl = a => a.map(p => `${p.name} (${OVR(p.imp)}, ${m1(p.sal)} ${thru(p)}, worth ${sm(p.surplus)} over his pay)`).join(' and ');
+  const c = part('Contracts');
+  if (Math.abs(c) >= .03 || s.inP.length || s.outP.length) {
+    const gin = s.inP.reduce((a, p) => a + p.surplus, 0), gout = s.outP.reduce((a, p) => a + p.surplus, 0);
+    const txt = !s.outP.length ? `${me ? 'You get' : `${t} gets`} ${pl(s.inP)} for no players back.` : !s.inP.length ? `${me ? 'You give' : `${t} gives`} up ${pl(s.outP)} and takes no player back.` :
+      `${me ? 'You get' : `${t} gets`} ${pl(s.inP)} and ${me ? 'give' : 'gives'} up ${pl(s.outP)}.`;
+    L.push({ v: c, k: 'Players', t: txt + (Math.abs(gin - gout) >= 1 ? ` That's ${m1(Math.abs(gin - gout))} ${gin >= gout ? 'more' : 'less'} value over pay than ${me ? 'you send' : 'it sends'} ($20M counts as one first${g.stance === 'Buy' ? '; a buyer counts this at half' : ''}).` : '') });
+  }
+  if (s.pkIn.length || s.pkOut.length) {
+    const li = s.pkIn.map(e => shortPick(e.label)), lo = s.pkOut.map(e => shortPick(e.label));
+    L.push({ v: part('Draft picks'), k: 'Picks', t: `${li.length ? `${me ? 'You get' : `${t} gets`} ${li.join(', ')}` : ''}${li.length && lo.length ? '; ' : ''}${lo.length ? `${me ? 'you give' : 'gives'} up ${lo.join(', ')}` : ''}: worth ${fu(r.pkv)} of a first${{ Sell: ', and a seller counts picks 25% extra', Buy: ', and a buyer counts picks 30% less' }[g.stance] || ''}.` });
+  }
+  const ti = part('Title'), t6 = part('Top 6');
+  if (Math.abs(ti + t6) >= .02) L.push({ v: ti + t6, k: 'Winning now', t: `Title odds ${g.parts[0][2]}, top 6 seed odds ${g.parts[1][2]}. ${{ Buy: 'This counts a lot: they are trying to win now.', Hold: 'This counts some.', Sell: 'A seller doesn\'t care about this.' }[g.stance]}`.replace('they are', me ? 'you are' : 'they are') });
+  else if (g.stance === 'Sell' && r.dNet > .3 && !me) L.push({ v: 0, k: 'Winning now', t: `${t} is selling, so getting better this season counts for nothing to them.` });
+  const mo = part('Money');
+  if (Math.abs(mo) >= .02) L.push({ v: mo, k: 'Money', t: `${sm((r.taxB - r.taxA) + r.cash)} in luxury tax saved and cash.` });
+  return L.sort((a, b) => Math.abs(b.v) - Math.abs(a.v));
 }
-function deskCard() {
-  if (!desk) return '';
+const zoneOf = v => v >= 0 ? 'yes' : v >= -E.CLOSE ? 'close' : 'no';
+function meter(v, label) {   // where a team sits between "no way" and "yes", by its own goal
+  const pos = Math.max(0, Math.min(1, (v + 1.2) / 1.7)), z = zoneOf(v);
+  return `<div class="gx-meter"><div class="gx-mtop"><span>${label}</span><b class="${z}">${{ yes: 'Yes', close: 'Close', no: 'No' }[z]}</b></div>
+<div class="gx-mbar"><i class="mz-no"></i><i class="mz-close"></i><i class="mz-yes"></i><span class="gx-mk" style="left:${(pos * 100).toFixed(1)}%"></span></div>
+<div class="gx-mlab"><span>No way</span><span>Close</span><span>Deal</span></div></div>`;
+}
+function reasonHtml(r, t) {
+  const L = whyLines(r, t), tot = r.gain.total;
+  const head = t === G.team ? `For you (${GOAL_SHORT[r.gain.stance].toLowerCase()}): ${tot >= 0 ? 'you come out ahead' : 'you come out behind'} by ${worthWords(tot)} of value (${fu(tot)}).`
+    : `${t} is ${STANCE[r.gain.stance].toLowerCase()}. ${tot >= 0 ? `It comes out ahead by ${worthWords(tot)} of value (${fu(tot)}).` : `It comes out short by ${worthWords(tot)} of value (${fu(tot)}).`}`;
+  return `<p class="gx-why-h">${head}</p><ul class="gx-why">${L.map(x => `<li><b class="${x.v > .02 ? 'pos' : x.v < -.02 ? 'neg' : ''}">${x.k} ${Math.abs(x.v) >= .005 ? fu(x.v) : ''}</b> ${esc(x.t)}</li>`).join('')}</ul>`;
+}
+
+// ---------- schedule: real games, played a week at a time ----------
+const SCHED = D.sched || [];
+const inWeek = (g, from, to) => (g[0] > from || (from === G.began && g[0] === from)) && g[0] <= to;   // the first week also plays the games on the start date (records run through the night before)
+const rating = t => D.teams[t].base.fwd + ((DA[t] || [0])[0] || 0);
+const homeWin = (a, h) => Math.min(.95, Math.max(.05, .5 + D.wpp * (rating(h) - rating(a)) + .06));
+function playGames(from, to) {   // returns a string of 1 (home won) / 0 for every league game in (from, to]
+  return SCHED.filter(g => inWeek(g, from, to)).map(g => rngf(hashStr(G.seed + g.join('')))() < homeWin(g[1], g[2]) ? '1' : '0').join('');
+}
+function applyGames(from, to, res) {
+  const gs = SCHED.filter(g => inWeek(g, from, to));
+  gs.forEach((g, i) => { if (res[i] == null) return; const hw = res[i] === '1', A = D.teams[g[1]], H = D.teams[g[2]]; if (hw) { H.w++; A.l++ } else { A.w++; H.l++ } G.results[g.join('|')] = hw ? g[2] : g[1] });
+}
+
+// ---------- shell ----------
+let tab = (() => { try { return sessionStorage.getItem('gx-tab') || 'home' } catch (e) { return 'home' } })();
+let busy = false, rosterOpen = null, faSort = 'fit', faShowSigned = false, shopOut = '';
+function setTab(t) { tab = t; try { sessionStorage.setItem('gx-tab', t) } catch (e) { } render(); window.scrollTo(0, 0) }
+const TABS = [['home', 'Home'], ['roster', 'Roster'], ['trade', 'Trade'], ['fa', 'Free agents'], ['sched', 'Schedule'], ['league', 'League']];
+function topBar(sc) {
+  const t = G.team, T = D.teams[t], left = Math.max(0, days(G.date, DEADLINE)), off = (G.offers || []).length;
+  return `<div class="gx-top"><div class="gx-id"><span class="gx-logo">${t}</span><div><b>${esc(NM[t])}</b><span>${T.w}-${T.l} · ${GOAL_SHORT[T0.stance]}</span></div></div>
+<div class="gx-clock"><b>${fmtD(G.date)}</b><span>${left ? `${left} days to the deadline` : 'Deadline passed'}</span></div>
+<div class="gx-gr" title="Your grade so far"><span class="gx-letter g-${sc.grade[0]}">${sc.grade}</span><span>grade</span></div>
+<div class="gx-acts">${left ? `<button class="gx-btn pri" type="button" data-act="week">Advance a week ▸</button><button class="gx-btn" type="button" data-act="sim">Sim to deadline</button>` : ''}<button class="gx-btn ghost" type="button" data-act="finish">${left ? 'Finish' : 'Final grade'}</button></div></div>
+<nav class="gx-tabs" role="tablist">${TABS.map(([k, l]) => `<button type="button" role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-tab="${k}">${l}${k === 'home' && off ? ` <i class="gx-dot">${off}</i>` : ''}</button>`).join('')}</nav>
+<div class="gx-status" id="gm-clock" aria-live="polite"></div>`;
+}
+const card = (title, body, extra, cls) => `<section class="gx-card ${cls || ''}"><div class="gx-ch"><h3>${title}</h3>${extra || ''}</div>${body}</section>`;
+
+// ---------- Home: your hub ----------
+function homeTab(sc) {
+  const t = G.team, T = D.teams[t], S = sims().all, mine = G.events.filter(e => !e.ai && e.kind !== 'week');
+  const weeks = G.events.filter(e => e.kind === 'week'), lw = weeks[weeks.length - 1];
+  let lastWeek = '';
+  if (lw && lw.g != null) { const gs = SCHED.filter(g => inWeek(g, lw.from, lw.date) && (g[1] === t || g[2] === t)); const w = gs.filter(g => G.results[g.join('|')] === t).length; lastWeek = `${w}-${gs.length - w}` }
+  const lgN = lw ? G.events.filter(e => e.ai && e.kind === 'trade' && e.date === lw.date).length : 0;
+  const tiles = [['Record', `${T.w}-${T.l}`, lastWeek ? `last week ${lastWeek}` : `${T0.w}-${T0.l} when you took over`], ['Projected wins', sc.wins1, sc.wins1 !== sc.wins0 ? `${sc.wins0} before your moves` : 'over 82 games'],
+    ['Title odds', pc(S.title1), `top 6 seed ${Math.round(S.top6_1 * 100)}%`], ['Payroll', m1(T.pay), E.status(T.pay)], ['Roster', `${T.roster}/15`, T.roster < 14 ? 'need 14: sign someone' : T.roster > 15 ? 'too many: waive someone' : 'legal']];
+  const msgs = [];
+  (G.offers || []).forEach((o, i) => { let res; try { res = E.evaluate(o.st) } catch (e) { return } if (!legalAll(o.st, res)) return; const s = res[t].s;
+    const get = s.inP.map(p => `${p.name} (${OVR(p.imp)})`).concat(s.pkIn.map(e => shortPick(e.label))).join(' + ') || 'cap relief';
+    msgs.push(`<div class="gx-msg offer"><div class="gx-mfrom"><span class="gx-logo sm">${o.from}</span><b>Trade offer from ${esc(NM[o.from])}</b><span class="gx-tag">expires when you advance</span></div>
+<p>They want <b>${esc(o.player)}</b> and offer <b>${esc(get)}</b>.</p>${meter(res[t].gain.total, 'Good for you?')}${reasonHtml(res[t], t)}
+<div class="gx-row"><button class="gx-btn pri" type="button" data-act="oa" data-i="${i}">Accept</button><button class="gx-btn" type="button" data-act="oopen" data-i="${i}">Open in Trade</button><button class="gx-btn ghost" type="button" data-act="od" data-i="${i}">Decline</button></div></div>`) });
+  if (lw) msgs.push(`<div class="gx-msg"><div class="gx-mfrom"><span class="gx-logo sm lg">NBA</span><b>Week recap · ${fmtD(lw.date)}</b></div><p>${lastWeek ? `${esc(NM[t])} went <b>${lastWeek}</b> this week and is now ${T.w}-${T.l}. ` : ''}${lgN ? `Around the league: <b>${lgN} trade${lgN > 1 ? 's' : ''}</b> this week.` : 'No trades around the league this week.'}</p><div class="gx-row"><button class="gx-btn" type="button" data-tab="league">League news</button><button class="gx-btn" type="button" data-tab="sched">Schedule</button></div></div>`);
+  msgs.push(`<div class="gx-msg owner"><div class="gx-mfrom"><span class="gx-logo sm own">GM</span><b>From the owner</b><span class="gx-tag">${fmtD(G.began)}</span></div>
+<p>You're running the ${esc(NM[t])} until the trade deadline on ${fmtD(DEADLINE)}. We're <b>${T0.w}-${T0.l}</b>, and the plan is to <b>${GOAL_SHORT[T0.stance].toLowerCase()}</b>. ${(g => g[0].toUpperCase() + g.slice(1))(GOAL[T0.stance].split(': ')[1])}.</p>
+<p>Our weak spots: ${T0.needs.map(n => `<span class="gx-chip">${esc(n.need)} · ${n.rank}${ord(n.rank)}</span>`).join(' ')}</p>
+<p class="gx-sub">Every move is final. The other 29 teams make their own deals each week, and a few will call you with offers.</p></div>`);
+  const fits = faList().filter(f => !f.f.signed).slice(0, 3);
+  return `<div class="gx-tiles">${tiles.map(([l, v, n]) => `<div class="gx-tile"><span>${l}</span><b>${v}</b><i>${n}</i></div>`).join('')}</div>
+<div class="gx-home"><div>${card('Inbox', `<div class="gx-msgs">${msgs.join('')}</div>`, `<span class="gx-sub">${(G.offers || []).length ? `${G.offers.length} offer${G.offers.length > 1 ? 's' : ''} waiting` : 'no offers right now'}</span>`)}</div>
+<div>${gradeCard(sc)}
+${card('Free agents who fit', `<div class="gx-list">${fits.map(x => `<div class="gx-li">${badge(x.f.imp)}<span><b>${esc(x.f.name)}</b><small>asks ${x.f.ask > x.f.full + .01 ? m1(x.f.ask) : 'the minimum'} · ${x.good.slice(0, 2).map(esc).join(', ') || 'no clear strength'}</small></span></div>`).join('') || '<p class="gx-sub">Nobody left who fits.</p>'}</div><div class="gx-row"><button class="gx-btn" type="button" data-tab="fa">Open free agency</button></div>`)}
+${mine.length ? card('Your moves', `<div class="gx-feed">${mine.slice().reverse().map(m => `<div class="gx-fi"><span>${fmtD(m.date)}</span><p>${esc(m.text)}</p></div>`).join('')}</div>`) : ''}</div></div>`;
+}
+const ord = n => [11, 12, 13].includes(n % 100) ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th';
+function gradeCard(sc) {
+  const names = { 'Title odds': 'Title odds', 'Top 6 seed odds': 'Top 6 seed odds', 'Contracts (worth minus pay)': 'Player value', 'Draft picks': 'Draft picks', 'Money (tax and cash)': 'Money' };
+  return card(G.done ? 'Final grade' : 'Your grade so far', `<div class="gx-grade"><span class="gx-letter big g-${sc.grade[0]}">${sc.grade}</span><div><b>${sc.total >= .05 ? 'Ahead' : sc.total > -.05 ? 'Even' : 'Behind'}: ${fu(sc.total)} in value</b><p class="gx-sub">Graded on your goal, ${GOAL_SHORT[T0.stance].toLowerCase()}. Only your moves count, not the league's. C means you stood pat.</p></div></div>
+<table class="gx-t"><tbody>${sc.parts.map(p => `<tr><td>${names[p[0]] || p[0]}</td><td class="r">${p[2]}</td><td class="r ${p[1] > .005 ? 'pos' : p[1] < -.005 ? 'neg' : ''}">${fu(p[1])}</td></tr>`).join('')}</tbody></table>
+<p class="gx-sub">${VAL_NOTE} Each grade compares ${NSIM.toLocaleString()} simulated seasons with and without your moves.</p>`);
+}
+
+// ---------- Roster ----------
+function strengths(sk) { const e = Object.entries(sk || {}); return { good: e.filter(([, v]) => v >= .75).sort((a, b) => b[1] - a[1]).map(x => x[0]), bad: e.filter(([, v]) => v <= .25).sort((a, b) => a[1] - b[1]).map(x => x[0]) } }
+function capBar(T) {
+  const mx = D.a2 * 1.08, pct = v => (Math.min(v, mx) / mx * 100).toFixed(1);
+  return `<div class="gx-cap"><div class="gx-capfill ${T.pay >= D.a1 ? 'hot' : T.pay >= D.tax ? 'warm' : ''}" style="width:${pct(T.pay)}%"></div>${[['Cap', D.cap], ['Tax', D.tax], ['1st apron', D.a1], ['2nd apron', D.a2]].map(([l, v]) => `<span class="gx-capmk" style="left:${pct(v)}%"><i>${l}</i><em>${m1(v)}</em></span>`).join('')}</div>`;
+}
+function rosterTab() {
+  const me = G.team, T = D.teams[me], ps = (E.PL[me] || []).slice().sort((a, b) => b.mpg - a.mpg), open = days(G.date, DEADLINE) > 0;
+  const rows = ps.map(p => {
+    const k = p.name, on = rosterOpen === k, st = strengths(p.skills), lock = p.elig && p.elig > G.date;
+    return `<tr class="gx-pr${on ? ' on' : ''}" data-act="ropen" data-n="${esc(k)}"><td>${badge(p.imp)}</td><td class="l"><b>${esc(p.name)}</b><small>${[p.pos, p.age ? Math.floor(p.age) + ' yrs' : ''].filter(Boolean).join(' · ')}</small></td><td class="r">${m1(p.sal)}<small>${thru(p)}</small></td><td class="r hide-s">${p.mpg}</td><td class="r hide-s ${p.surplus >= 0 ? 'pos' : 'neg'}">${sm(p.surplus)}</td><td class="r hide-xs">${p.tc != null ? Math.round(p.tc * 100) + '%' : ''}</td></tr>` +
+      (on ? `<tr class="gx-pd"><td colspan="6"><div class="gx-pdin"><div><p><b>Good at:</b> ${st.good.map(esc).join(', ') || 'nothing stands out'}<br><b>Weak at:</b> ${st.bad.map(esc).join(', ') || 'nothing stands out'}</p>
+<p class="gx-sub">Impact ${f1(p.imp)} per 100 possessions. Worth ${sm(p.surplus)} more than his pay over the deal (what players like him get paid minus his salary). ${p.tc != null ? `${Math.round(p.tc * 100)}% chance he's traded by the deadline in real life.` : ''}${lock ? ` Can't be traded until ${fmtD(p.elig)}.` : ''}</p></div>
+<div class="gx-row">${open && !lock ? `<button class="gx-btn pri" type="button" data-act="shop" data-n="${esc(k)}">Shop him: find offers</button>` : ''}<button class="gx-btn ghost" type="button" data-act="waive" data-n="${esc(k)}">Waive</button></div></div>${shopOut && rosterOpen === k ? `<div id="gm-shopme">${shopOut}</div>` : ''}</td></tr>` : '')
+  }).join('');
+  const tp = (T.tpe || []).filter(x => x.amount > 0.5), fr = Object.entries(T.firsts).filter(([, n]) => n > 0);
+  return `<div class="gx-two">${card('Roster', `<div class="gx-tw"><table class="gx-t gx-roster"><thead><tr><th>Rtg</th><th class="l">Player</th><th class="r">Salary</th><th class="r hide-s">MPG</th><th class="r hide-s">Value over pay</th><th class="r hide-xs">Trade chance</th></tr></thead><tbody>${rows}</tbody></table></div><p class="gx-sub">Tap a player for strengths, offers and waiving. Rating = impact on a 2K style scale (75 is average).</p>`, `<span class="gx-sub">${T.roster} of 15</span>`)}
+<div>${card('Cap sheet', `${capBar(T)}<div class="gx-kv"><span>Payroll</span><b>${m1(T.pay)}</b><span>Status</span><b>${E.status(T.pay)}</b>${T.hard_cap ? `<span>Hard cap</span><b>${m1(T.hard_cap)}</b>` : ''}<span>Mid-level left</span><b>${T.mle && T.mle.available > .5 ? m1(T.mle.available) : 'none'}</b><span>Trade exceptions</span><b>${tp.map(x => m1(x.amount)).join(', ') || 'none'}</b><span>Cash left to send</span><b>${m1(Math.max(0, D.cash_limit - cashUsed(me)))}</b><span>Own firsts</span><b>${fr.map(([y, n]) => n > 1 ? `${y} (${n})` : y).join(', ') || 'none'}</b></div>`)}
+${card('Picks', `<div class="gx-list">${(D.picks[me] || []).map(q => `<div class="gx-li"><span class="gx-pk ${q.rd === 1 ? 'r1' : ''}">${q.rd === 1 ? '1st' : '2nd'}</span><span><b>${esc(shortPick(q.label))}</b><small>worth ${q.value.toFixed(2)} of a first${q.frozen ? ' · frozen' : ''}</small></span></div>`).join('')}</div>`)}</div></div>`;
+}
+async function shopHim(name) {
+  const me = G.team, p = E.findP(me, name); shopOut = '<p class="gx-sub">Calling around…</p>'; render(true);
+  await new Promise(r => setTimeout(r, 30));
+  const found = [];
+  for (const b of buyersFor(p).concat(E.TEAMS.filter(t => t !== me && D.teams[t].stance === 'Buy')).filter((t, i, a) => a.indexOf(t) === i).slice(0, 6)) {
+    const T = D.teams[b], d = E.findDeals(b, p, T.stance === 'Buy' && T.buy_level === 'firsts', true).find(x => E.okFor(x.r, b));
+    if (d) { const st = E.clone(d.st); st.date = G.date; st.cashTo = {}; const r = E.evaluate(st); if (legalAll(st, r)) found.push({ b, st, r }) }
+    if (found.length >= 3) break;
+  }
+  shopOut = found.length ? `<div class="gx-offers">${found.map((o, i) => { const s = o.r[me].s, get = s.inP.map(x => `${x.name} (${OVR(x.imp)})`).concat(s.pkIn.map(e => shortPick(e.label))).join(' + ') || 'cap relief';
+    return `<div class="gx-offer"><span class="gx-logo sm">${o.b}</span><span><b>${esc(get)}</b><small>${o.r[me].gain.total >= 0 ? 'good for you' : 'costs you'} ${fu(o.r[me].gain.total)} · ${o.b} would say yes</small></span><button class="gx-btn" type="button" data-act="shopload" data-i="${i}">Put on the table</button></div>` }).join('')}</div>` : `<p class="gx-sub">Nobody has a legal offer that works for them right now.</p>`;
+  window.__shop = found; render(true);
+}
+
+// ---------- Trade ----------
+function tradeTab() {
+  if (days(G.date, DEADLINE) <= 0) return card('Trade', '<p class="gx-sub">The deadline has passed. No more trades this season.</p>');
+  return desk ? tradeBoard() : partnerPicker();
+}
+function partnerPicker() {
+  const me = G.team, all = D.players.filter(p => !p.dead && p.sal > 0 && p.team !== me).sort((a, b) => (b.tc || 0) - (a.tc || 0));
+  const grp = s => E.TEAMS.filter(t => t !== me && D.teams[t].stance === s).sort((a, b) => (D.teams[b].w - D.teams[b].l) - (D.teams[a].w - D.teams[a].l));
+  return `${card('Find a deal for a player', `<div class="gx-row"><input class="gx-in" id="gm-q" list="gm-list" placeholder="Type a player (most likely to move first)"><datalist id="gm-list">${all.map(p => `<option value="${esc(p.name)} (${p.team})">`).join('')}</datalist>
+<label class="gx-sub"><input type="checkbox" id="gm-f"${T0.stance === 'Buy' && T0.buy_level === 'firsts' ? ' checked' : ''}> Allow my firsts</label><button class="gx-btn pri" type="button" data-act="find">Find packages</button></div><div id="gm-shopout"></div>`)}
+${card('Or pick a trade partner', ['Sell', 'Hold', 'Buy'].map(s => `<h4 class="gx-h4">${STANCE[s]} <span class="gx-sub">${{ Sell: 'want picks and young players on good contracts', Hold: 'want fair value back', Buy: 'pay for players who help now' }[s]}</span></h4>
+<div class="gx-teams">${grp(s).map(t => `<button class="gx-team ${s}" type="button" data-act="partner" data-t="${t}"><span class="gx-logo sm">${t}</span><span><b>${esc(NM[t])}</b><small>${D.teams[t].w}-${D.teams[t].l}</small></span></button>`).join('')}</div>`).join(''))}`;
+}
+function assetList(t) {
+  const st = desk, ps = E.PL[t] || [], ks = D.picks[t] || [];
+  const row = (k, html, dis) => `<button type="button" class="gx-asset${st.sel[k] ? ' on' : ''}" data-act="tog" data-k="${esc(k)}"${dis ? ' disabled' : ''}>${html}<span class="gx-add">${st.sel[k] ? '✓' : '+'}</span></button>`;
+  return ps.map(p => { const k = E.key('p', t + '~' + p.name), lock = p.elig && p.elig > st.date;
+    return row(k, `${badge(p.imp)}<span class="gx-an"><b>${esc(p.name)}</b><small>${m1(p.sal)} ${thru(p)}${lock ? ` · locked until ${fmtD(p.elig)}` : ` · ${p.mpg} mpg`}</small></span>`, lock) }).join('') +
+    ks.map(q => row(E.key('k', q.id), `<span class="gx-pk ${q.rd === 1 ? 'r1' : ''}">${q.rd === 1 ? '1st' : '2nd'}</span><span class="gx-an"><b>${esc(shortPick(q.label))}</b><small>worth ${q.value.toFixed(2)} of a first${q.frozen ? ' · frozen' : ''}</small></span>`, q.frozen)).join('');
+}
+function trayItems(res, t) {   // what team t receives
+  const s = res[t].s, three = desk.teams.length > 2;
+  const it = s.inP.map(p => { const k = E.key('p', p.team + '~' + p.name); return `<div class="gx-ti">${badge(p.imp)}<span>${esc(p.name)} <small>${m1(p.sal)}</small>${three ? destSel(k) : ''}</span><button type="button" class="gx-x" data-act="tog" data-k="${esc(k)}" aria-label="Remove">×</button></div>` })
+    .concat(s.pkIn.map(e => { const k = e.k, q = e.p; return `<div class="gx-ti"><span class="gx-pk ${q.rd === 1 ? 'r1' : ''}">${q.rd === 1 ? '1st' : '2nd'}</span><span>${esc(shortPick(e.label))}${e.label.match(/ \(top \d+ protected\)| swap/) ? ` <small>${esc(e.kind === 'swap' ? 'swap' : e.label.match(/top \d+ protected/)[0])}</small>` : ''}${three ? destSel(k) : ''}${q.clean ? `<span class="gx-pko"><select data-prot="${esc(k)}"${desk.swap[k] ? ' disabled' : ''}>${E.PROT.map(n => `<option value="${n}"${(desk.prot[k] || 0) === n ? ' selected' : ''}>${n ? `top ${n} protected` : 'unprotected'}</option>`).join('')}</select><select data-swap="${esc(k)}"${desk.prot[k] ? ' disabled' : ''}><option value="">send the pick</option><option value="best"${desk.swap[k] === 'best' ? ' selected' : ''}>swap: better of the two</option><option value="worst"${desk.swap[k] === 'worst' ? ' selected' : ''}>swap: worse of the two</option></select></span>` : ''}</span><button type="button" class="gx-x" data-act="tog" data-k="${esc(k)}" aria-label="Remove">×</button></div>` }))
+    .concat(s.cashIn ? [`<div class="gx-ti"><span class="gx-pk">$</span><span>${m1(s.cashIn)} cash</span></div>`] : []);
+  return it.join('') || '<p class="gx-sub">Nothing yet</p>';
+}
+function destSel(k) { return `<select class="gx-dest" data-dest="${esc(k)}">${desk.teams.filter(x => x !== (k[0] === 'p' ? k.slice(2).split('~')[0] : E.PK[k.slice(2)].owner)).map(x => `<option value="${x}"${(desk.dest[k] || desk.teams.find(y => y !== (k[0] === 'p' ? k.slice(2).split('~')[0] : E.PK[k.slice(2)].owner))) === x ? ' selected' : ''}>to ${x}</option>`).join('')}</select>` }
+function tradeBoard() {
   desk.date = G.date;
-  const me = G.team, others = desk.teams.filter(t => t !== me), res = E.evaluate(desk), r = res[me], any = Object.keys(desk.sel).length || Object.values(desk.cash).some(v => v > 0);
-  const tpes = (D.teams[me].tpe || []).map((x, i) => [x, i]).filter(([x]) => x.amount > 0.5);
-  const rules = [...desk.teams.flatMap(t => res[t].R.map(x => [t, x])).filter(([, x]) => x.kind !== 'info' || /exception|absorb|conveys|Swap/.test(x.txt)), ...extraRules(desk, res).map(([t, txt]) => [t, { kind: 'bad', txt }])];
+  const me = G.team, others = desk.teams.filter(t => t !== me), res = E.evaluate(desk), any = Object.keys(desk.sel).length || Object.values(desk.cash).some(v => v > 0);
   const legal = legalAll(desk, res);
-  return `<section class="card"><div class="ch"><h2>Trade desk: ${desk.teams.join(', ')}</h2><span>${desk.teams.length < 3 ? `<select class="jump" id="gm-add3"><option value="">Add a third team…</option>${E.TEAMS.filter(t => !desk.teams.includes(t)).map(t => `<option value="${t}">${t}</option>`).join('')}</select>` : '<button class="btn" type="button" id="gm-drop3">Back to two teams</button>'} <button class="btn" type="button" id="gm-close">Close</button></span></div><div class="cb">
-<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px">${desk.teams.map(t => `<div>${assetRows(t, t === me ? 'You send' : `${t} sends`)}</div>`).join('')}</div>
-${tpes.length ? `<div class="filters" style="margin-top:8px"><label class="note">Take a player into a trade exception: <select class="jump" id="gm-tpe"><option value="-1">Don't use one</option>${tpes.map(([x, i]) => `<option value="${i}"${desk.tpe[me] === i ? ' selected' : ''}>${m1(x.amount)} (${esc(x.from)})</option>`).join('')}</select></label></div>` : ''}
-${any ? `<div style="margin-top:10px"><b>Rules:</b> ${legal ? '<span style="color:var(--good)">legal for every team</span>' : '<span style="color:var(--bad)">not legal yet</span>'}
-${rules.length ? `<ul style="margin:6px 0 0;padding-left:18px">${rules.map(([t, x]) => `<li style="color:${x.kind === 'bad' ? 'var(--bad)' : x.kind === 'warn' ? 'var(--warn)' : 'inherit'}">${t ? t + ': ' : ''}${x.txt}</li>`).join('')}</ul>` : ''}
-<p style="margin:8px 0 0">Your side, by your goal: <b style="color:${r.gain.total >= 0 ? 'var(--good)' : 'var(--bad)'}">${fu(r.gain.total)} firsts</b> <span class="note">(${r.gain.parts.filter(p => Math.abs(p[1]) >= .005).map(p => `${p[0].toLowerCase()} ${fu(p[1])}`).join(', ') || 'nothing yet'})</span>. ${others.join(' and ')} answer${others.length > 1 ? '' : 's'} when you offer.</p>
-<div class="filters" style="margin-top:8px"><button class="btn pri" type="button" id="gm-offer"${legal ? '' : ' disabled'}>Offer this trade</button></div></div>` : '<p class="note">Tick what each side sends.</p>'}
-<div id="gm-answer"></div></div></section>`;
+  const bad = [...desk.teams.flatMap(t => res[t].R.filter(x => x.kind !== 'info').map(x => [t, x])), ...extraRules(desk, res).map(([t, txt]) => [t, { kind: 'bad', txt }])];
+  const sal = t => `${m1(res[t].s.out)} out, ${m1(res[t].s.inc)} in`;
+  const tpes = (D.teams[me].tpe || []).map((x, i) => [x, i]).filter(([x]) => x.amount > 0.5);
+  const more = `<details class="gx-more"${G.moreOpen ? ' open' : ''}><summary>More options: cash, a third team${tpes.length ? ', trade exception' : ''}</summary><div class="gx-moreb">
+${desk.teams.map(t => `<label class="gx-sub">${t} sends cash ($M) <input class="gx-in sm" type="number" min="0" step="0.5" max="${Math.max(0, D.cash_limit - cashUsed(t)).toFixed(2)}" value="${desk.cash[t] || 0}" data-cash="${t}"></label>${desk.teams.length > 2 && (desk.cash[t] || 0) > 0 ? `<select class="gx-dest" data-cto="${t}">${['', ...desk.teams.filter(x => x !== t)].map(x => `<option value="${x}"${(desk.cashTo[t] || '') === x ? ' selected' : ''}>${x ? 'to ' + x : 'cash goes to…'}</option>`).join('')}</select>` : ''}`).join('')}
+${desk.teams.length < 3 ? `<select class="gx-dest" data-act="add3" id="gm-add3"><option value="">Add a third team…</option>${E.TEAMS.filter(t => !desk.teams.includes(t)).map(t => `<option value="${t}">${t} · ${esc(NM[t])}</option>`).join('')}</select>` : `<button class="gx-btn ghost" type="button" data-act="drop3">Back to two teams</button>`}
+${tpes.length ? `<label class="gx-sub">Take a player into a trade exception <select class="gx-dest" id="gm-tpe"><option value="-1">Don't use one</option>${tpes.map(([x, i]) => `<option value="${i}"${desk.tpe[me] === i ? ' selected' : ''}>${m1(x.amount)} (${esc(x.from)})</option>`).join('')}</select></label>` : ''}
+<p class="gx-sub">Picks you add show protection and swap options in the middle column.</p></div></details>`;
+  const tray = `<div class="gx-tray">
+${desk.teams.map(t => `<div class="gx-recv"><h4>${t === me ? 'You get' : `${t} gets`}</h4>${trayItems(res, t)}</div>`).join('')}
+${any ? `<div class="gx-legal ${legal ? 'ok' : 'bad'}"><b>${legal ? '✓ Legal under the cap rules' : '✕ Not legal yet'}</b><span>${desk.teams.map(t => `${t}: ${sal(t)}`).join(' · ')}</span>${bad.length ? `<ul>${bad.map(([t, x]) => `<li class="${x.kind}">${t ? t + ': ' : ''}${x.txt}</li>`).join('')}</ul>` : ''}</div>
+${others.map(t => `<div class="gx-ans">${meter(res[t].gain.total, `Would ${t} do it?`)}<details class="gx-whyd"${G.whyOpen !== false ? ' open' : ''}><summary>Why</summary>${reasonHtml(res[t], t)}</details></div>`).join('')}
+<div class="gx-ans me">${meter(res[me].gain.total, 'Good for you?')}<details class="gx-whyd"><summary>Why</summary>${reasonHtml(res[me], me)}</details></div>
+<div class="gx-row"><button class="gx-btn pri big" type="button" data-act="propose"${legal ? '' : ' disabled'}>Propose trade</button><button class="gx-btn ghost" type="button" data-act="clear">Clear</button></div>` : '<p class="gx-sub">Tap players and picks on either side to build a deal.</p>'}
+<div id="gm-answer">${G.answer || ''}</div>${more}</div>`;
+  return `<div class="gx-bhead"><button class="gx-btn ghost" type="button" data-act="close">← All teams</button><h3>${desk.teams.map(t => esc(NM[t])).join(' · ')}</h3></div>
+<div class="gx-board n${desk.teams.length}">${desk.teams.map((t, i) => `<div class="gx-side" style="order:${i === 0 ? 0 : i + 1}"><div class="gx-sh"><span class="gx-logo sm">${t}</span><b>${t === me ? 'Your team' : esc(NM[t])}</b><span class="gx-tag ${D.teams[t].stance}">${STANCE[D.teams[t].stance]}</span></div><div class="gx-assets" data-keep="as-${t}">${assetList(t)}</div></div>`).join('')}<div class="gx-mid" style="order:1">${tray}</div></div>`;
 }
-function wireDesk() {
-  if (!desk) return;
-  const re = () => render(true);
-  $('#gm-close').onclick = () => { desk = null; render(true) };
-  const a3 = $('#gm-add3'); if (a3) a3.onchange = () => { if (a3.value) { desk.teams.push(a3.value); re() } };
-  const d3 = $('#gm-drop3'); if (d3) d3.onclick = () => { const t = desk.teams.pop(); Object.keys(desk.sel).forEach(k => { if (k.startsWith('p:' + t + '~') || (k[0] === 'k' && E.PK[k.slice(2)].owner === t)) delete desk.sel[k] }); desk.dest = {}; desk.cashTo = {}; delete desk.cash[t]; re() };
-  document.querySelectorAll('#gm [data-k]').forEach(c => c.onchange = () => { const k = c.dataset.k; if (c.checked) desk.sel[k] = 1; else { delete desk.sel[k]; delete desk.prot[k]; delete desk.swap[k]; delete desk.dest[k] } re() });
-  document.querySelectorAll('#gm [data-dest]').forEach(s => s.onchange = () => { desk.dest[s.dataset.dest] = s.value; re() });
-  document.querySelectorAll('#gm [data-prot]').forEach(s => s.onchange = () => { const v = +s.value; if (v) desk.prot[s.dataset.prot] = v; else delete desk.prot[s.dataset.prot]; re() });
-  document.querySelectorAll('#gm [data-swap]').forEach(s => s.onchange = () => { if (s.value) desk.swap[s.dataset.swap] = s.value; else delete desk.swap[s.dataset.swap]; re() });
-  document.querySelectorAll('#gm [data-cash]').forEach(s => s.onchange = () => { const v = Math.max(0, +s.value || 0); if (v) desk.cash[s.dataset.cash] = v; else delete desk.cash[s.dataset.cash]; re() });
-  document.querySelectorAll('#gm [data-cto]').forEach(s => s.onchange = () => { if (s.value) desk.cashTo[s.dataset.cto] = s.value; else delete desk.cashTo[s.dataset.cto]; re() });
-  const tp = $('#gm-tpe'); if (tp) tp.onchange = () => { const v = +tp.value; if (v < 0) delete desk.tpe[G.team]; else desk.tpe[G.team] = v; re() };
-  const of = $('#gm-offer'); if (of) of.onclick = () => offer(desk);
+function offer(st) {
+  const me = G.team, res = E.evaluate(st), others = st.teams.filter(t => t !== me), no = others.filter(t => !E.okFor(res, t));
+  if (!no.length) { G.answer = ''; commitTrade(st, `${others.join(' and ')} said yes.`); toast(`Deal done: ${describeTrade(st, res)}`, 'good'); return }
+  const far = no.filter(t => res[t].gain.total < -E.CLOSE);
+  if (!far.length) {
+    const c = counter(st);
+    if (c) { window.__counter = c; G.answer = `<div class="gx-reply close"><b>${no.join(' and ')} counter${no.length > 1 ? '' : 's'}:</b> "Add ${esc(c.add)} and we have a deal."<p class="gx-sub">With it: ${others.map(t => `${t} ${fu(c.r[t].gain.total)}`).join(', ')}, you ${fu(c.r[me].gain.total)} by your goal.</p><div class="gx-row"><button class="gx-btn pri" type="button" data-act="acc">Accept the counter</button><button class="gx-btn ghost" type="button" data-act="dec">Keep working</button></div></div>`; render(true); return }
+    G.answer = `<div class="gx-reply close"><b>${no.join(' and ')}: "We're close, but not there."</b><p class="gx-sub">No single pick from your side gets it done. Try a better pick or a player.</p></div>`; render(true); return;
+  }
+  G.answer = far.map(t => `<div class="gx-reply no"><b>${esc(NM[t])}: "No thanks."</b>${reasonHtml(res[t], t)}<p><b>To get a yes:</b> add ${worthWords(res[t].gain.total).replace('about ', 'about ')} of value for ${t}${{ Sell: ' (picks or young players on cheap deals work best for a seller)', Buy: ' (players who help now work best for a buyer)', Hold: '' }[D.teams[t].stance]}, or ask for less back. Within a couple of 2nds they'll counter.</p><p class="gx-sub">${VAL_NOTE}</p></div>`).join(''); render(true);
 }
 function commitTrade(st, how) {
   st = E.clone(st); st.date = G.date; st.cashTo = st.cashTo || {};
   const before = E.evaluate(st), me = G.team, others = st.teams.filter(t => t !== me);
   applyTrade(st, false);
-  G.events.push({ kind: 'trade', st, date: G.date, text: describeTrade(st, before), note: `${how} On paper ${f1(before[me].dNet)} per 100 for you. ${others.map(t => `${t} ${fu(before[t].gain.total)}`).join(', ')}, you ${fu(before[me].gain.total)} (firsts, each by its own goal).`, mine: mineOf(before[me]) });
-  desk = null; save(); render();
-}
-function offer(st) {
-  const me = G.team, res = E.evaluate(st), others = st.teams.filter(t => t !== me), box = $('#gm-answer');
-  const no = others.filter(t => !E.okFor(res, t));
-  if (!no.length) { commitTrade(st, `${others.join(' and ')} said yes.`); return }
-  const far = no.filter(t => res[t].gain.total < -E.CLOSE);
-  if (!far.length) {
-    const c = counter(st);
-    if (c) {
-      box.innerHTML = `<div style="margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:6px"><b>${no.join(' and ')} counter${no.length > 1 ? '' : 's'}:</b> "Add ${esc(c.add)} and we have a deal." With it: ${others.map(t => `${t} ${fu(c.r[t].gain.total)}`).join(', ')}, you ${fu(c.r[me].gain.total)} firsts by your goal.
-<div class="filters" style="margin-top:8px"><button class="btn pri" type="button" id="gm-acc">Accept the counter</button><button class="btn" type="button" id="gm-dec">Keep working</button></div></div>`;
-      $('#gm-acc').onclick = () => commitTrade(c.st, `${no.join(' and ')} countered (add ${c.add}) and you accepted.`);
-      $('#gm-dec').onclick = () => { box.innerHTML = '' };
-      return;
-    }
-    box.innerHTML = `<p style="margin-top:10px;color:var(--warn)">${no.join(' and ')} ${no.length > 1 ? 'are' : 'is'} close but no pick from your side gets it done. Try adding a player or a better pick.</p>`;
-    return;
-  }
-  box.innerHTML = far.map(t => `<p style="margin-top:10px;color:var(--bad)">${reason(res[t], t)}</p>`).join('');
+  G.events.push({ kind: 'trade', st, date: G.date, text: describeTrade(st, before), note: `${how} On paper ${f1(before[me].dNet)} per 100 for you. ${others.map(t => `${t} ${fu(before[t].gain.total)}`).join(', ')}, you ${fu(before[me].gain.total)} in value, each by its own goal.`, mine: mineOf(before[me]) });
+  desk = null; G.answer = ''; save(); render();
 }
 
-// shop for a player
-function shopCard() {
-  const me = G.team, all = D.players.filter(p => !p.dead && p.sal > 0 && p.team !== me).sort((a, b) => (b.tc || 0) - (a.tc || 0));
-  return `<section class="card"><div class="ch"><h2>Shop for a player</h2><span class="note">packages from your roster the other team would say yes to</span></div><div class="cb">
-<div class="filters"><input id="gm-q" list="gm-list" placeholder="Type a player (most likely to be traded first)" style="min-width:240px"><datalist id="gm-list">${all.map(p => `<option value="${esc(p.name)} (${p.team})">`).join('')}</datalist>
-<label class="note"><input type="checkbox" id="gm-f"${T0.stance === 'Buy' && T0.buy_level === 'firsts' ? ' checked' : ''}> Allow firsts</label><button class="btn" type="button" id="gm-shop">Find packages</button>
-<span class="note">or</span><select class="jump" id="gm-p" aria-label="Open a blank trade with"><option value="">Open a trade with…</option>${E.TEAMS.filter(t => t !== me).map(t => `<option value="${t}">${t} · ${esc(NM[t])} (${D.teams[t].stance.toLowerCase()})</option>`).join('')}</select></div><div id="gm-shopout"></div></div></section>`;
+// ---------- Free agents: the open market ----------
+function faList() {
+  const w = [3, 2, 1], nd = T0.needs;
+  return D.fa.filter(f => faShowSigned || !f.signed).map(f => { let a = 0, b = 0; nd.forEach((n, i) => { if (f.skills && f.skills[n.need] != null) { a += w[i] * f.skills[n.need]; b += w[i] } }); const st = strengths(f.skills); return { f, fit: b ? a / b : 0, good: st.good, bad: st.bad } })
+    .sort((x, y) => faSort === 'fit' ? (!!x.f.signed - !!y.f.signed) || (y.fit * (1 + Math.max(0, y.f.imp) / 3) - x.fit * (1 + Math.max(0, x.f.imp) / 3)) : faSort === 'price' ? x.f.ask - y.f.ask : y.f.imp - x.f.imp);
 }
-function wireShop() {
-  const me = G.team;
-  $('#gm-p').onchange = e => { if (e.target.value) { desk = blankSt(me, e.target.value); render(); $('#gm-desk').scrollIntoView({ behavior: 'smooth' }) } };
-  $('#gm-shop').onclick = () => {
-    const m = $('#gm-q').value.match(/^(.*) \(([A-Z]{3})\)$/), out = $('#gm-shopout'), tgt = m && E.findP(m[2], m[1]);
-    if (!tgt) { out.innerHTML = '<p class="note">Pick a player from the list.</p>'; return }
-    out.innerHTML = '<p class="note">Searching…</p>';
-    setTimeout(() => {
-      const ds = E.findDeals(me, tgt, $('#gm-f').checked).filter(d => d.st.date <= G.date && legalAll(d.st, d.r));
-      if (!ds.length) { out.innerHTML = `<p class="note">No legal package gets ${tgt.team} to a yes${$('#gm-f').checked ? '' : ' without firsts (try allowing them)'}. ${tgt.elig && tgt.elig > G.date ? `He can't be traded until ${fmtD(tgt.elig)}. ` : ''}You can still build one by hand.</p>`; return }
-      out.innerHTML = '<div class="sugs">' + ds.map((d, i) => { const s = d.r[me].s; const send = s.outP.map(p => `${p.name} (${m1(p.sal)})`).concat(s.pkOut.map(e => e.label.split(' (')[0])).join(' + ') || 'nothing (into your trade exception)';
-        return `<div class="sug"><span><b>Option ${i + 1}:</b> ${esc(send)}. ${tgt.team} ${fu(d.r[tgt.team].gain.total)}, you ${fu(d.r[me].gain.total)} firsts by your goal.</span><button class="btn" type="button" data-o="${i}">Put on the desk</button></div>` }).join('') + '</div>';
-      out.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { desk = Object.assign(blankSt(me, tgt.team), E.clone(ds[+b.dataset.o].st)); desk.cashTo = desk.cashTo || {}; render(); $('#gm-desk').scrollIntoView({ behavior: 'smooth' }) });
-    }, 20);
-  };
-}
-
-// roster and free agents
-let signing = null;
-function rosterCard() {
-  const me = G.team, T = D.teams[me], ps = (E.PL[me] || []).slice().sort((a, b) => b.mpg - a.mpg);
-  const fa = D.fa.filter(f => !f.signed).slice(0, 15);
+function faTab() {
+  const me = G.team, T = D.teams[me], L = faList();
   let form = '';
   if (signing) {
     const f = D.fa.find(x => x.name === signing.name), ways = signWays(me, f), c = signCheck(me, f, signing.how, signing.salary);
-    form = `<div style="margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:6px"><b>Offer to ${esc(f.name)}</b> <span class="note">(he wants ${f.ask > f.full + .01 ? m1(f.ask) + ' a year' : 'the minimum'})</span>
-<div class="filters" style="margin-top:6px"><select class="jump" id="gm-how">${ways.map(([k, l]) => `<option value="${k}"${signing.how === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>
-<label class="note">Salary ($M a year) <input type="number" id="gm-sal" step="0.1" min="0" value="${signing.salary}" style="width:80px"${signing.how === 'min' ? ' disabled' : ''}></label>
-<label class="note">Years <select class="jump" id="gm-yrs">${[1, 2, 3, 4].filter(y => (signing.how !== 'min' && signing.how !== 'bae') || y <= 2).map(y => `<option${signing.years === y ? ' selected' : ''}>${y}</option>`).join('')}</select></label>
-<button class="btn pri" type="button" id="gm-sgo"${c.R.length ? ' disabled' : ''}>Make the offer</button><button class="btn" type="button" id="gm-sx">Cancel</button></div>
-<p class="note" style="margin:6px 0 0">Counts ${m1(c.hit)} on this season's cap (prorated). Payroll after: ${m1(c.after)}.${c.hard && !(T.hard_cap && T.hard_cap <= c.hard) ? ` Hard caps you at ${m1(c.hard)} for the season.` : ''}</p>
-${c.R.length ? `<ul style="margin:6px 0 0;padding-left:18px;color:var(--bad)">${c.R.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<div id="gm-smsg"></div></div>`;
+    form = `<div class="gx-sign" id="gm-signbox"><div class="gx-sh">${badge(f.imp)}<b>Offer to ${esc(f.name)}</b><span class="gx-sub">he wants ${f.ask > f.full + .01 ? m1(f.ask) + ' a year' : 'the minimum'}</span></div>
+<div class="gx-row"><select class="gx-dest" id="gm-how">${ways.map(([k, l]) => `<option value="${k}"${signing.how === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>
+<label class="gx-sub">Salary ($M a year) <input class="gx-in sm" type="number" id="gm-sal" step="0.1" min="0" value="${signing.salary}"${signing.how === 'min' ? ' disabled' : ''}></label>
+<label class="gx-sub">Years <select class="gx-dest" id="gm-yrs">${[1, 2, 3, 4].filter(y => (signing.how !== 'min' && signing.how !== 'bae') || y <= 2).map(y => `<option${signing.years === y ? ' selected' : ''}>${y}</option>`).join('')}</select></label></div>
+<p class="gx-sub">Counts ${m1(c.hit)} on this season's cap (prorated). Payroll after: ${m1(c.after)}.${c.hard && !(T.hard_cap && T.hard_cap <= c.hard) ? ` Hard caps you at ${m1(c.hard)} for the season.` : ''}</p>
+${c.R.length ? `<ul class="gx-bad">${c.R.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<div class="gx-row"><button class="gx-btn pri" type="button" data-act="sgo"${c.R.length ? ' disabled' : ''}>Make the offer</button><button class="gx-btn ghost" type="button" data-act="sx">Cancel</button></div><div id="gm-smsg"></div></div>`;
   }
-  return `<section class="card"><div class="ch"><h2>Roster and free agents</h2><span class="note">${T.roster} of 15 · payroll ${m1(T.pay)} · ${E.status(T.pay)}</span></div><div class="cb">
-<div class="tw"><table><thead><tr><th style="text-align:left">Player</th><th>Salary</th><th>Impact</th><th>MPG</th><th></th></tr></thead><tbody>
-${ps.map(p => `<tr><td style="text-align:left">${esc(p.name)}</td><td>${m1(p.sal)}</td><td>${f1(p.imp)}</td><td>${p.mpg}</td><td><button class="btn" type="button" data-w="${esc(p.name)}">Waive</button></td></tr>`).join('')}</tbody></table></div>
-<h3 class="bh" style="margin:12px 0 6px">Free agents</h3>${form}
-<div class="tw"><table><thead><tr><th style="text-align:left">Player</th><th>Age</th><th>Asks</th><th>Impact</th><th></th></tr></thead><tbody>
-${fa.map(f => `<tr><td style="text-align:left">${esc(f.name)}${f.rated ? '' : ' <span class="note">(no NBA rating)</span>'}</td><td>${f.age ?? ''}</td><td>${f.ask > f.full + .01 ? m1(f.ask) : 'minimum'}</td><td>${f1(f.imp)}</td><td><button class="btn" type="button" data-s="${esc(f.name)}"${T.roster >= 15 ? ' disabled title="Roster is full"' : ''}>Offer</button></td></tr>`).join('')}</tbody></table></div>
-<p class="note">Free agents ask the minimum plus about $4M per point of impact above +0.25 (still unsigned in December means the market didn't pay more). Waived players stay on your cap. New signings play ${SIGN_MPG} minutes a night and can't be traded for 90 days.</p><div id="gm-rmsg"></div></div></section>`;
+  return card('Free agency', `<p class="gx-sub" style="margin-top:0">Everyone still unsigned. Players who are still out there in December mostly take the minimum; better ones ask more and need your mid-level, bi-annual or cap room. Fit is how well he covers your weak spots (${T0.needs.map(n => esc(n.need).toLowerCase()).join(', ')}).</p>
+<div class="gx-row"><span class="gx-seg">${[['fit', 'Best fit'], ['rating', 'Rating'], ['price', 'Cheapest']].map(([k, l]) => `<button type="button" class="${faSort === k ? 'on' : ''}" data-act="fasort" data-s="${k}">${l}</button>`).join('')}</span><label class="gx-sub"><input type="checkbox" data-act="fasigned"${faShowSigned ? ' checked' : ''}> Show players who signed</label><span class="gx-sub">Roster ${T.roster} of 15</span></div>${form}
+<div class="gx-tw"><table class="gx-t"><thead><tr><th>Rtg</th><th class="l">Player</th><th class="r">Age</th><th class="r">Asks</th><th class="r">Fit</th><th class="l hide-s">Good at</th><th></th></tr></thead><tbody>
+${L.map(x => { const f = x.f; return `<tr class="${f.signed ? 'gone' : ''}"><td>${badge(f.imp)}</td><td class="l"><b>${esc(f.name)}</b><small>${f.rated ? `${f.yos || 0} yrs in the league` : 'no NBA rating yet'}</small></td><td class="r">${f.age ?? ''}</td><td class="r">${f.ask > f.full + .01 ? m1(f.ask) : 'min'}</td><td class="r"><span class="gx-fit" style="--w:${Math.round(x.fit * 100)}%">${Math.round(x.fit * 100)}</span></td><td class="l hide-s gx-sm">${x.good.slice(0, 2).map(esc).join(', ')}</td><td class="r">${f.signed ? `<span class="gx-tag">signed, ${f.signed}</span>` : `<button class="gx-btn sm" type="button" data-act="sopen" data-n="${esc(f.name)}"${T.roster >= 15 ? ' disabled title="Roster is full: waive someone first"' : ''}>Offer</button>`}</td></tr>` }).join('')}</tbody></table></div>
+<p class="gx-sub">Asking price: the minimum plus about $4M a year per point of impact above +0.25. New signings play ${SIGN_MPG} minutes a night and can't be traded for 90 days. Waived players stay on your cap.</p>`, `<span class="gx-sub">${D.fa.filter(f => !f.signed).length} unsigned</span>`);
 }
-function wireRoster() {
-  const me = G.team, T = D.teams[me];
-  document.querySelectorAll('#gm [data-w]').forEach(b => b.onclick = () => {
-    const p = E.findP(me, b.dataset.w), w = waiveInfo(p);
-    if (!confirmBox(`Waive ${p.name}? His ${m1(p.sal)} stays on your cap, and you lose ${f1(-w.dNet)} per 100 of play. Moves are final.`)) return;
-    applyWaive(me, p.name);
-    G.events.push({ kind: 'waive', name: p.name, date: G.date, text: `Waived ${p.name} (${m1(p.sal)} stays on the cap).`, note: `${f1(w.dNet)} per 100 on paper. Contract value ${sm(w.sur)}: you still pay him and get nothing back.`, mine: { sur: w.sur, pkv: 0, mon: 0 } });
-    save(); render(true);
-  });
-  document.querySelectorAll('#gm [data-s]').forEach(b => b.onclick = () => { const f = D.fa.find(x => x.name === b.dataset.s); const ways = signWays(me, f); const how = f.ask > f.full + .01 ? (ways.find(w => w[0] !== 'min') || ways[0])[0] : 'min'; signing = { name: f.name, how, salary: how === 'min' ? f.full : f.ask, years: 1 }; render(true) });
-  if (!signing) return;
-  const f = D.fa.find(x => x.name === signing.name);
-  $('#gm-how').onchange = e => { signing.how = e.target.value; if (signing.how === 'min') { signing.salary = f.full; signing.years = Math.min(signing.years, 2) } else if (signing.salary < f.ask) signing.salary = f.ask; if (signing.how === 'bae') signing.years = Math.min(signing.years, 2); render(true) };
-  $('#gm-sal').onchange = e => { signing.salary = Math.max(0, +e.target.value || 0); render(true) };
-  $('#gm-yrs').onchange = e => { signing.years = +e.target.value; render(true) };
-  $('#gm-sx').onclick = () => { signing = null; render(true) };
-  $('#gm-sgo').onclick = () => {
-    if (signing.how !== 'min' && signing.salary < f.ask - 1e-9) { $('#gm-smsg').innerHTML = `<p style="color:var(--bad)">${esc(f.name)} turns it down: he wants ${m1(f.ask)} a year.</p>`; return }
-    if (signing.how === 'min' && f.ask > f.full + .01) { $('#gm-smsg').innerHTML = `<p style="color:var(--bad)">${esc(f.name)} turns down the minimum: he wants ${m1(f.ask)} a year.</p>`; return }
-    if (!confirmBox(`Sign ${f.name}: ${m1(signing.salary)} a year for ${signing.years} year${signing.years > 1 ? 's' : ''}? Moves are final.`)) return;
-    const taxB = E.tax(T.pay - D.tax, false), ev = { kind: 'sign', name: f.name, how: signing.how, salary: signing.salary, years: signing.years, date: G.date };
-    const mleType = (T.mle || {}).type, { p, c } = applySign(me, ev), taxA = E.tax(T.pay - D.tax, false);
-    const via = { min: 'a minimum deal', mle: `the ${mleType}`, bae: 'the bi-annual exception', room: 'cap room' }[signing.how];
-    ev.text = `Signed ${f.name} with ${via}: ${m1(signing.salary)} a year, ${signing.years} year${signing.years > 1 ? 's' : ''} (${m1(c.hit)} on this season's cap).`;
-    ev.note = `${f1(f.imp * E.share(p))} per 100 on paper${taxA > taxB ? `, adds ${m1(taxA - taxB)} of luxury tax` : ''}${p.surplus < -0.05 ? `, paid ${sm(-p.surplus)} more than he asked` : ''}${c.hard && T.hard_cap === c.hard ? `. Hard capped at ${m1(c.hard)}` : ''}.`;
-    ev.mine = { sur: p.surplus, pkv: 0, mon: taxB - taxA };
-    G.events.push(ev); signing = null; save(); render(true);
-  };
+
+// ---------- Schedule ----------
+function schedTab() {
+  const t = G.team, T = D.teams[t], mine = SCHED.filter(g => g[1] === t || g[2] === t);
+  if (!SCHED.length) return card('Schedule', '<p class="gx-sub">This run was started before the schedule was added. Start a new run to play the games out week by week.</p>');
+  const wk = [], start = G.began; let d = start;
+  while (d < '2027-03-01') { const e = addDays(d, 7), to = d < DEADLINE && e > DEADLINE ? DEADLINE : e; wk.push([d, to]); d = to }
+  const rows = wk.map(([a, b]) => {
+    const gs = mine.filter(g => inWeek(g, a, b)); if (!gs.length) return '';
+    const cur = G.date >= a && G.date < b, after = a >= DEADLINE;
+    const w = gs.filter(g => G.results[g.join('|')] === t).length, played = gs.filter(g => G.results[g.join('|')]).length;
+    return `<div class="gx-wk${cur ? ' cur' : ''}${after ? ' after' : ''}"><div class="gx-wkh"><b>${fmtD(a === G.began ? a : addDays(a, 1))} to ${fmtD(b)}</b>${cur ? '<span class="gx-tag Buy">this week</span>' : ''}${played ? `<span class="gx-sub">${w}-${played - w}</span>` : ''}${b === DEADLINE ? '<span class="gx-tag Sell">trade deadline</span>' : ''}</div>
+<div class="gx-games">${gs.map(g => { const home = g[2] === t, opp = home ? g[1] : g[2], O = D.teams[opp], r = G.results[g.join('|')], pw = home ? homeWin(g[1], g[2]) : 1 - homeWin(g[1], g[2]);
+      return `<div class="gx-g${r ? (r === t ? ' w' : ' l') : ''}"><span class="gx-gd">${new Date(g[0] + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</span><span class="gx-logo sm">${opp}</span><span class="gx-go">${home ? 'vs' : '@'} ${esc(NM[opp])}<small>${O.w}-${O.l}</small></span><span class="gx-gr2">${r ? `<b>${r === t ? 'W' : 'L'}</b>` : after ? '<small>after the deadline</small>' : `<small>${Math.round(pw * 100)}% to win</small>`}</span></div>` }).join('')}</div></div>`;
+  }).join('');
+  return `<div class="gx-two">${card('Schedule', `<p class="gx-sub" style="margin-top:0">The real 2026-27 schedule. Each time you advance, the week's games are played out with every team's current rating, including the trades you and the league have made. Win chances use the same model as the grade.</p>${rows}`, `<span class="gx-sub">${T.w}-${T.l}</span>`)}
+<div>${card('Standings', standings(D.teams[t].conf, true))}</div></div>`;
 }
-function confirmBox(msg) { return window.confirm(msg) }
-function alertBox(msg) { const b = $('#gm-rmsg'); if (b) { b.innerHTML = `<p style="color:var(--bad)">${esc(msg)}</p>`; b.scrollIntoView({ behavior: 'smooth', block: 'center' }) } }
+
+// ---------- League ----------
+function standings(conf, compact) {
+  const ts = E.TEAMS.filter(t => D.teams[t].conf === conf).sort((a, b) => (D.teams[b].w / Math.max(1, D.teams[b].w + D.teams[b].l)) - (D.teams[a].w / Math.max(1, D.teams[a].w + D.teams[a].l)) || D.teams[b].w - D.teams[a].w);
+  const top = D.teams[ts[0]], gb = t => ((top.w - D.teams[t].w) + (D.teams[t].l - top.l)) / 2;
+  return `<table class="gx-t"><thead><tr><th class="r">#</th><th class="l">${conf}</th><th class="r">W-L</th><th class="r">GB</th>${compact ? '' : '<th class="l hide-s">Plan</th>'}</tr></thead><tbody>${ts.map((t, i) => `<tr class="${t === G.team ? 'me' : ''}${i === 5 || i === 9 ? ' cut' : ''}"><td class="r">${i + 1}</td><td class="l"><span class="gx-logo xs">${t}</span> ${compact ? t : esc(NM[t])}</td><td class="r">${D.teams[t].w}-${D.teams[t].l}</td><td class="r">${gb(t) ? gb(t).toFixed(1) : '—'}</td>${compact ? '' : `<td class="l hide-s"><span class="gx-tag ${D.teams[t].stance}">${STANCE[D.teams[t].stance]}</span></td>`}</tr>`).join('')}</tbody></table>`;
+}
+function newsItem(m) {
+  if (m.kind !== 'trade') return `<div class="gx-news sm"><span class="gx-nd">${fmtD(m.date)}</span><span class="gx-logo xs">${m.team}</span><span>${esc(m.text.replace(/^[A-Z]{3} /, ''))}</span></div>`;
+  const parts = m.text.split('; ').map(x => x.match(/^([A-Z]{3}) gets (.*)$/)).filter(Boolean);
+  return `<div class="gx-news"><div class="gx-nh"><span class="gx-nd">${fmtD(m.date)}</span><b>TRADE</b>${parts.map(p => `<span class="gx-logo xs">${p[1]}</span>`).join('<span class="gx-sub">⇄</span>')}</div>${parts.map(p => `<div class="gx-nl"><b>${p[1]} gets</b> ${esc(p[2])}</div>`).join('')}</div>`;
+}
+function leagueTab() {
+  const lg = G.events.filter(e => e.ai).slice().reverse(), trades = lg.filter(e => e.kind === 'trade'), other = lg.filter(e => e.kind !== 'trade');
+  const block = D.players.filter(p => !p.dead && p.team !== G.team && (p.tc || 0) > 0 && !(p.elig && p.elig > G.date)).sort((a, b) => b.tc - a.tc).slice(0, 12);
+  const open = days(G.date, DEADLINE) > 0;
+  return `<div class="gx-two">${card('Trade news', trades.length ? `<div class="gx-newsl">${trades.map(newsItem).join('')}</div>` : `<p class="gx-sub">No trades yet. Teams start dealing as the weeks go by, and most deals come close to the deadline.</p>`, `<span class="gx-sub">${trades.length} trade${trades.length === 1 ? '' : 's'}</span>`)}
+<div>${card('On the block', `<p class="gx-sub" style="margin-top:0">Players most likely to be traded by the deadline, and who wants them.</p><div class="gx-list">${block.map(p => `<div class="gx-li">${badge(p.imp)}<span><b>${esc(p.name)}</b><small>${p.team} · ${m1(p.sal)} ${thru(p)} · ${Math.round(p.tc * 100)}% to move${(D.want[p.name] || []).length ? ` · fits ${(D.want[p.name] || []).slice(0, 3).map(x => x.team).join(', ')}` : ''}</small></span>${open ? `<button class="gx-btn sm" type="button" data-act="bid" data-t="${p.team}" data-n="${esc(p.name)}">Make an offer</button>` : ''}</div>`).join('')}</div>`)}
+${other.length ? card('Signings and waivers', `<div class="gx-newsl">${other.slice(0, 30).map(newsItem).join('')}</div>`) : ''}</div></div>
+<div class="gx-two">${card('East', standings('East'))}${card('West', standings('West'))}</div>`;
+}
 
 // ---------- the calendar ----------
 async function advance(toDeadline) {
-  document.querySelectorAll('#gm button').forEach(b => b.disabled = true);
+  if (busy) return; busy = true; document.querySelectorAll('#gm button').forEach(b => b.disabled = true);
   const msg = $('#gm-clock');
   do {
     const from = G.date, to = [addDays(from, 7), DEADLINE].sort()[0];
     const offers = await leagueWeek(from, to, s => { if (msg) msg.textContent = `${fmtD(to)}: ${s}` });
-    G.date = to; D.asof = to; G.offers = toDeadline ? [] : offers;
-    G.events.push({ kind: 'week', date: to });
+    const g = playGames(from, to); applyGames(from, to, g);
+    G.date = to; D.asof = to; G.offers = toDeadline ? [] : offers; G.answer = '';
+    G.events.push({ kind: 'week', date: to, from, g });
     save();
   } while (toDeadline && G.date < DEADLINE);
-  render();
+  busy = false; desk = desk ? Object.assign(desk, { date: G.date }) : null; tab = toDeadline ? 'home' : tab; render();
 }
-function clockCard() {
-  const left = Math.max(0, days(G.date, DEADLINE));
-  return `<section class="card"><div class="cb" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>${fmtD(G.date)}</b><span class="note">${left ? `${left} days to the deadline` : 'Deadline passed'}</span>
-${left ? `<button class="btn pri" type="button" id="gm-week">Advance a week</button><button class="btn" type="button" id="gm-dl">Sim to the deadline</button>` : ''}
-<button class="btn" type="button" id="gm-end">${left ? 'Finish now' : 'Finish: final grade'}</button><span class="note" id="gm-clock"></span></div></section>`;
-}
+function toast(msg, kind) { let b = $('#gx-toast'); if (!b) { b = document.createElement('div'); b.id = 'gx-toast'; document.body.appendChild(b) } b.className = 'gx-toast ' + (kind || ''); b.textContent = msg; clearTimeout(toast.t); toast.t = setTimeout(() => { b.className = 'gx-toast' }, 4200) }
+function confirmBox(msg) { return window.confirm(msg) }
 
 // ---------- page ----------
 function render(keepScroll) {
-  const y = window.scrollY, sc = runScore();
-  if (G.done) {
-    $('#gm').innerHTML = `<section class="card"><div class="ch"><h2>Run over</h2></div><div class="cb"><p style="margin-top:0">You ran ${esc(NM[G.team])} from ${fmtD(G.began)} to ${fmtD(G.date)}. Goal: <b>${T0.stance}</b>, ${GOAL[T0.stance]}.</p></div></section>` + scoreCard(sc) + logCard() +
-      `<div class="filters" style="margin-top:12px"><button class="btn pri" type="button" id="gm-new">New run</button></div>`;
-    $('#gm-new').onclick = newRun; return;
-  }
-  const open = days(G.date, DEADLINE) > 0;
-  $('#gm').innerHTML = `${clockCard()}<div class="two">${report()}${scoreCard(sc)}</div>${offersCard()}${open ? shopCard() + `<div id="gm-desk">${deskCard()}</div>` : ''}${rosterCard()}${logCard()}
-<div class="filters" style="margin-top:12px"><button class="btn" type="button" id="gm-new">Quit and start over</button></div>`;
-  if (open) { wireShop(); wireDesk() } wireRoster(); wireOffers();
-  const wk = $('#gm-week'); if (wk) wk.onclick = () => advance(false);
-  const dl = $('#gm-dl'); if (dl) dl.onclick = () => { if (confirmBox('Sim to the deadline? The league keeps making deals; you make no more trades.')) advance(true) };
-  $('#gm-end').onclick = async () => {
-    const ros = D.teams[G.team].roster;
-    if (ros < 14 || ros > 15) { alertBox(`Roster is at ${ros}. Teams must carry 14 or 15 players: ${ros < 14 ? 'sign a free agent' : 'waive someone'} first.`); return }
-    if (!confirmBox(open ? 'Finish now? The league keeps dealing until the deadline, then you get your final grade.' : 'Finish the run and get your final grade?')) return;
-    if (open) await advance(true);
-    G.done = true; save(); render();
-  };
-  $('#gm-new').onclick = () => { if (confirmBox('Quit this run? It will be lost.')) newRun() };
+  const y = window.scrollY, keep = {}; document.querySelectorAll('#gm [data-keep]').forEach(e => keep[e.dataset.keep] = e.scrollTop);
+  const sc = runScore();
+  if (G.done) { finalScreen(sc); return }
+  const body = { home: homeTab, roster: rosterTab, trade: tradeTab, fa: faTab, sched: schedTab, league: leagueTab }[tab] || homeTab;
+  $('#gm').innerHTML = `<div class="gx">${topBar(sc)}<div class="gx-body">${body(sc)}</div><div class="gx-foot"><button class="gx-btn ghost sm" type="button" data-act="quit">Quit and start over</button><span class="gx-sub">Data locked as of ${fmtD(G.began)}${G.locked ? '' : ' (this browser could not save a copy, so a refresh may change it)'}.</span></div></div>`;
+  document.querySelectorAll('#gm [data-keep]').forEach(e => { if (keep[e.dataset.keep] != null) e.scrollTop = keep[e.dataset.keep] });
   if (keepScroll) window.scrollTo(0, y);
 }
-function newRun() { try { localStorage.removeItem(SKEY); localStorage.removeItem(SNAP) } catch (e) { } location.reload() }
+function finalScreen(sc) {
+  const mine = G.events.filter(e => !e.ai && e.kind !== 'week'), T = D.teams[G.team];
+  $('#gm').innerHTML = `<div class="gx"><div class="gx-final"><span class="gx-logo">${G.team}</span><h2>Run over</h2><p>You ran the ${esc(NM[G.team])} from ${fmtD(G.began)} to ${fmtD(G.date)} and finished ${T.w}-${T.l} at the deadline. Goal: <b>${GOAL_SHORT[T0.stance].toLowerCase()}</b>.</p></div>
+<div class="gx-two">${gradeCard(sc)}<div>${card('Your moves', mine.length ? `<div class="gx-feed">${mine.map(m => `<div class="gx-fi"><span>${fmtD(m.date)}</span><p>${esc(m.text)}<small>${esc(m.note || '')}</small></p></div>`).join('')}</div>` : '<p class="gx-sub">You stood pat.</p>')}</div></div>
+<div class="gx-row" style="justify-content:center;margin-top:18px"><button class="gx-btn pri big" type="button" data-act="new">New run</button></div>${(() => { const tr = G.events.filter(e => e.ai && e.kind === 'trade').slice().reverse(); return tr.length ? card('Around the league', `<div class="gx-newsl">${tr.map(newsItem).join('')}</div>`) : '' })()}</div>`;
+}
+function pickScreen() {
+  const by = s => E.TEAMS.filter(t => D.teams[t].stance === s).sort((a, b) => (D.teams[b].w - D.teams[b].l) - (D.teams[a].w - D.teams[a].l));
+  $('#gm').innerHTML = `<div class="gx"><div class="gx-pick"><h2>Pick your team</h2><p>You take over on ${fmtD(D.asof)} with real rosters, contracts, picks and cap rules, locked in so later data can't change your run. Trade, sign and waive, then play the weeks out to the deadline (${fmtD(D.deadline)}). Every move is final, and you're graded on your team's own goal.</p></div>
+${['Buy', 'Hold', 'Sell'].map(s => `<h4 class="gx-h4">${{ Buy: 'Contenders: win now', Hold: 'In the middle: stay flexible', Sell: 'Rebuilding: build for later' }[s]}</h4><div class="gx-teams big">${by(s).map(t => `<button class="gx-team ${s}" type="button" data-act="take" data-t="${t}"><span class="gx-logo sm">${t}</span><span><b>${esc(NM[t])}</b><small>${D.teams[t].w}-${D.teams[t].l} · ${pc(D.teams[t].title)} title odds</small></span></button>`).join('')}</div>`).join('')}</div>`;
+}
+function newRun() { try { localStorage.removeItem(SKEY); localStorage.removeItem(SNAP); sessionStorage.removeItem('gx-tab') } catch (e) { } location.reload() }
+
+// ---------- one set of listeners for the whole page (so redraws never lose them) ----------
+function onClick(ev) {
+  const tb = ev.target.closest('[data-tab]'); if (tb && !busy) { setTab(tb.dataset.tab); return }
+  const a = ev.target.closest('[data-act]'); if (!a || busy) return;
+  const act = a.dataset.act, me = G && G.team;
+  if (act === 'take') { a.disabled = true; start(a.dataset.t); return }
+  if (act === 'new') { newRun(); return }
+  if (act === 'tabl') { G.done = false; tab = 'league'; render(); G.done = true; return }
+  if (act === 'quit') { if (confirmBox('Quit this run? It will be lost.')) newRun(); return }
+  if (act === 'week') { advance(false); return }
+  if (act === 'sim') { if (confirmBox('Sim to the deadline? The games get played and the league keeps dealing; you make no more moves.')) advance(true); return }
+  if (act === 'finish') {
+    const ros = D.teams[me].roster, open = days(G.date, DEADLINE) > 0;
+    if (ros < 14 || ros > 15) { toast(`Roster is at ${ros}. Teams carry 14 or 15: ${ros < 14 ? 'sign a free agent' : 'waive someone'} first.`, 'bad'); return }
+    if (!confirmBox(open ? 'Finish now? The rest of the games get played and the league keeps dealing until the deadline, then you get your final grade.' : 'Finish the run and get your final grade?')) return;
+    (async () => { if (open) await advance(true); G.done = true; save(); render() })(); return;
+  }
+  if (act === 'oa') { const o = G.offers[+a.dataset.i]; if (!confirmBox(`Accept ${o.from}'s offer for ${o.player}? Moves are final.`)) return; G.offers.splice(+a.dataset.i, 1); commitTrade(o.st, `Accepted ${o.from}'s offer.`); toast('Deal done.', 'good'); return }
+  if (act === 'od') { G.offers.splice(+a.dataset.i, 1); save(); render(true); return }
+  if (act === 'oopen') { const o = G.offers[+a.dataset.i]; desk = Object.assign(blankSt(me, o.from), E.clone(o.st)); desk.cashTo = desk.cashTo || {}; G.answer = ''; setTab('trade'); return }
+  if (act === 'ropen') { const n = a.dataset.n; rosterOpen = rosterOpen === n ? null : n; shopOut = ''; render(true); return }
+  if (act === 'shop') { ev.stopPropagation(); shopHim(a.dataset.n); return }
+  if (act === 'shopload') { const o = window.__shop[+a.dataset.i]; desk = Object.assign(blankSt(me, o.b), E.clone(o.st)); desk.cashTo = desk.cashTo || {}; G.answer = ''; shopOut = ''; setTab('trade'); return }
+  if (act === 'waive') {
+    ev.stopPropagation(); const p = E.findP(me, a.dataset.n), w = waiveInfo(p);
+    if (!confirmBox(`Waive ${p.name}? His ${m1(p.sal)} stays on your cap, and you lose ${f1(-w.dNet)} per 100 of play. Moves are final.`)) return;
+    applyWaive(me, p.name);
+    G.events.push({ kind: 'waive', name: p.name, date: G.date, text: `Waived ${p.name} (${m1(p.sal)} stays on the cap).`, note: `${f1(w.dNet)} per 100 on paper. Value ${sm(w.sur)}: you still pay him and get nothing back.`, mine: { sur: w.sur, pkv: 0, mon: 0 } });
+    rosterOpen = null; save(); render(true); toast(`Waived ${p.name}.`); return;
+  }
+  if (act === 'partner') { desk = blankSt(me, a.dataset.t); G.answer = ''; render(); window.scrollTo(0, 0); return }
+  if (act === 'bid') { desk = blankSt(me, a.dataset.t); desk.sel[E.key('p', a.dataset.t + '~' + a.dataset.n)] = 1; G.answer = ''; setTab('trade'); return }
+  if (act === 'close') { desk = null; G.answer = ''; render(); return }
+  if (act === 'clear') { desk = blankSt(desk.teams[0], desk.teams[1]); G.answer = ''; render(true); return }
+  if (act === 'tog') { const k = a.dataset.k; if (desk.sel[k]) { delete desk.sel[k]; delete desk.prot[k]; delete desk.swap[k]; delete desk.dest[k] } else desk.sel[k] = 1; G.answer = ''; render(true); return }
+  if (act === 'drop3') { const t = desk.teams.pop(); Object.keys(desk.sel).forEach(k => { if (k.startsWith('p:' + t + '~') || (k[0] === 'k' && E.PK[k.slice(2)].owner === t)) delete desk.sel[k] }); desk.dest = {}; desk.cashTo = {}; delete desk.cash[t]; render(true); return }
+  if (act === 'propose') { offer(desk); return }
+  if (act === 'acc') { const c = window.__counter, no = c.st.teams.filter(t => t !== me); commitTrade(c.st, `${no.join(' and ')} countered (add ${c.add}) and you accepted.`); toast('Deal done.', 'good'); return }
+  if (act === 'dec') { G.answer = ''; render(true); return }
+  if (act === 'find') { findPackages(); return }
+  if (act === 'fasort') { faSort = a.dataset.s; render(true); return }
+  if (act === 'sopen') { const f = D.fa.find(x => x.name === a.dataset.n), ways = signWays(me, f), how = f.ask > f.full + .01 ? (ways.find(w => w[0] !== 'min') || ways[0])[0] : 'min'; signing = { name: f.name, how, salary: how === 'min' ? f.full : f.ask, years: 1 }; render(true); const b = $('#gm-signbox'); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'center' }); return }
+  if (act === 'sx') { signing = null; render(true); return }
+  if (act === 'sgo') { doSign(); return }
+}
+function onChange(ev) {
+  const e = ev.target, me = G && G.team; if (!G) return;
+  if (e.dataset.act === 'fasigned') { faShowSigned = e.checked; render(true); return }
+  if (e.id === 'gm-add3' && e.value) { desk.teams.push(e.value); render(true); return }
+  if (e.dataset.dest) { desk.dest[e.dataset.dest] = e.value; render(true); return }
+  if (e.dataset.prot) { const v = +e.value; if (v) desk.prot[e.dataset.prot] = v; else delete desk.prot[e.dataset.prot]; render(true); return }
+  if (e.dataset.swap) { if (e.value) desk.swap[e.dataset.swap] = e.value; else delete desk.swap[e.dataset.swap]; render(true); return }
+  if (e.dataset.cash) { const v = Math.max(0, +e.value || 0); if (v) desk.cash[e.dataset.cash] = v; else delete desk.cash[e.dataset.cash]; G.moreOpen = true; render(true); return }
+  if (e.dataset.cto) { if (e.value) desk.cashTo[e.dataset.cto] = e.value; else delete desk.cashTo[e.dataset.cto]; render(true); return }
+  if (e.id === 'gm-tpe') { const v = +e.value; if (v < 0) delete desk.tpe[me]; else desk.tpe[me] = v; render(true); return }
+  if (e.id === 'gm-how') { const f = D.fa.find(x => x.name === signing.name); signing.how = e.value; if (signing.how === 'min') { signing.salary = f.full; signing.years = Math.min(signing.years, 2) } else if (signing.salary < f.ask) signing.salary = f.ask; if (signing.how === 'bae') signing.years = Math.min(signing.years, 2); render(true); return }
+  if (e.id === 'gm-sal') { signing.salary = Math.max(0, +e.value || 0); render(true); return }
+  if (e.id === 'gm-yrs') { signing.years = +e.value; render(true); return }
+}
+function onToggle(ev) { const d = ev.target; if (d.classList && d.classList.contains('gx-more')) G.moreOpen = d.open; if (d.classList && d.classList.contains('gx-whyd') && !d.closest('.me')) G.whyOpen = d.open }
+function findPackages() {
+  const me = G.team, m = ($('#gm-q').value || '').match(/^(.*) \(([A-Z]{3})\)$/), out = $('#gm-shopout'), tgt = m && E.findP(m[2], m[1]), firsts = $('#gm-f').checked;
+  if (!tgt) { out.innerHTML = '<p class="gx-sub">Pick a player from the list.</p>'; return }
+  out.innerHTML = '<p class="gx-sub">Building packages…</p>';
+  setTimeout(() => {
+    const ds = E.findDeals(me, tgt, firsts).filter(d => d.st.date <= G.date && legalAll(d.st, d.r));
+    if (!ds.length) { out.innerHTML = `<p class="gx-sub">No legal package gets ${tgt.team} to a yes${firsts ? '' : ' without your firsts (try allowing them)'}. ${tgt.elig && tgt.elig > G.date ? `He can't be traded until ${fmtD(tgt.elig)}. ` : ''}You can still build one by hand: pick ${esc(NM[tgt.team])} below.</p>`; return }
+    window.__pk = ds;
+    out.innerHTML = '<div class="gx-offers">' + ds.map((d, i) => { const s = d.r[me].s; const send = s.outP.map(p => `${p.name} (${OVR(p.imp)})`).concat(s.pkOut.map(e => shortPick(e.label))).join(' + ') || 'nothing (into your trade exception)';
+      return `<div class="gx-offer"><span class="gx-logo sm">${tgt.team}</span><span><b>You send ${esc(send)}</b><small>${tgt.team} says yes · ${d.r[me].gain.total >= 0 ? 'good for you' : 'costs you'} ${fu(d.r[me].gain.total)}</small></span><button class="gx-btn" type="button" data-pk="${i}">Put on the table</button></div>` }).join('') + '</div>';
+    out.querySelectorAll('[data-pk]').forEach(b => b.onclick = () => { desk = Object.assign(blankSt(me, tgt.team), E.clone(window.__pk[+b.dataset.pk].st)); desk.cashTo = desk.cashTo || {}; G.answer = ''; render(); window.scrollTo(0, 0) });
+  }, 20);
+}
+function doSign() {
+  const me = G.team, T = D.teams[me], f = D.fa.find(x => x.name === signing.name), msg = $('#gm-smsg');
+  if (signing.how !== 'min' && signing.salary < f.ask - 1e-9) { msg.innerHTML = `<p class="neg">${esc(f.name)} turns it down: he wants ${m1(f.ask)} a year.</p>`; return }
+  if (signing.how === 'min' && f.ask > f.full + .01) { msg.innerHTML = `<p class="neg">${esc(f.name)} turns down the minimum: he wants ${m1(f.ask)} a year.</p>`; return }
+  if (!confirmBox(`Sign ${f.name}: ${m1(signing.salary)} a year for ${signing.years} year${signing.years > 1 ? 's' : ''}? Moves are final.`)) return;
+  const taxB = E.tax(T.pay - D.tax, false), ev = { kind: 'sign', name: f.name, how: signing.how, salary: signing.salary, years: signing.years, date: G.date };
+  const mleType = (T.mle || {}).type, { p, c } = applySign(me, ev), taxA = E.tax(T.pay - D.tax, false);
+  const via = { min: 'a minimum deal', mle: `the ${mleType}`, bae: 'the bi-annual exception', room: 'cap room' }[signing.how];
+  ev.text = `Signed ${f.name} with ${via}: ${m1(signing.salary)} a year, ${signing.years} year${signing.years > 1 ? 's' : ''} (${m1(c.hit)} on this season's cap).`;
+  ev.note = `${f1(f.imp * E.share(p))} per 100 on paper${taxA > taxB ? `, adds ${m1(taxA - taxB)} of luxury tax` : ''}${p.surplus < -0.05 ? `, paid ${sm(-p.surplus)} more than he asked` : ''}${c.hard && T.hard_cap === c.hard ? `. Hard capped at ${m1(c.hard)}` : ''}.`;
+  ev.mine = { sur: p.surplus, pkv: 0, mon: taxB - taxA };
+  G.events.push(ev); signing = null; save(); render(true); toast(`Signed ${f.name}.`, 'good');
+}
+let signing = null;
 
 // ---------- boot: replay the run on the locked data ----------
+document.addEventListener('click', onClick); document.addEventListener('change', onChange); document.addEventListener('toggle', onToggle, true);
 G = load();
 if (!G || !D.teams[G.team]) { try { localStorage.removeItem(SNAP) } catch (e) { } pickScreen(); return }
 T0 = JSON.parse(JSON.stringify(D.teams[G.team]));
-G.offers = G.offers || [];
+G.offers = G.offers || []; G.results = {}; G.answer = '';
 let ok = true;
 for (const ev of G.events) {
   try {
-    if (ev.kind === 'week') { D.asof = ev.date; continue }
+    if (ev.kind === 'week') { if (ev.g != null && ev.from) applyGames(ev.from, ev.date, ev.g); D.asof = ev.date; continue }
     if (ev.kind === 'trade') applyTrade(ev.st, !!ev.ai);
     else if (ev.kind === 'waive') applyWaive(ev.team || G.team, ev.name, !!ev.ai);
     else if (ev.kind === 'sign') applySign(ev.team || G.team, ev, !!ev.ai);
@@ -504,8 +801,8 @@ for (const ev of G.events) {
 }
 D.asof = G.date;
 if (!ok) {
-  $('#gm').innerHTML = `<section class="card"><div class="cb"><p>This run couldn't be rebuilt (its saved data is missing or from an older version). Start a new run.</p><button class="btn pri" type="button" id="gm-new">New run</button></div></section>`;
-  $('#gm-new').onclick = newRun; return;
+  $('#gm').innerHTML = `<div class="gx"><section class="gx-card"><p>This run couldn't be rebuilt (its saved data is missing or from an older version). Start a new run.</p><button class="gx-btn pri" type="button" data-act="new">New run</button></section></div>`;
+  return;
 }
 render();
 })();

@@ -144,7 +144,7 @@ function evaluate(st) {
     else {
       const lim = Math.max(Math.min(2 * outM + D.buffer, outM + D.tpe_scale), 1.25 * outM + D.buffer);
       if (incM > lim + 1e-9) add('bad', `Takes back too much salary: ${m1(incM)} for ${m1(outM)} sent (limit ${m1(lim)} under the 1st apron).`, 'match');
-      else if (incM > outM + 1e-9) { add('warn', `Takes back ${m1(incM - outM)} more than it sends: that hard caps them at the 1st apron (${m1(D.a1)}) for the rest of the season.`, 'hard1'); hard = Math.min(hard || 1e9, D.a1) }
+      else if (incM > outM + 1e-9) { add('warn', `Takes back ${incM - outM < .1 ? '$' + ((incM - outM) * 1000).toFixed(0) + 'K' : m1(incM - outM)} more than it sends: that hard caps them at the 1st apron (${m1(D.a1)}) for the rest of the season.`, 'hard1'); hard = Math.min(hard || 1e9, D.a1) }
     }
     const usedOut = s.outP.filter(p => p.sal > 0);
     if (incM > 1e-9 && after > D.cap && usedOut.length >= 2 && incM > Math.max(...usedOut.map(p => p.sal)) + D.buffer) {
