@@ -341,7 +341,7 @@ async function start(t) {
 .gx-mbar i{display:block;height:100%}.mz-no{width:55.9%;background:linear-gradient(90deg,rgba(255,107,107,.55),rgba(255,107,107,.25));border-radius:999px 0 0 999px}.mz-close{width:14.7%;background:rgba(242,193,78,.4)}.mz-yes{flex:1;background:linear-gradient(90deg,rgba(79,209,139,.35),rgba(79,209,139,.7));border-radius:0 999px 999px 0}
 .gx-mk{position:absolute;top:-5px;width:6px;height:22px;margin-left:-3px;border-radius:3px;background:#fff;box-shadow:0 0 0 2px #0b1222,0 0 12px rgba(255,255,255,.6);transition:left .35s cubic-bezier(.2,.8,.2,1)}
 .gx-mlab{position:relative;height:14px;font-size:11px;color:var(--faint)}.gx-mlab span{position:absolute;top:0}.gx-mlab span:nth-child(1){left:0}.gx-mlab span:nth-child(2){left:63.2%;transform:translateX(-50%)}.gx-mlab span:nth-child(3){right:0}
-.gx-whyd{margin-top:8px}.gx-math{margin-top:6px}.gx-math summary{cursor:pointer;font:600 12px var(--sans);color:var(--faint)}.gx-statbox{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.gx-statbox span{background:rgba(255,255,255,.04);border:1px solid var(--l2);border-radius:10px;padding:6px 10px;min-width:84px}.gx-statbox i{display:block;font-style:normal;font-size:11px;color:var(--muted)}.gx-statbox b{font-size:15px}.gx-whyd summary{cursor:pointer;font:700 12.5px var(--sans);color:var(--muted)}
+.gx-deep h5{margin:10px 0 2px;font:700 12.5px var(--sans);color:var(--text)}.gx-deep summary{color:var(--accent,#f08a3c)}.gx-whyd{margin-top:8px}.gx-math{margin-top:6px}.gx-math summary{cursor:pointer;font:600 12px var(--sans);color:var(--faint)}.gx-statbox{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.gx-statbox span{background:rgba(255,255,255,.04);border:1px solid var(--l2);border-radius:10px;padding:6px 10px;min-width:84px}.gx-statbox i{display:block;font-style:normal;font-size:11px;color:var(--muted)}.gx-statbox b{font-size:15px}.gx-whyd summary{cursor:pointer;font:700 12.5px var(--sans);color:var(--muted)}
 .gx-why-h{margin:8px 0 4px;font-weight:600;font-size:13.5px;line-height:1.45}
 .gx-why{margin:0;padding-left:0;list-style:none;display:grid;gap:6px;font-size:13px;line-height:1.45}.gx-why li{padding-left:10px;border-left:2px solid var(--ln)}.gx-why-h b{font-weight:800}.gx-why li b{margin-right:4px}
 .gx-reply{border-radius:12px;padding:12px;font-size:13.5px}.gx-reply.no{background:var(--bad-bg)}.gx-reply.close{background:var(--warn-bg)}.gx-reply p{margin:6px 0 0}
@@ -426,6 +426,44 @@ function meter(v, label, mine) {   // where a team sits between "no way" and "ye
 <div class="gx-mbar"><i class="mz-no"></i><i class="mz-close"></i><i class="mz-yes"></i><span class="gx-mk" style="left:${(pos * 100).toFixed(1)}%"></span></div>
 <div class="gx-mlab"><span>No way</span><span>Close</span><span>Deal</span></div></div>`;
 }
+// in depth: same deal, with the technical reasons a front office would use, still in plain English
+function deepHtml(r, t) {
+  const me = t === G.team, g = r.gain, s = r.s, st = g.stance, T = D.teams[t], we = me ? 'you' : 'they', our = me ? 'your' : 'their';
+  const B = [], F = [], M = [];
+  const role = p => p.mpg >= 30 ? 'a starter playing big minutes' : p.mpg >= 22 ? 'a regular rotation player' : p.mpg >= 12 ? 'a bench player' : 'a deep bench player';
+  const pts = v => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`;
+  const skl = k => ({ 'Shot quality': 'getting good looks', 'Shot making': 'making tough shots', 'Shot quality allowed': 'defending shots', 'Three point volume': 'shooting a lot of threes', 'Turnovers': 'taking care of the ball', 'Offensive rebounding': 'offensive rebounding', 'Defensive rebounding': 'defensive rebounding', 'Getting to the line': 'getting to the free throw line', 'Fouling': 'not fouling', 'Forcing turnovers': 'forcing turnovers' }[k] || esc(k).toLowerCase());
+  const desc = (p, verb) => {
+    const sk = strengths(p.skills), ts = p.box && p.box.ts ? ` He shoots ${Math.round(p.box.ts * 100)}% true shooting (league average is about 57%), which ${p.box.ts >= .6 ? 'is efficient' : p.box.ts >= .55 ? 'is about average' : p.box.ts >= .5 ? 'is a bit below average' : 'is well below average, so his points use up a lot of possessions'}.` : '';
+    return `${verb} <b>${esc(p.name)}</b>, ${role(p)} (${p.mpg ? p.mpg.toFixed(0) : 0} minutes a night).${sk.good.length ? ` Strengths: ${sk.good.slice(0, 3).map(skl).join(', ')}.` : ''}${sk.bad.length ? ` Weaknesses: ${sk.bad.slice(0, 2).map(skl).join(', ')}.` : ''}${ts} On court impact: ${pts(p.imp)} points per 100 possessions versus an average player, adjusted for who he plays with and against (that's RAPM, the stat front offices trust more than box scores because it captures defense, spacing and screens).`;
+  };
+  s.outP.forEach(p => B.push(desc(p, me ? 'You give up' : 'They give up')));
+  s.inP.forEach(p => B.push(desc(p, me ? 'You get' : 'They get')));
+  if (s.inP.length || s.outP.length) B.push(`Net effect: ${our} team projects about <b>${pts(r.dNet)} points per 100 possessions</b> ${r.dNet >= 0 ? 'better' : 'worse'}, weighted by how many minutes each player would play. For scale, 1 point per 100 is worth roughly 2 to 3 wins over a full season.`);
+  else B.push('No players move, so the team on the floor stays the same.');
+
+  F.push(`${me ? 'Your' : 'Their'} plan: <b>${GOAL_SHORT[st].toLowerCase()}</b>. ${{ Buy: 'Contenders value wins this season above everything, so they will overpay a little in future value for help now.', Sell: 'Rebuilding teams count wins this season at zero. They want picks, young players and cheap contracts that will still be good when they are ready to win.', Hold: 'Teams in the middle want fair value and flexibility, and avoid giving up firsts until their direction is clear.' }[st]}`);
+  const ages = [...s.inP.map(p => ['in', p]), ...s.outP.map(p => ['out', p])].filter(x => x[1].age);
+  ages.forEach(([d, p]) => { const a = Math.floor(p.age); const fits = st === 'Sell' ? a <= 25 : st === 'Buy' ? true : a <= 29;
+    F.push(`${esc(p.name)} is ${a}${a <= 24 ? ', still young enough to get better' : a >= 31 ? ', at the age where players usually start to decline' : ', in his prime years'}. ${d === 'in' ? (fits ? `That fits a team that wants to ${GOAL_SHORT[st].toLowerCase()}.` : `That's an awkward fit for a team trying to ${GOAL_SHORT[st].toLowerCase()}.`) : ''}`) });
+  [...s.inP].forEach(p => { if (p.years > 1) F.push(`Team control: ${esc(p.name)} is signed ${p.years} more seasons, so ${we} keep him at a known price instead of bidding for him in free agency.`); else F.push(`${esc(p.name)} is on an expiring deal: he can walk next summer, or ${we} can re-sign him with Bird rights (which let a team go over the cap to keep its own players).`) });
+  const pkd = (a, verb) => [1, 2].forEach(rd => { const g2 = a.filter(e => e.p.rd === rd); if (!g2.length) return; const e = g2[0]; F.push(`${verb} ${g2.map(x => esc(shortPick(x.label))).join(' and ')}. ${e.p.rd === 1 ? `A first is the most valuable trade chip in the league: an average one becomes a rotation player about half the time, and it comes on a cheap rookie contract for 4 years.` : `A 2nd round pick turns into a real rotation player only about 1 time in 10, so teams mostly use them as sweeteners to close deals.`}`) });
+  pkd(s.pkOut, me ? 'You give up' : 'They give up'); pkd(s.pkIn, me ? 'You get' : 'They get');
+  const dT = g.parts[0][2], d6 = g.parts[1][2];
+  if (Math.abs(r.dNet) > .2) F.push(`Playoff picture: title odds change ${dT}, and the chance of a top 6 seed (which skips the play in) changes ${d6}. (Those are percentage points.) ${st === 'Buy' ? 'For a contender that is the whole point.' : st === 'Sell' ? 'A rebuilding team ignores this, and a worse record can even mean a better pick.' : 'A middle team counts this a little.'}`);
+
+  const sOut = s.outP.reduce((a, p) => a + p.sal, 0), sIn = s.inP.reduce((a, p) => a + p.sal, 0);
+  M.push(`Salary: ${we} send out ${m1(sOut)} and take back ${m1(sIn)} this season. ${Math.abs(r.after - r.before) < .05 ? `Payroll stays at ${m1(r.after)}.` : `Payroll goes from ${m1(r.before)} to ${m1(r.after)}.`}`);
+  const zone = x => x > D.a2 ? `over the 2nd apron (${m1(D.a2)}), the strictest level: can't combine salaries, send cash or trade a first 7 years out` : x > D.a1 ? `over the 1st apron (${m1(D.a1)}): can only take back as much salary as ${we} send` : x > D.tax ? `over the luxury tax line (${m1(D.tax)}): every dollar over costs extra in tax` : x > D.cap ? `over the cap (${m1(D.cap)}) but under the tax, where most teams sit` : `under the cap (${m1(D.cap)}), so cap room can absorb salary`;
+  M.push(`That puts ${we === 'you' ? 'you' : 'them'} ${zone(r.after)}.`);
+  if (Math.abs(r.taxB - r.taxA) > .1) M.push(`Luxury tax: ${r.taxA < r.taxB ? `saves ${m1(r.taxB - r.taxA)}` : `adds ${m1(r.taxA - r.taxB)}`}. The tax is charged at $1.50 or more per dollar over the line and climbs fast, which is why expensive teams dump salary at the deadline.`);
+  const val = (p, verb) => p.value != null && M.push(`${verb} ${esc(p.name)}: players who produce like him usually get paid about ${m1(p.value)} a year. He makes ${m1(p.sal)}${p.years > 1 ? ` for ${p.years} more seasons` : ', expiring'}, so his contract is ${p.surplus >= 0 ? `worth about ${m1(p.surplus)} more than it costs` : `about ${m1(-p.surplus)} more than he's worth`} over its length. That gap is what front offices mean by contract value.`);
+  s.outP.forEach(p => val(p, me ? 'Out:' : 'Out:')); s.inP.forEach(p => val(p, 'In:'));
+  if (r.cash) M.push(`Cash: ${r.cash > 0 ? 'gets' : 'sends'} ${m1(Math.abs(r.cash))}. Teams can send up to ${m1(D.cash_limit)} a season in trades.`);
+
+  const sec = (h, a) => `<h5>${h}</h5><ul class="gx-why">${a.map(x => `<li>${x}</li>`).join('')}</ul>`;
+  return `<details class="gx-math gx-deep"><summary>In depth: basketball, front office and money reasons</summary>${sec('🏀 Basketball', B)}${sec('📋 Front office', F)}${sec('💰 Money', M)}</details>`;
+}
 function reasonHtml(r, t) {   // plain words first; the math is folded away for anyone curious
   const me = t === G.team, g = r.gain, s = r.s, st = g.stance, tot = r.gain.total, who = me ? 'You' : `The ${nick(t)}`;
   const L = [];
@@ -444,7 +482,7 @@ function reasonHtml(r, t) {   // plain words first; the math is folded away for 
   const verdict = me ? `<b>Verdict: ${dealWord(tot)} for you.</b>` : tot >= 0 ? `<b>Verdict: it works for them.</b>` : `<b>Verdict: not enough for them.</b> They'd want ${worthWords(tot)} more${{ Sell: ', like more picks or a young player on a cheap deal', Buy: ', like a player who helps now', Hold: '' }[st]}.`;
   const math = whyLines(r, t);
   return `<p class="gx-why-h">${verdict}</p><ul class="gx-why">${L.map(x => `<li>${x}</li>`).join('')}</ul>
-<details class="gx-math"><summary>Show the math</summary><ul class="gx-why">${math.map(x => `<li><b class="${x.v > .02 ? 'pos' : x.v < -.02 ? 'neg' : ''}">${x.k} ${Math.abs(x.v) >= .005 ? vm(x.v) : ''}</b> ${esc(x.t)}</li>`).join('')}</ul><p class="gx-sub">Total ${vm(tot)} by ${me ? 'your' : 'their'} goals. ${VAL_NOTE}</p></details>`;
+${deepHtml(r, t)}<details class="gx-math"><summary>Show the math</summary><ul class="gx-why">${math.map(x => `<li><b class="${x.v > .02 ? 'pos' : x.v < -.02 ? 'neg' : ''}">${x.k} ${Math.abs(x.v) >= .005 ? vm(x.v) : ''}</b> ${esc(x.t)}</li>`).join('')}</ul><p class="gx-sub">Total ${vm(tot)} by ${me ? 'your' : 'their'} goals. ${VAL_NOTE}</p></details>`;
 }
 
 // ---------- schedule: real games, played a week at a time ----------
