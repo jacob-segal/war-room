@@ -140,7 +140,7 @@ function evaluate(st) {
     if (incM <= 1e-9) { if (!absorbedP && s.inc === 0) add('info', 'Takes back no salary.') }
     else if (after <= D.cap + 1e-9) add('info', `Under the cap after the trade (${m1(after)} vs ${m1(D.cap)}): cap room absorbs it.`);
     else if (after > D.a2) { if (incM > outM + 1e-9) add('bad', `Over the 2nd apron after: can only take back what it sends. Takes ${m1(incM)} for ${m1(outM)}.`, 'match') }
-    else if (after > D.a1) { if (incM > outM + D.buffer + 1e-9) add('bad', `Over the 1st apron after: can take back at most what it sends plus $0.25M. Takes ${m1(incM)} for ${m1(outM)} (limit ${m1(outM + D.buffer)}).`, 'match') }
+    else if (after > D.a1) { if (incM > outM + 1e-9) add('bad', `Over the 1st apron after: can take back at most 100% of what it sends (CBA Art. VII Sec. 6(j)). Takes ${m1(incM)} for ${m1(outM)}.`, 'match') }
     else {
       const lim = Math.max(Math.min(2 * outM + D.buffer, outM + D.tpe_scale), 1.25 * outM + D.buffer);
       if (incM > lim + 1e-9) add('bad', `Takes back too much salary: ${m1(incM)} for ${m1(outM)} sent (limit ${m1(lim)} under the 1st apron).`, 'match');
