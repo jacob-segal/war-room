@@ -1,0 +1,485 @@
+// Trade machine v2 (11/29). Data: window.TD (trade_data.js, rebuilt every morning by gm_tools.py), window.NAMES.
+(function () {
+const D = window.TD, NM = window.NAMES, $ = s => document.querySelector(s);
+const TEAMS = Object.keys(D.teams).sort();
+const PL = {}, PK = {};
+function reindex() {   // rebuild the roster and pick lookups from D (GM mode calls this after it moves players and picks)
+  Object.keys(PL).forEach(k => delete PL[k]); Object.keys(PK).forEach(k => delete PK[k]);
+  D.players.filter(p => !p.dead).forEach(p => { (PL[p.team] = PL[p.team] || []).push(p) });
+  Object.values(PL).forEach(a => a.sort((x, y) => y.sal - x.sal));
+  Object.entries(D.picks).forEach(([t, a]) => a.forEach(p => PK[p.id] = Object.assign({ owner: t }, p)));
+}
+reindex();
+const f1 = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1), f2 = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2), m1 = v => '$' + v.toFixed(1) + 'M', sm = v => (v >= 0 ? '+' : '−') + '$' + Math.abs(v).toFixed(1) + 'M';
+const pc = v => Math.round(v * 100) + '%', esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const nk = s => String(s).normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z ]/g, '').replace(/ (jr|sr|ii|iii|iv)\b/g, '').trim();
+function findP(t, n) { const a = PL[t] || []; return a.find(p => p.name === n) || a.find(p => nk(p.name) === nk(n)) }
+const PROT = [0, 1, 3, 4, 5, 8, 10, 14, 20];
+
+// ---------- pick math: where a pick lands (simulated), what it is worth, protections, swaps ----------
+function dist(orig, y, rd) { const d = D.dist[orig] && D.dist[orig][y]; return d ? d[rd - 1] : null }
+function slotVal(i, rd) { return D.curve[(rd === 1 ? 0 : 30) + i] }
+function ev(orig, y, rd, prot) { const d = dist(orig, y, rd); if (!d) return null; let v = 0, c = 0; d.forEach((p, i) => { if (i >= (prot || 0)) { v += p * slotVal(i, rd); c += p } }); return { v, c } }
+function swapGain(a, b, y, rd, mode) {   // holder owns pick b; gets the better ('best') or worse ('worst') of a and b. Change in the holder's value.
+  const da = dist(a, y, rd), db = dist(b, y, rd); if (!da || !db) return 0; let e = 0, eb = 0;
+  db.forEach((pb, j) => { eb += pb * slotVal(j, rd); da.forEach((pa, i) => { e += pa * pb * slotVal(mode === 'worst' ? Math.max(i, j) : Math.min(i, j), rd) }) });
+  return e - eb;
+}
+function mate(p, R) { return (D.picks[R] || []).find(q => q.year === p.year && q.rd === p.rd && q.clean && q.orig === R) || (D.picks[R] || []).find(q => q.year === p.year && q.rd === p.rd && q.clean) }
+
+// ---------- state ----------
+let S = { teams: ['BOS', 'ORL'], sel: {}, dest: {}, cash: {}, tpe: {}, date: D.asof, rep: {}, prot: {}, swap: {} };
+function key(kind, id) { return kind + ':' + id }
+function stateFromHash(hs) {
+  const st = { teams: ['BOS', 'ORL'], sel: {}, dest: {}, cash: {}, tpe: {}, date: D.asof, rep: {}, prot: {}, swap: {} };
+  const h = new URLSearchParams(hs.replace(/^#/, '')); if (!h.get('t')) return null;
+  st.teams = h.get('t').split(',').filter(t => D.teams[t]).slice(0, 3);
+  (h.get('a') || '').split('|').filter(Boolean).forEach(x => { let [k, d] = x.split('>'); if (k[0] === 'p') { const [t, n] = k.slice(2).split('~'), p = findP(t, n); if (!p) return; k = 'p:' + t + '~' + p.name } st.sel[k] = 1; if (d) st.dest[k] = d });
+  (h.get('c') || '').split('|').filter(Boolean).forEach(x => { const [t, v] = x.split(':'); st.cash[t] = parseFloat(v) || 0 });
+  (h.get('x') || '').split('|').filter(Boolean).forEach(x => { const [t, v] = x.split(':'); st.tpe[t] = parseInt(v) });
+  (h.get('pr') || '').split('|').filter(Boolean).forEach(x => { const [k, v] = x.split('='); st.prot['k:' + k] = parseInt(v) });
+  (h.get('sw') || '').split('|').filter(Boolean).forEach(x => { const [k, v] = x.split('='); st.swap['k:' + k] = v });
+  st.date = h.get('d') || D.asof; return st;
+}
+function hashOf(st) {
+  const a = Object.keys(st.sel).map(k => k + (st.teams.length > 2 && st.dest[k] ? '>' + st.dest[k] : '')).join('|');
+  const c = Object.entries(st.cash).filter(([t, v]) => v > 0).map(([t, v]) => t + ':' + v).join('|');
+  const x = Object.entries(st.tpe).filter(([t, v]) => v >= 0).map(([t, v]) => t + ':' + v).join('|');
+  const pr = Object.entries(st.prot).filter(([k, v]) => v > 0 && st.sel[k]).map(([k, v]) => k.slice(2) + '=' + v).join('|');
+  const sw = Object.entries(st.swap).filter(([k, v]) => v && st.sel[k]).map(([k, v]) => k.slice(2) + '=' + v).join('|');
+  return '#t=' + st.teams.join(',') + (a ? '&a=' + encodeURIComponent(a) : '') + (c ? '&c=' + c : '') + (x ? '&x=' + x : '') + (pr ? '&pr=' + pr : '') + (sw ? '&sw=' + sw : '') + (st.date !== D.asof ? '&d=' + st.date : '');
+}
+function readHash() { const st = stateFromHash(location.hash); if (st) { st.rep = S.rep; S = st } }
+function _oldRead() {
+  const h = new URLSearchParams(location.hash.slice(1)); if (!h.get('t')) return;
+  S.teams = h.get('t').split(',').filter(t => D.teams[t]).slice(0, 3); S.sel = {}; S.dest = {}; S.cash = {}; S.tpe = {}; S.prot = {}; S.swap = {};
+  (h.get('a') || '').split('|').filter(Boolean).forEach(x => { let [k, d] = x.split('>'); if (k[0] === 'p') { const [t, n] = k.slice(2).split('~'), p = findP(t, n); if (!p) return; k = 'p:' + t + '~' + p.name } S.sel[k] = 1; if (d) S.dest[k] = d });
+  (h.get('c') || '').split('|').filter(Boolean).forEach(x => { const [t, v] = x.split(':'); S.cash[t] = parseFloat(v) || 0 });
+  (h.get('x') || '').split('|').filter(Boolean).forEach(x => { const [t, v] = x.split(':'); S.tpe[t] = parseInt(v) });
+  (h.get('pr') || '').split('|').filter(Boolean).forEach(x => { const [k, v] = x.split('='); S.prot['k:' + k] = parseInt(v) });
+  (h.get('sw') || '').split('|').filter(Boolean).forEach(x => { const [k, v] = x.split('='); S.swap['k:' + k] = v });
+  S.date = h.get('d') || D.asof;
+}
+function writeHash() { history.replaceState(null, '', hashOf(S)) }
+function ownerOf(k) { const [kind, id] = k.split(':'); if (kind === 'p') return id.split('~')[0]; return PK[id] ? PK[id].owner : null }
+function destOf(k, st) { st = st || S; const o = ownerOf(k); if (st.teams.length === 2) return st.teams.find(t => t !== o); return st.dest[k] || st.teams.find(t => t !== o) }
+function player(k) { const [t, n] = k.slice(2).split('~'); return findP(t, n) }
+const clone = st => JSON.parse(JSON.stringify(st));
+
+// ---------- rules + evaluation (pure: takes a state, returns results) ----------
+function tax(over, rep) { if (over <= 0) return 0; const r = rep ? [2.5, 2.75, 3.5, 4.25] : [1.5, 1.75, 2.5, 3.25]; let t = 0, i = 0; while (over > 1e-9) { const rate = i < 4 ? r[i] : r[3] + 0.5 * (i - 3), c = Math.min(D.tax_step, over); t += c * rate; over -= c; i++ } return t }
+function status(p) { return p >= D.a2 ? 'Over 2nd apron' : p >= D.a1 ? 'Over 1st apron' : p >= D.tax ? 'Over tax' : p >= D.cap ? 'Over cap' : 'Under cap' }
+function share(p) { return Math.min(p.mpg || 0, 34) / 48 }
+function sig(z) { return 1 / (1 + Math.exp(-z)) }
+function pickEntry(k, st) {
+  const p = PK[k.slice(2)], R = destOf(k, st), sw = st.swap[k], pr = st.prot[k] || 0;
+  if (sw && p.clean) { const m = mate(p, R); if (m) { const g = swapGain(p.orig, m.orig, p.year, p.rd, sw); return { p, kind: 'swap', mode: sw, mate: m, v: g, label: `${p.year} ${p.rd === 1 ? '1st' : '2nd'} swap (${R} gets the ${sw === 'worst' ? 'worse' : 'better'} of ${p.orig}'s and ${m.orig}'s)`, conv: 1 } } }
+  if (pr && p.clean) { const e = ev(p.orig, p.year, p.rd, pr); return { p, kind: 'pick', v: e.v, conv: e.c, label: `${p.label.split(' (')[0]} (top ${pr} protected)` } }
+  return { p, kind: 'pick', v: p.value, conv: p.conveys ?? 1, label: p.label };
+}
+function yesParts(t, side) {
+  const st = D.teams[t].tl_status, vi = side.inP.reduce((s, p) => s + p.imp, 0), vo = side.outP.reduce((s, p) => s + p.imp, 0);
+  const ag = a => a.length ? a.reduce((s, p) => s + (p.age || 27) * Math.max(p.sal, .5), 0) / a.reduce((s, p) => s + Math.max(p.sal, .5), 0) : 27;
+  const dI = vi - vo, dA = ag(side.inP) - ag(side.outP), dS = side.inc - side.out, np = side.pkIn.reduce((s, e) => s + e.v, 0) - side.pkOut.reduce((s, e) => s + e.v, 0);
+  const Z = { abs_imp: Math.abs(dI), abs_age: Math.abs(dA), abs_sal: Math.abs(dS), abs_pick: Math.abs(np), imp_vs_picks: Math.abs(dI + 1.5 * np) };
+  ['contender', 'middle', 'rebuilder'].forEach(s => { const m = s === st ? 1 : 0; Z[s + '_d_imp'] = m * dI; Z[s + '_d_age'] = m * dA; Z[s + '_d_sal'] = m * dS; Z[s + '_picks'] = m * np });
+  const c = {}; D.tl.cols.forEach((k, i) => { c[k] = D.tl.coef[i] * Z[k] });
+  const grp = { 'Impact': ['abs_imp', st + '_d_imp'], 'Age': ['abs_age', st + '_d_age'], 'Salary': ['abs_sal', st + '_d_sal'], 'Picks': ['abs_pick', st + '_picks'], 'Balance of impact and picks': ['imp_vs_picks'] };
+  const parts = Object.entries(grp).map(([g, ks]) => [g, ks.reduce((s, k) => s + (c[k] || 0), 0)]);
+  return { p: sig(D.tl.b + Object.values(c).reduce((a, b) => a + b, 0)), dI, dA, dS, np, parts, st };
+}
+// ---------- would they do it: each team's gain by its own goals, in average-first-round-pick units ----------
+// A deal gets done when BOTH teams come out ahead by what they are trying to do. Teams want different things
+// (a contender pays future value for title odds, a seller takes it), which is why both can win the same trade.
+const FIRST_M = 20;                                   // $20M of contract value or money = one average first
+const GW = { Buy: { title: .2, top6: .03, sur: .5, pick: .7, money: .5 }, Hold: { title: .2, top6: .03, sur: 1, pick: 1, money: .5 }, Sell: { title: 0, top6: 0, sur: 1, pick: 1.25, money: .5 } };
+const CLOSE = 0.25;                                   // within a quarter of a first: a 2nd or two closes it
+function gainOf(t, r) {
+  const T = D.teams[t], g = GW[T.stance] || GW.Hold, k = r.dNet / 2;
+  const dT = (T.d_title || 0) * k * 100, d6 = (T.d_top6 || 0) * k * 100, mon = (r.taxB - r.taxA) + r.cash;
+  const parts = [
+    ['Title odds', g.title * dT, `${Math.abs(dT) < .05 ? '0.0' : (dT > 0 ? '+' : '−') + Math.abs(dT).toFixed(1)} pts`],
+    ['Top 6 odds', g.top6 * d6, `${Math.abs(d6) < .5 ? '0' : (d6 > 0 ? '+' : '−') + Math.abs(d6).toFixed(0)} pts`],
+    ['Contracts (worth minus pay)', g.sur * r.sur / FIRST_M, sm(r.sur)],
+    ['Draft picks', g.pick * r.pkv, f2(r.pkv)],
+    ['Money (tax saved + cash)', g.money * mon / FIRST_M, sm(mon)]];
+  return { total: parts.reduce((a, x) => a + x[1], 0), parts, g, stance: T.stance || 'Hold' };
+}
+function dealCheck(res) {
+  const ts = Object.keys(res), G = ts.map(t => [t, res[t].gain.total]).sort((a, b) => a[1] - b[1]);
+  const lo = G[0], hi = G[G.length - 1], sum = G.reduce((a, x) => a + x[1], 0);
+  const kind = lo[1] >= 0 ? 'yes' : lo[1] >= -CLOSE ? 'close' : 'no';
+  return { kind, lo, hi, sum, G, room: sum > 0 };
+}
+const fu = v => Math.abs(v) < .005 ? '0.00' : `${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}`;
+const okFor = (res, t) => res[t].gain.total >= 0;
+
+function evaluate(st) {
+  st = st || S;
+  const side = {}; st.teams.forEach(t => side[t] = { outP: [], inP: [], pkOut: [], pkIn: [], out: 0, inc: 0, cashOut: st.cash[t] || 0, cashIn: 0 });
+  Object.keys(st.sel).forEach(k => {
+    const o = ownerOf(k), d = destOf(k, st); if (!side[o] || !side[d]) return;
+    if (k[0] === 'p') { const p = player(k); if (!p) return; side[o].outP.push(p); side[o].out += p.sal; side[d].inP.push(p); side[d].inc += p.sal }
+    else { const e = pickEntry(k, st); e.k = k; side[o].pkOut.push(e); side[d].pkIn.push(e) }
+  });
+  if (st.teams.length === 2) { const [a, b] = st.teams; side[a].cashIn = side[b].cashOut; side[b].cashIn = side[a].cashOut }
+  else if (st.cashTo) Object.entries(st.cashTo).forEach(([t, to]) => { if (side[t] && side[to]) side[to].cashIn += side[t].cashOut });   // 3 team trades: who gets each team's cash (GM mode sets this)
+  const res = {};
+  st.teams.forEach(t => {
+    const T = D.teams[t], s = side[t], before = T.pay, after = before - s.out + s.inc, R = [];
+    const add = (kind, txt, tag) => R.push({ kind, txt, tag: tag || '' });
+    let hard = T.hard_cap ? (T.hard_which === 'second' ? D.a2 : D.a1) : null;   // 12/3 fix: 4 teams are hard capped at the 2nd apron, not the 1st
+    const tpeI = st.tpe[t] ?? -1, tpe = tpeI >= 0 ? T.tpe[tpeI] : null; let absorbed = 0, absorbedP = null;
+    if (tpe && s.inP.length) { absorbedP = [...s.inP].sort((a, b) => b.sal - a.sal).find(p => p.sal <= tpe.amount + D.buffer); if (absorbedP) absorbed = absorbedP.sal }
+    if (tpe && s.inP.length && !absorbedP) add('bad', `No incoming player fits in the ${m1(tpe.amount)} exception.`, 'match');
+    const incM = Math.max(0, s.inc - absorbed), outM = s.out;
+    if (absorbedP) {
+      if (after >= D.a1) add('bad', `Can't absorb ${esc(absorbedP.name)} with the exception: payroll after (${m1(after)}) would be over the 1st apron, and teams over it can't take on more salary than they send.`, 'match');
+      else add('info', `${esc(absorbedP.name)} (${m1(absorbed)}) goes into the ${m1(tpe.amount)} exception from the ${esc(tpe.from)}, leaving ${m1(Math.max(0, tpe.amount - absorbed))} of it. No salary has to match for him.`);
+    }
+    if (incM <= 1e-9) { if (!absorbedP && s.inc === 0) add('info', 'Takes back no salary.') }
+    else if (after <= D.cap + 1e-9) add('info', `Under the cap after the trade (${m1(after)} vs ${m1(D.cap)}): cap room absorbs it.`);
+    else if (after > D.a2) { if (incM > outM + 1e-9) add('bad', `Over the 2nd apron after: can only take back what it sends. Takes ${m1(incM)} for ${m1(outM)}.`, 'match') }
+    else if (after > D.a1) { if (incM > outM + D.buffer + 1e-9) add('bad', `Over the 1st apron after: can take back at most what it sends plus $0.25M. Takes ${m1(incM)} for ${m1(outM)} (limit ${m1(outM + D.buffer)}).`, 'match') }
+    else {
+      const lim = Math.max(Math.min(2 * outM + D.buffer, outM + D.tpe_scale), 1.25 * outM + D.buffer);
+      if (incM > lim + 1e-9) add('bad', `Takes back too much salary: ${m1(incM)} for ${m1(outM)} sent (limit ${m1(lim)} under the 1st apron).`, 'match');
+      else if (incM > outM + 1e-9) { add('warn', `Takes back ${m1(incM - outM)} more than it sends: that hard caps them at the 1st apron (${m1(D.a1)}) for the rest of the season.`, 'hard1'); hard = Math.min(hard || 1e9, D.a1) }
+    }
+    const usedOut = s.outP.filter(p => p.sal > 0);
+    if (incM > 1e-9 && after > D.cap && usedOut.length >= 2 && incM > Math.max(...usedOut.map(p => p.sal)) + D.buffer) {
+      if (after > D.a2) add('bad', 'Over the 2nd apron after: can\'t combine two or more salaries to take back a bigger one.', 'agg');
+      else { add('warn', 'Combines two or more salaries to match: that hard caps them at the 2nd apron for the rest of the season.', 'hard2'); hard = Math.min(hard || 1e9, D.a2) }
+      usedOut.filter(p => p.agg && p.agg > st.date).forEach(p => add('bad', `${esc(p.name)} was acquired by trade in the last 60 days: he can be traded alone but not combined with other salary until ${p.agg}.`, 'agg60'));
+    }
+    if (hard && after >= hard - 1e-9) add('bad', `Hard capped at ${m1(hard)}${T.hard_cap ? ' (Spotrac: already hard capped this season, from signings or earlier trades)' : ''} and payroll after would be ${m1(after)}.`, 'hard');
+    if (absorbedP && outM > 0 && incM <= 1e-9) add('info', `Sending ${m1(outM)} out without taking salary back for it creates a new ${m1(outM)} trade exception for a year (not tracked here).`);
+    s.outP.filter(p => p.elig && p.elig > st.date).forEach(p => add('bad', `${esc(p.name)} signed this offseason: not tradeable until ${p.elig}.`, 'elig:' + p.elig));
+    if (s.cashOut > 0) { if (s.cashOut > D.cash_limit + 1e-9) add('bad', `Cash over the season limit (${m1(D.cash_limit)}).`, 'cash'); if (after > D.a2) add('bad', 'Over the 2nd apron after: can\'t send cash.', 'cash') }
+    s.pkOut.filter(e => e.p.frozen).forEach(e => add('bad', `${esc(e.p.label)} is frozen (2nd apron penalty) and can't be traded.`, 'frozen'));
+    if (after > D.a2) s.pkOut.filter(e => e.p.rd === 1 && e.p.year === 2033).forEach(e => add('bad', `Over the 2nd apron after: its 1st round pick 7 years out (${e.p.year}) can't be traded.`, 'pick7'));
+    s.pkOut.filter(e => st.swap[e.k] && !e.mate).forEach(e => add('bad', `A swap needs ${destOf(e.k, st)} to own its own ${e.p.year} ${e.p.rd === 1 ? '1st' : '2nd'} outright.`, 'swap'));
+    const fr = Object.assign({}, T.firsts); s.pkOut.filter(e => e.kind === 'pick' && e.p.rd === 1).forEach(e => fr[e.p.year] = (fr[e.p.year] || 0) - 1); s.pkIn.filter(e => e.kind === 'pick' && e.p.rd === 1).forEach(e => fr[e.p.year] = (fr[e.p.year] || 0) + 1);
+    for (let y = 2027; y < 2033; y++) { if ((T.firsts[y] || 0) + (T.firsts[y + 1] || 0) > 0 && (fr[y] || 0) + (fr[y + 1] || 0) <= 0) add('bad', `Stepien rule: would have no 1st round pick in both ${y} and ${y + 1}.`, 'stepien') }
+    s.pkOut.filter(e => e.kind === 'pick' && st.prot[e.k] > 0).forEach(e => add('info', `${esc(e.label)}: conveys ${pc(e.conv)} of the time. If it lands in the top ${st.prot[e.k]}, ${t} keeps it (real deals usually roll the protection to the next year; not modeled).`));
+    s.pkOut.filter(e => e.kind === 'swap').forEach(e => add('info', `Swap: ${t} keeps a ${e.p.year} ${e.p.rd === 1 ? '1st' : '2nd'} either way; it just might end up with the worse of the two. Swaps don't count against the Stepien rule.`));
+    const ros = T.roster - s.outP.length + s.inP.length;
+    if (ros > 15) add('warn', `Roster goes to ${ros} standard contracts: must waive ${ros - 15} first.`, 'ros+');
+    if (ros < 14) add('warn', `Roster drops to ${ros}: must sign back to 14 within two weeks (a minimum deal works).`, 'ros-');
+    if (after < D.min_team) add('info', `Below the salary floor (${m1(D.min_team)}): pays the gap to its players at season end.`);
+    if (!T.verified) add('info', 'Exceptions and hard cap not verified for this team.');
+    const firstsOut = s.pkOut.filter(e => e.p.rd === 1 && e.kind === 'pick');
+    if (firstsOut.length && T.stance === 'Buy' && T.buy_level !== 'firsts') add('warn', `Plan says buy cheap: one good player adds only ${(T.d_title * 100).toFixed(1)} points of title odds here (firsts OK at ${Math.round(D.cuts.title_first * 100)}+).`, 'plan');
+    if (firstsOut.length && T.stance === 'Hold') add('warn', 'Plan says hold: keep the firsts until the tripwires pick a direction.', 'plan');
+    const dNet = s.inP.reduce((a, p) => a + p.imp * share(p), 0) - s.outP.reduce((a, p) => a + p.imp * share(p), 0);
+    const sur = s.inP.reduce((a, p) => a + p.surplus, 0) - s.outP.reduce((a, p) => a + p.surplus, 0);
+    const pkv = s.pkIn.reduce((a, e) => a + e.v, 0) - s.pkOut.reduce((a, e) => a + e.v, 0);
+    const nxt = s.inP.reduce((a, p) => a + p.next, 0) - s.outP.reduce((a, p) => a + p.next, 0);
+    const w = [3, 2, 1], nd = T.needs; const fit = s.inP.map(p => { let a = 0, b = 0; nd.forEach((n, i) => { if (p.skills[n.need] != null) { a += w[i] * p.skills[n.need]; b += w[i] } }); return b ? a / b : null });
+    res[t] = { s, before, after, R, legal: !R.some(r => r.kind === 'bad'), taxB: tax(before - D.tax, !!st.rep[t]), taxA: tax(after - D.tax, !!st.rep[t]), dNet, sur, pkv, nxt, fit, yes: yesParts(t, s), cash: s.cashIn - s.cashOut, ros };
+    res[t].gain = gainOf(t, res[t]);
+  });
+  return res;
+}
+
+// ---------- suggestions: small changes that make the deal work, each one checked ----------
+function eligible(p, st) { return !(p.elig && p.elig > st.date) }
+function suggestions(res) {
+  const out = [], seen = new Set(), legalAll = r => Object.values(r).every(x => x.legal);
+  const push = (txt, apply) => { if (!seen.has(txt) && out.length < 6) { seen.add(txt); out.push({ txt, apply }) } };
+  S.teams.forEach(t => {
+    const r = res[t];
+    if (r.R.some(x => x.tag === 'match' || x.tag === 'hard')) {
+      const cand = (PL[t] || []).filter(p => !S.sel[key('p', t + '~' + p.name)] && eligible(p, S)).sort((a, b) => a.sal - b.sal);
+      for (const p of cand) { const st = clone(S); st.sel[key('p', t + '~' + p.name)] = 1; if (legalAll(evaluate(st))) { push(`Add ${p.name} (${m1(p.sal)}) to what ${t} sends: makes the salaries work.`, st); break } }
+      const inK = Object.keys(S.sel).filter(k => k[0] === 'p' && destOf(k) === t).sort((a, b) => player(a).sal - player(b).sal);
+      for (const k of inK) { const st = clone(S); delete st.sel[k]; if (Object.keys(st.sel).length && legalAll(evaluate(st))) { push(`Take ${player(k).name} out of the deal: the rest is legal.`, st); break } }
+      if ((D.teams[t].tpe || []).length && (S.tpe[t] ?? -1) < 0) { const st = clone(S); st.tpe[t] = 0; if (legalAll(evaluate(st))) push(`Use ${t}'s ${m1(D.teams[t].tpe[0].amount)} trade exception for the incoming player.`, st) }
+    }
+    r.R.filter(x => x.tag.startsWith('elig:')).forEach(x => { const d = x.tag.slice(5); const st = clone(S); st.date = d; push(`Set the trade date to ${d}, when he becomes tradeable.`, st) });
+    if (!okFor(res, t)) {
+      const opts = [];
+      S.teams.filter(u => u !== t).forEach(u => (D.picks[u] || []).forEach(p => { const k = key('k', p.id); if (!S.sel[k] && !p.frozen) opts.push({ u, p, k }) }));
+      opts.sort((a, b) => a.p.value - b.p.value);
+      let found = false;
+      for (const o of opts) { const st = clone(S); st.sel[o.k] = 1; if (S.teams.length > 2) st.dest[o.k] = t; const r2 = evaluate(st); if (okFor(r2, t) && okFor(r2, o.u) && r2[o.u].legal && r2[t].legal) { push(`Add ${o.u}'s ${o.p.label}: ${t} goes ${fu(r.gain.total)} → ${fu(r2[t].gain.total)} and ${o.u} still comes out ahead (${fu(r2[o.u].gain.total)}). Both say yes.`, st); found = true; break } }
+      if (!found) for (const o of opts) { const st = clone(S); st.sel[o.k] = 1; if (S.teams.length > 2) st.dest[o.k] = t; const r2 = evaluate(st); if (okFor(r2, t) && r2[o.u].legal && r2[t].legal) { push(`Add ${o.u}'s ${o.p.label}: gets ${t} to yes (${fu(r.gain.total)} → ${fu(r2[t].gain.total)}), but then ${o.u} drops to ${fu(r2[o.u].gain.total)}.`, st); break } }
+    }
+    if (r.R.some(x => x.tag === 'plan')) {
+      const f = r.s.pkOut.find(e => e.p.rd === 1 && e.kind === 'pick'); const partner = destOf(f.k);
+      const secs = (D.picks[t] || []).filter(p => p.rd === 2 && !p.frozen && !S.sel[key('k', p.id)]).sort((a, b) => b.value - a.value).slice(0, 2);
+      if (secs.length) { const st = clone(S); delete st.sel[f.k]; secs.forEach(p => { st.sel[key('k', p.id)] = 1 }); const r2 = evaluate(st); push(`Offer ${secs.map(p => p.label.split(' ·')[0] + ' 2nd').join(' + ')} instead of the first: ${partner} goes ${fu(res[partner].gain.total)} → ${fu(r2[partner].gain.total)}${okFor(r2, partner) ? ', still a yes for them' : ', not enough for them'}.`, st) }
+      if (f && f.p.clean && !S.prot[f.k]) { const st = clone(S); st.prot[f.k] = 10; const r2 = evaluate(st); push(`Or protect the first (top 10): ${partner} goes ${fu(res[partner].gain.total)} → ${fu(r2[partner].gain.total)}${okFor(r2, partner) ? ', still a yes for them' : ', not enough for them'}.`, st) }
+    }
+    if (r.R.some(x => x.tag === 'stepien')) push(`Stepien rule: send a first from a different year, or take a first back in one of those two years.`, null);
+    if (r.R.some(x => x.tag === 'ros+')) { const cheap = (PL[t] || []).filter(p => !r.s.outP.includes(p)).sort((a, b) => a.sal - b.sal || a.imp - b.imp).slice(0, 2).map(p => p.name); push(`${t} needs to waive ${r.ros - 15} first: cheapest options ${cheap.join(', ')}.`, null) }
+  });
+  const sp = Object.keys(S.sel).filter(k => k[0] === 'k' && !S.swap[k]).map(k => PK[k.slice(2)]);
+  sp.forEach(a => sp.forEach(b => { if (a.id < b.id && a.year === b.year && a.rd === b.rd && a.owner !== b.owner && a.clean && b.clean) push(`${a.owner} and ${b.owner} are both sending a ${a.year} ${a.rd === 1 ? '1st' : '2nd'}. Trading two own picks for each other is close to nothing; a swap (one team gets the better of the two) is the usual way to do it. Tick one and choose "Make it a swap".`, null) }));
+  return out;
+}
+
+// ---------- simulation: whole league, rest of season and playoffs, same random numbers with and without the trade ----------
+function rngf(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 } }
+function simulate(delta, n) {
+  const r = rngf(2026), nz = () => { let u = 0, v = 0; while (u === 0) u = r(); v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v) };
+  const conf = { East: [], West: [] }; TEAMS.forEach(t => conf[D.teams[t].conf].push(t));
+  const out = {}; TEAMS.forEach(t => out[t] = { w0: [], w1: [], s0: [0, 0], s1: [0, 0], better: 0, c0: 0, c1: 0 });
+  const W0 = {}, W1 = {}, R0 = {}, R1 = {}, H = 0.06; let rb = r;
+  const gp = (a, b, R, h) => Math.min(.98, Math.max(.02, .5 + D.wpp * (R[a] - R[b]) + h));
+  const game = (a, b, R) => rb() < gp(a, b, R, H) ? a : b;
+  const series = (a, b, R) => { let w = 0;[1, 1, 0, 0, 1, 0, 1].forEach(h => { if (rb() < gp(a, b, R, h ? H : -H)) w++ }); return w >= 4 ? a : b };
+  const ser = (a, b, W, R) => W[a] >= W[b] ? series(a, b, R) : series(b, a, R);
+  function bracket(W, R) {
+    const ch = ['East', 'West'].map(c => { const o = [...conf[c]].sort((a, b) => W[b] - W[a]); const s7 = game(o[6], o[7], R), l78 = s7 === o[6] ? o[7] : o[6], s8 = game(l78, game(o[8], o[9], R), R);
+      const sd = [o[0], o[1], o[2], o[3], o[4], o[5], s7, s8]; const r1 = [series(sd[0], sd[7], R), series(sd[3], sd[4], R), series(sd[1], sd[6], R), series(sd[2], sd[5], R)];
+      return ser(ser(r1[0], r1[1], W, R), ser(r1[2], r1[3], W, R), W, R) });
+    return ser(ch[0], ch[1], W, R);
+  }
+  for (let i = 0; i < n; i++) {
+    TEAMS.forEach(t => {
+      const b = D.teams[t].base, d = delta[t] || [0, 0], z1 = nz(), z2 = nz(), z3 = nz();
+      const r0 = b.fwd + b.sd * z1, r1 = r0 + d[0] + d[1] * z3;
+      const g = (rest) => { const wp = Math.min(.98, Math.max(.02, .5 + D.wpp * rest)), m = b.left * wp, sd = Math.sqrt(b.left * wp * (1 - wp)); return b.w0 + Math.max(0, Math.min(b.left, Math.round(m + sd * z2))) };
+      const tb = r() * .5; W0[t] = g(r0) + tb; W1[t] = g(r1) + tb; R0[t] = r0; R1[t] = r1; out[t].w0.push(Math.floor(W0[t])); out[t].w1.push(Math.floor(W1[t])); if (W1[t] > W0[t]) out[t].better++;
+    });
+    ['East', 'West'].forEach(c => { [[W0, 's0'], [W1, 's1']].forEach(([W, k]) => { const o = [...conf[c]].sort((a, b) => W[b] - W[a]); o.forEach((t, j) => { if (j < 6) out[t][k][0]++; if (j < 10) out[t][k][1]++ }) }) });
+    rb = rngf(7919 * i + 1); out[bracket(W0, R0)].c0++; rb = rngf(7919 * i + 1); out[bracket(W1, R1)].c1++;
+  }
+  const med = a => { const b = [...a].sort((x, y) => x - y); return b[Math.floor(b.length / 2)] };
+  TEAMS.forEach(t => { const o = out[t]; o.m0 = med(o.w0); o.m1 = med(o.w1); o.top6_0 = o.s0[0] / n; o.top6_1 = o.s1[0] / n; o.top10_0 = o.s0[1] / n; o.top10_1 = o.s1[1] / n; o.better /= n; o.title0 = o.c0 / n; o.title1 = o.c1 / n; delete o.w0; delete o.w1 });
+  return out;
+}
+
+// ---------- panels ----------
+function teamOpts(cur) { return TEAMS.map(t => `<option value="${t}"${t === cur ? ' selected' : ''}>${t} · ${NM[t]}</option>`).join('') }
+function destSel(k, o) { if (S.teams.length < 3 || !S.sel[k]) return ''; return `<div class="sendto"><span>→ goes to</span>${S.teams.filter(t => t !== o).map(t => `<button type="button" class="dbtn${destOf(k) === t ? ' on' : ''}" data-k="${esc(k)}" data-to="${t}">${t}</button>`).join('')}</div>` }
+function planLabel(T) { return T.stance === 'Buy' ? (T.buy_level === 'firsts' ? 'Buy · firsts OK' : 'Buy cheap') : T.stance }
+function panels() {
+  const box = $('#tm-panels'); box.style.gridTemplateColumns = `repeat(${S.teams.length},minmax(0,1fr))`;
+  const mates = {}; Object.keys(S.sel).filter(k => k[0] === 'k').forEach(k => { const p = PK[k.slice(2)], R = destOf(k); const m = p && p.clean && mate(p, R); if (m) mates[m.id] = { from: p, on: !!S.swap[k], R } });
+  const three = S.teams.length > 2;
+  box.innerHTML = S.teams.map((t, i) => {
+    const T = D.teams[t], ps = PL[t] || [], pk = (D.picks[t] || []);
+    const rows = ps.map(p => {
+      const k = key('p', t + '~' + p.name), on = S.sel[k] ? ' checked' : '';
+      const fl = [p.elig && p.elig > S.date ? `<span class="flag p-lean" title="Signed as a free agent this offseason">tradeable ${p.elig.slice(5).replace('-', '/')}</span>` : '', p.agg && p.agg > S.date ? `<span class="flag p-lean" title="Acquired by trade within 60 days: can be traded alone but not combined with other salary">alone only until ${p.agg.slice(5).replace('-', '/')}</span>` : '', p.opt ? `<span class="flag" title="Option on next season">${p.opt} opt</span>` : ''].join('');
+      return `<tr class="${on ? 'selrow' : ''}"><td><input type="checkbox" data-k="${esc(k)}"${on} aria-label="Trade ${esc(p.name)}"></td><td class="nm">${esc(p.name)} ${fl}${destSel(k, t)}</td><td>${m1(p.sal)}</td>${three ? '' : `<td>${p.years}y</td>`}<td>${p.age ? Math.round(p.age) : '—'}</td><td class="${p.imp > .5 ? 'pos' : p.imp < -.5 ? 'neg' : ''}">${f1(p.imp)}</td>${three ? '' : `<td class="${p.surplus > 2 ? 'pos' : p.surplus < -2 ? 'neg' : ''}">${sm(p.surplus)}</td>`}</tr>`
+    }).join('');
+    const prow = pk.map(p => {
+      const k = key('k', p.id), on = !!S.sel[k], mt = mates[p.id];
+      let ctl = '';
+      if (on) {
+        const R = destOf(k), m = mate(p, R), e = pickEntry(k, S);
+        const protSel = p.clean && !S.swap[k] ? `<label>Protection <select class="prot" data-k="${esc(k)}">${PROT.map(n => `<option value="${n}"${(S.prot[k] || 0) === n ? ' selected' : ''}>${n ? (n === 14 ? 'Top 14 (lottery)' : 'Top ' + n) : 'None'}</option>`).join('')}</select></label>` : '';
+        const swapSel = p.clean && m ? `<label>Make it a swap <select class="swap" data-k="${esc(k)}"><option value="">No, trade the pick</option><option value="best"${S.swap[k] === 'best' ? ' selected' : ''}>Swap best: ${R} gets the better pick</option><option value="worst"${S.swap[k] === 'worst' ? ' selected' : ''}>Swap worst: ${R} gets the worse pick</option></select></label>` : (p.clean ? `<span class="note">No swap: ${R} doesn't own its own ${p.year} ${p.rd === 1 ? '1st' : '2nd'}.</span>` : `<span class="note">Already has terms (hover the pick), so no new protection or swap.</span>`);
+        const expl = S.swap[k] && m ? `<div class="note">Both teams keep a ${p.year} pick, but ${R} can trade places. <b>Swap best</b>: ${R} ends up with whichever of the two picks is earlier in the draft (the better one) and ${t} gets the other. <b>Swap worst</b>: the reverse. This one is worth <b>${f2(e.v)}</b> to ${R} (1 = an average first).</div>`
+          : (S.prot[k] ? `<div class="note">Top ${S.prot[k]} protected: if the pick lands in the top ${S.prot[k]}, ${t} keeps it. Conveys ${pc(e.conv)} of the time; worth <b>${e.v.toFixed(2)}</b> to ${R} instead of ${(ev(p.orig, p.year, p.rd, 0) || { v: p.value }).v.toFixed(2)}.</div>` : '');
+        ctl = `<tr class="ctlrow"><td></td><td colspan="2"><div class="pickctl">${protSel}${swapSel}</div>${expl}</td></tr>`;
+      }
+      const mtxt = mt ? `<div class="note" style="color:var(--accent)">${mt.on ? '⇄ swaps with' : '⇄ would swap with'} ${mt.from.owner}'s ${mt.from.year} ${mt.from.rd === 1 ? '1st' : '2nd'}</div>` : '';
+      return `<tr class="${on ? 'selrow' : ''}${mt ? ' mate' : ''}"><td><input type="checkbox" data-k="${esc(k)}"${on ? ' checked' : ''}${p.frozen ? ' disabled' : ''} aria-label="Trade ${esc(p.label)}"></td><td class="nm" title="${esc(p.text)} | How it was valued: ${esc(p.how || '')}; conveys in ${Math.round((p.conveys ?? 1) * 100)}% of simulations">${esc(p.label)}${p.frozen ? ' <span class="flag p-real">frozen</span>' : ''}${mtxt}${destSel(k, t)}</td><td>${p.value.toFixed(2)}</td></tr>${ctl}`
+    }).join('');
+    const tpe = (T.tpe || []).length ? `<label class="note" style="display:block;margin-top:8px">Absorb an incoming player with a trade exception: <select class="tpe" data-t="${t}"><option value="-1">none</option>${T.tpe.map((e, j) => `<option value="${j}"${S.tpe[t] === j ? ' selected' : ''}>$${e.amount.toFixed(1)}M · ${esc(e.from)}</option>`).join('')}</select></label>` : '';
+    return `<section class="card"><div class="ch"><h2 style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select class="tsel jump" data-i="${i}" aria-label="Team ${i + 1}">${teamOpts(t)}</select><span class="pill ${T.stance === 'Buy' ? 'p-luck' : T.stance === 'Sell' ? 'p-real' : 'p-lean'}">${planLabel(T)}</span></h2>${S.teams.length > 2 ? `<button class="btn" type="button" data-rm="${i}">Remove</button>` : ''}</div><div class="cb">
+<p class="note" style="margin:0 0 6px">${T.w}-${T.l} · ${pc(T.top6)} top 6 · ${(T.title * 100).toFixed(1)}% title · payroll ${m1(T.pay)}${T.dead ? ` (incl. ${m1(T.dead)} dead money)` : ''} · ${T.status}${T.hard_cap ? ` · <b>hard capped at the ${T.hard_which === 'second' ? '2nd' : '1st'} apron</b>` : ''}${T.mle && T.mle.available > 0.5 ? ` · ${T.mle.type.toLowerCase()} left ${m1(T.mle.available)}` : ''}. Needs: ${T.needs.map(n => n.need.toLowerCase()).join(', ')}.</p>${three ? '<p class="note" style="margin:0 0 6px;color:var(--accent)">Three teams: tick a player or pick, then choose which team he goes to right under his name.</p>' : ''}
+<div class="tw" style="max-height:330px;overflow-y:auto"><table class="tmt"><thead><tr><th></th><th style="text-align:left">Player</th><th>2026-27</th>${three ? '' : '<th>Yrs</th>'}<th>Age</th><th title="Impact per 100: ${window.GM_PUBLIC ? 'RAPM (shrunk for small samples)' : 'average of our RAPM (shrunk for small samples) and databallr RAPM'}, as of the end of last season">Impact</th>${three ? '' : '<th title="Contract value minus salary, rest of the deal">Surplus</th>'}</tr></thead><tbody>${rows}</tbody></table></div>
+<h3 style="font-size:12px;margin:10px 0 4px">Draft picks <span class="note">(1 = an average first; tick one to add protection or make it a swap)</span></h3><div class="tw" style="max-height:260px;overflow-y:auto"><table class="tmt"><thead><tr><th></th><th style="text-align:left">Pick (hover for the exact terms)</th><th>Value</th></tr></thead><tbody>${prow || '<tr><td colspan=4 class=note>No tradeable picks listed</td></tr>'}</tbody></table></div>
+<label class="note" style="display:block;margin-top:8px">Cash sent: $<input class="cash" data-t="${t}" type="number" min="0" max="${D.cash_limit}" step="0.5" value="${S.cash[t] || 0}" style="width:70px">M <span>(limit ${m1(D.cash_limit)} a season)</span></label>
+<label class="note" style="display:block"><input type="checkbox" class="rep" data-t="${t}"${S.rep[t] ? ' checked' : ''}> Repeater tax rates</label>${tpe}
+</div></section>`
+  }).join('');
+  box.querySelectorAll('input[data-k]').forEach(c => c.addEventListener('change', () => { if (c.checked) S.sel[c.dataset.k] = 1; else { delete S.sel[c.dataset.k]; delete S.prot[c.dataset.k]; delete S.swap[c.dataset.k] } go(true) }));
+  box.querySelectorAll('.dbtn').forEach(c => c.addEventListener('click', () => { S.dest[c.dataset.k] = c.dataset.to; go(true) }));
+  box.querySelectorAll('select.prot').forEach(c => c.addEventListener('change', () => { S.prot[c.dataset.k] = parseInt(c.value); go(true) }));
+  box.querySelectorAll('select.swap').forEach(c => c.addEventListener('change', () => { S.swap[c.dataset.k] = c.value; if (c.value) delete S.prot[c.dataset.k]; go(true) }));
+  box.querySelectorAll('select.tsel').forEach(c => c.addEventListener('change', () => { const old = S.teams[+c.dataset.i]; S.teams[+c.dataset.i] = c.value; Object.keys(S.sel).forEach(k => { if (ownerOf(k) === old) delete S.sel[k] }); go(true) }));
+  box.querySelectorAll('input.cash').forEach(c => c.addEventListener('change', () => { S.cash[c.dataset.t] = Math.max(0, parseFloat(c.value) || 0); go(false) }));
+  box.querySelectorAll('input.rep').forEach(c => c.addEventListener('change', () => { S.rep[c.dataset.t] = c.checked; go(false) }));
+  box.querySelectorAll('select.tpe').forEach(c => c.addEventListener('change', () => { S.tpe[c.dataset.t] = parseInt(c.value); go(false) }));
+  box.querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', () => { const t = S.teams[+b.dataset.rm]; S.teams.splice(+b.dataset.rm, 1); Object.keys(S.sel).forEach(k => { if (ownerOf(k) === t) delete S.sel[k] }); go(true) }));
+}
+
+// ---------- render ----------
+const NSIM = 10000; let simTimer = null, simKey = '', simCache = null;
+function ruleList(R) {
+  const icon = { bad: '✕', warn: '!', info: '·' }, col = { bad: 'var(--bad)', warn: 'var(--warn)', info: 'var(--muted)' };
+  return `<ul class="rules">${[...R].sort((a, b) => ['bad', 'warn', 'info'].indexOf(a.kind) - ['bad', 'warn', 'info'].indexOf(b.kind)).map(x => `<li style="color:${col[x.kind]}"><span>${icon[x.kind]}</span><span>${x.txt}</span></li>`).join('')}</ul>`;
+}
+function middle(dc, res) {
+  if (dc.G.length < 2) return '';
+  const [lt, lv] = dc.lo, [ht, hv] = dc.hi;
+  let txt;
+  if (dc.kind === 'yes') txt = `<b>Both teams come out ahead by what they're trying to do</b> (${dc.G.map(x => `${x[0]} ${fu(x[1])}`).join(', ')}). That's how real deals get done: each side gets the thing it values more.`;
+  else if (dc.room) txt = `<b>There's a middle ground.</b> Together the teams gain ${fu(dc.sum)}, so the deal creates value; it's just split unevenly. ${ht} is up ${fu(hv)} and ${lt} is short ${Math.abs(lv).toFixed(2)}. Moving about ${Math.abs(lv).toFixed(2)} of value from ${ht} to ${lt} (a 2nd is worth about 0.23, an average 1st 1.00) gets both to yes.`;
+  else txt = `<b>No middle ground as built.</b> Together the teams lose value (${fu(dc.sum)}), so shuffling picks between them only moves the loss around. Change the players: one side has to get something it values more than the other side does.`;
+  return `<div class="mid ${dc.kind}">${txt}</div>`;
+}
+function render() {
+  const res = evaluate(), any = Object.keys(S.sel).length || Object.values(S.cash).some(v => v > 0);
+  const legal = Object.values(res).every(r => r.legal), dc = dealCheck(res), yesAll = dc.kind === 'yes';
+  const sug = any ? suggestions(res) : [];
+  const nb = Object.values(res).reduce((a, r) => a + r.R.filter(x => x.kind === 'bad').length, 0);
+  $('#tm-verdict').innerHTML = !any ? '<p style="margin:0">Pick players, picks or cash to send. Everything below updates as you go.</p>' : `
+${S.teams.length > 2 ? `<div class="flow">${S.teams.map(t => `<div><div class="vl">${t} gets</div><div>${[...res[t].s.inP.map(p => `${esc(p.name)} <span class="note">from ${p.team}</span>`), ...res[t].s.pkIn.map(e => `${esc(e.label.split(' (')[0])} <span class="note">from ${e.p.owner}</span>`)].join('<br>') || '<span class="note">nothing yet</span>'}</div></div>`).join('')}</div>` : ''}<div class="vgrid"><div><div class="vl">Legal?</div><div class="vv" style="color:${legal ? 'var(--good)' : 'var(--bad)'}">${legal ? 'Yes' : `No · ${nb} problem${nb > 1 ? 's' : ''}`}</div><div class="note">on ${S.date}</div></div>
+<div><div class="vl">Would they do it?</div><div class="vv" style="color:${dc.kind === 'yes' ? 'var(--good)' : dc.kind === 'close' ? 'var(--warn)' : 'var(--bad)'}">${dc.kind === 'yes' ? 'Yes, both sides win' : dc.kind === 'close' ? `Close: ${dc.lo[0]} is short` : `No: ${dc.lo[0]} says no`}</div><div class="note">${S.teams.map(t => `${t} ${fu(res[t].gain.total)}`).join(' · ')} (gain by their own goals, in firsts)</div></div>
+<div><div class="vl">Who wins now</div><div class="vv">${S.teams.map(t => `${t} ${f1(res[t].dNet)}`).join(' · ')}</div><div class="note">on paper, per 100</div></div></div>
+${middle(dc, res)}
+${sug.length ? `<h3 class="bh" style="margin-top:12px">Suggestions to get it done</h3><div class="sugs">${sug.map((x, i) => `<div class="sug"><span>${esc(x.txt)}</span>${x.apply ? `<button class="btn" type="button" data-sug="${i}">Apply</button>` : ''}</div>`).join('')}</div>` : (legal && yesAll ? '<p class="note" style="margin-top:10px">Nothing to fix: legal for every team and every team comes out ahead.</p>' : '')}`;
+  document.querySelectorAll('[data-sug]').forEach(b => b.addEventListener('click', () => { const x = sug[+b.dataset.sug]; S = clone(x.apply); controls(); go(true) }));
+  $('#tm-results').style.gridTemplateColumns = `repeat(${S.teams.length},minmax(0,1fr))`;
+  $('#tm-results').innerHTML = S.teams.map(t => {
+    const r = res[t], s = r.s, T = D.teams[t], y = r.yes;
+    const inl = s.inP.map(p => esc(p.name)).concat(s.pkIn.map(e => esc(e.label))).concat(r.cash > 0 ? [m1(r.cash) + ' cash'] : []).join(', ') || 'nothing';
+    const outl = s.outP.map(p => esc(p.name)).concat(s.pkOut.map(e => esc(e.label))).concat(s.cashOut > 0 ? [m1(s.cashOut) + ' cash'] : []).join(', ') || 'nothing';
+    const drv = [...y.parts].filter(x => Math.abs(x[1]) > .005).sort((a, b) => b[1] - a[1]);
+    const plus = drv.filter(x => x[1] > 0).slice(0, 2).map(x => x[0].toLowerCase()), minus = drv.filter(x => x[1] < 0).reverse().slice(0, 2).map(x => x[0].toLowerCase());
+    const gn = r.gain, GWN = { Buy: 'a buyer, title odds come first and picks count a bit less', Hold: 'a team on hold, value now and later count the same', Sell: 'a seller, this season counts for nothing and picks count extra' };
+    const gainTxt = `<p class="note" style="margin:0 0 6px">As ${GWN[gn.stance]}. Each line is in average firsts.</p><div class="caprows">${gn.parts.map(x => `<div>${x[0]} <span class="note">(${x[2]})</span></div><div class="${x[1] > .02 ? 'pos' : x[1] < -.02 ? 'neg' : ''}">${fu(x[1])}</div>`).join('')}<div><b>Total</b></div><div class="${gn.total >= 0 ? 'pos' : 'neg'}"><b>${fu(gn.total)}</b></div></div>`;
+    const yesTxt = `<div class="caprows"><div>Impact in minus out</div><div>${f1(y.dI)}</div><div>Salary in minus out</div><div>${sm(y.dS)}</div><div>Picks in minus out</div><div>${f2(y.np)}</div><div>Age in minus out</div><div>${f1(y.dA)} yrs</div></div><p class="note">As a ${y.st} right now, what helps this score: ${plus.join(' and ') || 'nothing much'}. What hurts it: ${minus.join(' and ') || 'nothing much'}. Real trades score ${pc(D.tl.cut)} or more. Tested on past seasons this barely tells real trades from made-up ones, so it no longer decides the verdict.</p>`;
+    const later = `<div class="caprows"><div>Contract value</div><div class="${r.sur > 1 ? 'pos' : r.sur < -1 ? 'neg' : ''}">${sm(r.sur)}</div><div>Picks (1 = average 1st)</div><div class="${r.pkv > .05 ? 'pos' : r.pkv < -.05 ? 'neg' : ''}">${f2(r.pkv)}</div><div>Next season salary</div><div>${sm(r.nxt)}</div><div>Fit at their needs</div><div style="font-family:var(--sans)">${r.fit.filter(v => v != null).length ? r.fit.map((v, i) => `${esc(s.inP[i].name.split(' ').slice(-1)[0])} ${v == null ? '—' : pc(v)}`).join(' · ') : '—'}</div></div>`;
+    const money = `<div class="caprows"><div>Payroll</div><div>${m1(r.before)} → <b>${m1(r.after)}</b></div><div>Status</div><div style="font-family:var(--sans)">${status(r.before)} → <b>${status(r.after)}</b></div><div>Tax bill${S.rep[t] ? ' (repeater)' : ''}</div><div>${m1(r.taxB)} → <b>${m1(r.taxA)}</b></div><div>Cost of the trade</div><div>${sm(r.after - r.before + r.taxA - r.taxB - r.cash)}</div></div>`;
+    const verdict = [r.dNet > .3 ? 'better now' : r.dNet < -.3 ? 'worse now' : 'about the same now', r.sur + 12 * r.pkv > 3 ? 'better later' : r.sur + 12 * r.pkv < -3 ? 'worse later' : 'even later'];
+    const fitsStance = T.stance === 'Buy' ? r.dNet > .3 && !r.R.some(x => x.tag === 'plan') : T.stance === 'Sell' ? r.sur + 12 * r.pkv > 0 : r.pkv >= -0.3;
+    const bad = r.R.filter(x => x.kind === 'bad').length;
+    return `<section class="card"><div class="ch"><h2>${t}</h2><span class="note">Plan: ${planLabel(T)} · ${fitsStance ? 'this fits it' : 'this goes against it'}</span></div><div class="cb">
+<p class="note" style="margin:0 0 6px"><b>Gets:</b> ${inl}<br><b>Sends:</b> ${outl}</p><p style="margin:4px 0 8px;font-size:13px"><b>${t} is ${verdict.join(' and ')}.</b></p>
+<details open class="sec"><summary><span class="sn">1</span> Is it legal? <b style="color:${r.legal ? 'var(--good)' : 'var(--bad)'}">${r.legal ? 'Yes' : `No (${bad})`}</b></summary>${ruleList(r.R)}</details>
+<details open class="sec"><summary><span class="sn">2</span> Would they do it? <b style="color:${gn.total >= 0 ? 'var(--good)' : gn.total >= -CLOSE ? 'var(--warn)' : 'var(--bad)'}">${gn.total >= 0 ? 'Yes' : gn.total >= -CLOSE ? 'Close' : 'No'} ${fu(gn.total)}</b></summary>${gainTxt}<details class="sec" style="margin-top:6px"><summary>Old check: does it look like real trades? ${pc(y.p)} <span class="note">(weak signal)</span></summary>${yesTxt}</details></details>
+<details open class="sec"><summary><span class="sn">3</span> Does it help this season?</summary><div class="simbox" data-t="${t}"><p class="note">Running ${NSIM.toLocaleString()} simulations…</p></div></details>
+<details class="sec"><summary><span class="sn">4</span> Later: contracts, picks, fit</summary>${later}</details>
+<details class="sec"><summary><span class="sn">5</span> Money</summary>${money}</details></div></section>`
+  }).join('');
+  const delta = {}; S.teams.forEach(t => delta[t] = [res[t].dNet, 0.5 * Math.abs(res[t].dNet)]);
+  const kk = JSON.stringify(delta); clearTimeout(simTimer);
+  const fill = sim => S.teams.forEach(t => { const si = sim[t], el = document.querySelector(`.simbox[data-t="${t}"]`); if (!el) return;
+    el.innerHTML = `<div class="caprows"><div>On paper, per 100</div><div class="${res[t].dNet > .2 ? 'pos' : res[t].dNet < -.2 ? 'neg' : ''}">${f1(res[t].dNet)}</div><div>Projected wins</div><div>${si.m0} → <b>${si.m1}</b></div><div>Top 6 seed</div><div>${pc(si.top6_0)} → <b>${pc(si.top6_1)}</b></div><div>Top 10 (play-in+)</div><div>${pc(si.top10_0)} → <b>${pc(si.top10_1)}</b></div><div>Win the title</div><div>${(si.title0 * 100).toFixed(1)}% → <b>${(si.title1 * 100).toFixed(1)}%</b></div><div>Sims where they win more</div><div>${pc(si.better)}</div></div>` });
+  if (!any) return;
+  if (kk === simKey && simCache) fill(simCache); else simTimer = setTimeout(() => { simCache = simulate(delta, NSIM); simKey = kk; fill(simCache) }, 30);
+}
+function go(rebuild) { if (rebuild) panels(); render(); writeHash() }
+
+// ---------- controls ----------
+function controls() {
+  const sug = D.suggested.map((x, i) => `<option value="${i}">${x.team} gets ${esc(x.player)} (${x.partner})${x.send ? ' for ' + esc(x.send) : ' with the exception'}</option>`).join('');
+  $('#tm-controls').innerHTML = `<div class="filters"><button class="btn" type="button" id="add3">Add a third team</button>
+<select class="jump" id="sug" aria-label="Load a suggested deal"><option value="">Load a deal the console suggests…</option>${sug}</select>
+<label class="note">Trade date <input type="date" id="tdate" value="${S.date}" min="${D.asof}" max="${D.deadline}" style="font:12.5px var(--sans);padding:5px;border:1px solid var(--line);border-radius:4px;background:var(--panel);color:var(--fg)"></label>
+<button class="btn" type="button" id="clear">Clear</button><button class="btn pri" type="button" id="copy">Copy link to this trade</button><span class="note" id="copied"></span></div>`;
+  $('#add3').onclick = () => { if (S.teams.length < 3) { S.teams.push(TEAMS.find(t => !S.teams.includes(t))); go(true) } };
+  $('#clear').onclick = () => { S.sel = {}; S.dest = {}; S.cash = {}; S.tpe = {}; S.prot = {}; S.swap = {}; go(true) };
+  $('#tdate').onchange = e => { S.date = e.target.value || D.asof; go(true) };
+  $('#copy').onclick = () => { writeHash(); try { navigator.clipboard.writeText(location.href); $('#copied').textContent = 'Copied' } catch (e) { $('#copied').textContent = location.href } };
+  $('#sug').onchange = e => {
+    const x = D.suggested[+e.target.value]; if (!x) return;
+    S.teams = [x.team, x.partner]; S.sel = {}; S.dest = {}; S.cash = {}; S.tpe = {}; S.prot = {}; S.swap = {};
+    S.date = D.asof; const pin = findP(x.partner, x.player), p = x.send ? findP(x.team, x.send) : null;
+    if (pin) S.sel[key('p', x.partner + '~' + pin.name)] = 1; if (p) S.sel[key('p', x.team + '~' + p.name)] = 1;
+    if (x.tpe) S.tpe[x.team] = 0;
+    [p, pin].forEach(q => { if (q && q.elig && q.elig > S.date) S.date = q.elig });
+    controls(); go(true);
+  };
+}
+// ---------- find me a deal: cheapest legal package both sides would say yes to ----------
+function costOf(st, B) {
+  const r = evaluate(st)[B], s = r.s;
+  const players = s.outP.reduce((a, p) => a + Math.max(0, p.imp) * share(p) * 4 + Math.max(0, p.surplus) / 15, 0);
+  const picks = s.pkOut.reduce((a, e) => a + e.v, 0);
+  return { r, cost: players + picks + Math.max(0, r.taxA - r.taxB) / 40, players, picks };
+}
+function findDeals(B, target, allowFirsts, offer) {   // offer: a call to the user's team, so the seller only has to be close to even (within CLOSE), the buyer must like it
+  const sOk = offer ? (r => r[target.team].gain.total >= -CLOSE) : (r => okFor(r, target.team));
+  const Sx = target.team, base = { teams: [B, Sx], sel: {}, dest: {}, cash: {}, tpe: {}, date: D.asof, rep: {}, prot: {}, swap: {} };
+  if (target.elig && target.elig > base.date) base.date = target.elig;
+  base.sel[key('p', Sx + '~' + target.name)] = 1;
+  const roster = (PL[B] || []).filter(p => !(p.elig && p.elig > base.date) && p.sal > 0).sort((a, b) => a.sal - b.sal);
+  const core = new Set([...roster].sort((a, b) => b.sal - a.sal).slice(0, 2).concat([...roster].sort((a, b) => b.imp - a.imp).slice(0, 3)).map(p => p.name));
+  const pool = roster.filter(p => !core.has(p.name)).slice(0, 14);
+  const salaryOpts = [];
+  const tryState = st => { const r = evaluate(st); return r[B].legal && r[Sx].legal };
+  if ((D.teams[B].tpe || []).length) { const st = clone(base); st.tpe[B] = 0; if (tryState(st)) salaryOpts.push(st) }
+  const combos = [[]]; pool.forEach((p, i) => { pool.slice(i + 1).forEach((q, j) => { combos.push([p, q]); pool.slice(i + j + 2).forEach(r => combos.push([p, q, r])) }); combos.push([p]) });
+  combos.forEach(c => { if (!c.length && salaryOpts.length) return; const st = clone(base); c.forEach(p => { st.sel[key('p', B + '~' + p.name)] = 1 }); if (tryState(st)) salaryOpts.push(st) });
+  salaryOpts.sort((a, b) => costOf(a, B).cost - costOf(b, B).cost);
+  const picks = (D.picks[B] || []).filter(p => !p.frozen && (allowFirsts || p.rd === 2)).sort((a, b) => a.value - b.value);
+  const deals = [];
+  for (const st0 of salaryOpts.slice(0, 60)) {
+    let st = clone(st0), r = evaluate(st);
+    for (const p of picks) { if (sOk(r)) break; const s2 = clone(st); s2.sel[key('k', p.id)] = 1; const r2 = evaluate(s2); if (r2[B].legal && r2[Sx].legal && r2[Sx].gain.total > r[Sx].gain.total) { st = s2; r = r2 } if (Object.keys(st.sel).filter(k => k[0] === 'k').length >= 3) break }
+    if (sOk(r) && r[B].legal && r[Sx].legal) { const c = costOf(st, B); deals.push({ st, r, cost: c.cost, players: c.players, picks: c.picks }) }
+  }
+  const seen = new Set(); return deals.sort((a, b) => (okFor(b.r, B) - okFor(a.r, B)) || (b.r[B].gain.total - a.r[B].gain.total) || (a.cost - b.cost)).filter(d => { const k = hashOf(d.st); if (seen.has(k)) return false; seen.add(k); return true }).slice(0, 3);
+}
+function finder() {
+  const box = $('#tm-find'); if (!box) return;
+  const all = D.players.filter(p => !p.dead && p.sal > 0).sort((a, b) => (b.tc || 0) - (a.tc || 0));
+  box.innerHTML = `<section class="card"><div class="ch"><h2>Find me a deal</h2><span class="note">pick a team and a player; it builds legal packages, best first for the team buying, that the other side says yes to</span></div><div class="cb">
+<div class="filters"><select class="jump" id="fd-b" aria-label="Team that gets the player">${teamOpts(S.teams[0])}</select><span class="note">gets</span>
+<input id="fd-q" list="fd-list" placeholder="Type a player (most likely to be traded first)" style="min-width:240px"><datalist id="fd-list">${all.map(p => `<option value="${esc(p.name)} (${p.team})">`).join('')}</datalist>
+<label class="note"><input type="checkbox" id="fd-f"> Allow firsts</label><button class="btn pri" type="button" id="fd-go">Find deals</button></div><div id="fd-out"></div></div></section>`;
+  const setF = () => { const T = D.teams[$('#fd-b').value]; $('#fd-f').checked = T.stance === 'Buy' && T.buy_level === 'firsts' };
+  $('#fd-b').onchange = setF; setF();
+  $('#fd-go').onclick = () => {
+    const B = $('#fd-b').value, m = $('#fd-q').value.match(/^(.*) \(([A-Z]{3})\)$/), out = $('#fd-out');
+    const tgt = m && findP(m[2], m[1]); if (!tgt) { out.innerHTML = '<p class="note">Pick a player from the list.</p>'; return }
+    if (tgt.team === B) { out.innerHTML = '<p class="note">He already plays for them.</p>'; return }
+    out.innerHTML = '<p class="note">Searching packages…</p>';
+    setTimeout(() => {
+      const ds = findDeals(B, tgt, $('#fd-f').checked);
+      if (!ds.length) { out.innerHTML = `<p class="note">No legal package from ${B} gets ${tgt.team} to a yes${$('#fd-f').checked ? '' : ' without firsts. Try ticking "Allow firsts"'}. Searched every 1 to 3 player salary match from their non-core players, their exception, and up to 3 picks.</p>`; return }
+      const none = !okFor(ds[0].r, B) ? `<p class="note" style="margin:0 0 6px;color:var(--warn)">No package found that both teams say yes to: ${tgt.team} says yes to these, but ${B} gives up more than ${esc(tgt.name)} is worth to it. These are the closest.</p>` : '';
+      out.innerHTML = none + '<div class="sugs">' + ds.map((d, i) => { const sB = d.r[B].s; const send = sB.outP.map(p => `${p.name} (${m1(p.sal)})`).concat(sB.pkOut.map(e => e.label.split(' (')[0])).join(' + ') || (d.st.tpe[B] >= 0 ? 'nothing: absorbed into the trade exception' : 'nothing');
+        return `<div class="sug"><span><b>Option ${i + 1}:</b> ${esc(send)}${d.st.tpe[B] >= 0 ? ' · uses the exception' : ''}. Would they do it: ${tgt.team} ${fu(d.r[tgt.team].gain.total)}, ${B} ${fu(d.r[B].gain.total)} (gain in firsts; ${okFor(d.r, B) ? 'both say yes' : B + ' overpays by its own goals'}). ${B} on paper ${f1(d.r[B].dNet)} per 100${d.st.date !== D.asof ? ` · from ${d.st.date}` : ''}.</span><button class="btn" type="button" data-fd="${i}">Load</button></div>` }).join('') + `</div><p class="note">Deals both teams say yes to come first, then the best for ${B} by its own goals (title odds, contract value, picks, tax). Core players (top 2 salaries, top 3 impact) are never offered. Searched ${(PL[B] || []).length} players and ${(D.picks[B] || []).length} picks.</p>`;
+      out.querySelectorAll('[data-fd]').forEach(b => b.onclick = () => { S = clone(ds[+b.dataset.fd].st); controls(); go(true); $('#tm-verdict').scrollIntoView({ behavior: 'smooth', block: 'start' }) });
+    }, 20);
+  };
+}
+
+// ---------- saved trades (kept in this browser) and side-by-side compare ----------
+const SKEY = 'dsco-saved-trades';
+function loadSaved() { try { return JSON.parse(localStorage.getItem(SKEY) || '[]') } catch (e) { return null } }
+function storeSaved(a) { try { localStorage.setItem(SKEY, JSON.stringify(a)); return true } catch (e) { return false } }
+function savedUI() {
+  const box = $('#tm-saved'); if (!box) return; const list = loadSaved();
+  if (list === null) { box.innerHTML = '<section class="card"><div class="cb"><p class="note">Saving isn\'t available in this browser. Use "Copy link to this trade" instead.</p></div></section>'; return }
+  box.innerHTML = `<section class="card"><div class="ch"><h2>Saved trades</h2><span class="note">kept in this browser · tick up to 3 to compare</span></div><div class="cb">
+<div class="filters"><input id="sv-name" placeholder="Name this trade (e.g. Reid with the Simons exception)" style="min-width:280px"><button class="btn pri" type="button" id="sv-save">Save this trade</button><button class="btn" type="button" id="sv-cmp">Compare ticked</button></div>
+${list.length ? '<div class="sugs">' + list.map((x, i) => `<div class="sug"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" class="sv-pick" data-i="${i}"><span><b>${esc(x.name)}</b> <span class="note">${esc(x.summary)} · saved ${x.at}</span></span></label><span style="display:flex;gap:6px"><button class="btn" type="button" data-ld="${i}">Load</button><button class="btn" type="button" data-del="${i}">Delete</button></span></div>`).join('') + '</div>' : '<p class="note">Nothing saved yet.</p>'}
+<div id="sv-cmp-out"></div></div></section>`;
+  $('#sv-save').onclick = () => {
+    if (!Object.keys(S.sel).length) return; const r = evaluate();
+    const summ = S.teams.map(t => `${t} gets ${r[t].s.inP.map(p => p.name).concat(r[t].s.pkIn.map(e => e.label.split(' ·')[0] + (e.kind === 'swap' ? ' swap' : ''))).join(', ') || 'nothing'}`).join(' · ');
+    const a = loadSaved() || []; a.unshift({ name: $('#sv-name').value.trim() || summ.slice(0, 60), hash: hashOf(S), summary: summ, at: new Date().toISOString().slice(0, 10) }); storeSaved(a.slice(0, 30)); savedUI();
+  };
+  box.querySelectorAll('[data-ld]').forEach(b => b.onclick = () => { const st = stateFromHash(list[+b.dataset.ld].hash); if (st) { S = st; controls(); go(true); window.scrollTo({ top: 0, behavior: 'smooth' }) } });
+  box.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const a = loadSaved() || []; a.splice(+b.dataset.del, 1); storeSaved(a); savedUI() });
+  $('#sv-cmp').onclick = () => {
+    const pick = [...box.querySelectorAll('.sv-pick:checked')].map(c => list[+c.dataset.i]).slice(0, 3), out = $('#sv-cmp-out');
+    if (pick.length < 2) { out.innerHTML = '<p class="note">Tick two or three saved trades.</p>'; return }
+    out.innerHTML = '<p class="note">Simulating each trade 10,000 times…</p>';
+    setTimeout(() => {
+      const rows = pick.map(x => { const st = stateFromHash(x.hash), r = evaluate(st); const delta = {}; st.teams.forEach(t => delta[t] = [r[t].dNet, 0.5 * Math.abs(r[t].dNet)]); return { x, st, r, sim: simulate(delta, NSIM) } });
+      const teamsAll = [...new Set(rows.flatMap(z => z.st.teams))];
+      const line = (lab, f) => `<tr><td style="font-family:var(--sans);text-align:left">${lab}</td>${rows.map(z => `<td style="font-family:var(--sans);text-align:left;white-space:normal">${f(z)}</td>`).join('')}</tr>`;
+      const per = (z, f) => z.st.teams.map(t => `${t} ${f(z, t)}`).join('<br>');
+      out.innerHTML = `<div class="tw" style="margin-top:10px"><table><thead><tr><th></th>${rows.map(z => `<th style="text-align:left">${esc(z.x.name)}</th>`).join('')}</tr></thead><tbody>
+${line('Legal?', z => Object.values(z.r).every(q => q.legal) ? '<b style="color:var(--good)">Yes</b>' : '<b style="color:var(--bad)">No</b>')}
+${line('Would they do it (gain in firsts)', z => per(z, (z, t) => `<b style="color:${okFor(z.r, t) ? 'var(--good)' : z.r[t].gain.total >= -CLOSE ? 'var(--warn)' : 'var(--bad)'}">${fu(z.r[t].gain.total)}</b>`))}
+${line('On paper, per 100', z => per(z, (z, t) => f1(z.r[t].dNet)))}
+${line('Projected wins', z => per(z, (z, t) => `${z.sim[t].m0} → ${z.sim[t].m1}`))}
+${line('Top 6 seed', z => per(z, (z, t) => `${pc(z.sim[t].top6_0)} → ${pc(z.sim[t].top6_1)}`))}
+${line('Win the title', z => per(z, (z, t) => `${(z.sim[t].title0 * 100).toFixed(1)}% → ${(z.sim[t].title1 * 100).toFixed(1)}%`))}
+${line('Contract value', z => per(z, (z, t) => sm(z.r[t].sur)))}
+${line('Picks (1 = avg 1st)', z => per(z, (z, t) => f2(z.r[t].pkv)))}
+${line('Cost of the trade', z => per(z, (z, t) => sm(z.r[t].after - z.r[t].before + z.r[t].taxA - z.r[t].taxB - z.r[t].cash)))}
+</tbody></table></div><p class="note">Same 10,000 simulations and the same random draws for every trade, so the differences come from the trades.</p>`;
+    }, 20);
+  };
+}
+// engine for GM mode (gm.js): same rules, same "would they do it", same simulation
+window.TE = { PROT, mate, ev, swapGain, D, PL, PK, TEAMS, reindex, evaluate, dealCheck, okFor, gainOf, simulate, findDeals, findP, key, clone, share, tax, status, pickEntry, CLOSE, FIRST_M, GW };
+if (document.getElementById('tm-controls')) {
+readHash(); controls(); go(true); finder(); savedUI();
+window.addEventListener('hashchange', () => { readHash(); controls(); go(true) });
+}
+})();
