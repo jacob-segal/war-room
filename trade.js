@@ -104,7 +104,12 @@ function gainOf(t, r) {
     ['Contracts (worth minus pay)', g.sur * r.sur / FIRST_M, sm(r.sur)],
     ['Draft picks', g.pick * r.pkv, f2(r.pkv)],
     ['Money (tax saved + cash)', g.money * mon / FIRST_M, sm(mon)]];
-  return { total: parts.reduce((a, x) => a + x[1], 0), parts, g, stance: T.stance || 'Hold' };
+  // plan clash (game rule from Jacob 12/4, NOT backtested: real rebuilders take older players about as often as anyone, usually with picks).
+  // A rebuilder swapping its young main piece (25 or under) for a 30+ main piece with no picks coming back says yes about 1 time in 10
+  const big = a => a.length ? [...a].sort((x, y) => y.sal - x.sal)[0] : null, bi = big(r.s.inP), bo = big(r.s.outP);
+  let tot = parts.reduce((a, x) => a + x[1], 0);
+  if (T.stance === 'Sell' && bi && bo && (bi.age || 27) >= 30 && (bo.age || 27) <= 25.5 && r.pkv <= 0.1 && tot > -0.3) { parts.push(['Plan clash', -0.3 - tot, 'young for old']); tot = -0.3 }
+  return { total: tot, parts, g, stance: T.stance || 'Hold', clash: parts.some(x => x[0] === 'Plan clash') };
 }
 function dealCheck(res) {
   const ts = Object.keys(res), G = ts.map(t => [t, res[t].gain.total]).sort((a, b) => a[1] - b[1]);

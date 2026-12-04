@@ -5,6 +5,7 @@
 // and signings with the mid-level, bi-annual exception or cap room.
 (function () {
 const E = window.TE, D = E.D, NM = window.NAMES, $ = s => document.querySelector(s);
+window.__gm = { get tierOf() { return tierOf }, get offer() { return offer }, get patOf() { return patOf }, get sideWorth() { return sideWorth }, get counterOpts() { return counterOpts }, get doCounter() { return doCounter }, get chance() { return chance }, get G() { return G }, get rngf() { return rngf }, get hashStr() { return hashStr }, setDesk: d => { desk = d } };   // test hook
 const SKEY = 'dsco-gm-run-v2', SNAP = 'dsco-gm-snap-v2', NSIM = 4000, SIGN_MPG = 12, DAY = 864e5;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const m1 = v => '$' + v.toFixed(1) + 'M', sm = v => (v >= 0 ? '+' : '−') + '$' + Math.abs(v).toFixed(1) + 'M';
@@ -496,6 +497,7 @@ function reasonHtml(r, t) {   // short bullets first; in depth and the math are 
     const nm = a => a.length > 1 ? 'the players' : esc(a[0].name);
     if (di < -.75) L.push(`<b>Key difference:</b> ${me ? 'you' : 'they'} play better with ${nm(s.outP)} than ${nm(s.inP)}` + sub([oi > 0 && 'Even though the overall says otherwise', 'Teams pay for on-court impact, not just box scores']));
     else if (di > .75) L.push(`<b>Key difference:</b> ${nm(s.inP)} helps winning more than ${nm(s.outP)}` + sub([oi < 0 && 'Even though the overall says otherwise', 'Teams pay for on-court impact, not just box scores'])) }
+  if (g.clash) L.push(`<b>🧭 Plan clash:</b> rebuilders rarely swap a young piece for a 30+ vet` + sub(['They say yes about 1 time in 10', 'Add a pick and the clash goes away']));
   if (r.cut && r.cut.length) L.push(`<b>✂️ Roster goes over 15:</b> must waive ${r.cut.map(c => esc(c.name)).join(', ')}` + sub(['Waived players still get paid', `Costs ${m1(r.cut.reduce((a, c) => a + c.cost, 0))} of value`]));
   if (r.bench && r.bench.length) L.push(`<b>🪑 Bench, not rotation:</b> ${r.bench.map(esc).join(', ')}` + sub([`Wouldn't crack ${me ? 'your' : 'their'} top 10`, `Cheap contract only counts ${Math.round(E.DEPTH_LAM * 100)}%: you can't play 15 guys`]));
   const pk = (a, verb) => { if (!a.length) return; const f = a.some(e => e.p.rd === 1); L.push(`<b>${verb} ${a.map(e => esc(shortPick(e.label))).join(', ')}</b>` + sub([f ? 'A first is a real asset, especially to a rebuilder' : '2nds rarely become rotation players: small value'])) };
@@ -562,7 +564,7 @@ function counterOpts(o) {
 function doCounter(i, j) {
   const o = G.offers[i], me = G.team, b = o.from, opts = o._opts || counterOpts(o), c = opts[j]; if (!c) return;
   o.rounds = (o.rounds || 0) + 1;
-  const tier = tierOf(c.r[b].gain.total);
+  const tier = tierOf(c.r[b]);
   const yes = tier !== 'insult' && rngf(hashStr(G.seed + G.date + b + c.label))() < chance(c.r[b].gain.total);
   if (yes) { G.offers.splice(i, 1); commitTrade(c.st, `Countered ${b}'s offer (asked for ${c.label}) and they said yes.`); unlockCard('first'); toast(`🤝 ${nick(b)} said yes to ${c.label}. Deal done.`, 'good'); return }
   if (usePat(b, tier)) { G.offers.splice(i, 1); save(); toast(tier === 'insult' ? `📵 ${nick(b)} hung up: "That's insulting." Offer gone.` : `📵 ${nick(b)} hung up. Out of patience this week.`, 'bad'); render(true); return }
@@ -647,7 +649,7 @@ function homeTab(sc) {
   (G.offers || []).forEach((o, i) => { let res; try { res = E.evaluate(o.st) } catch (e) { return } if (!legalAll(o.st, res)) return; const s = res[t].s;
     const get = s.inP.map(p => `${p.name} (${ov(p)})`).concat(s.pkIn.map(e => shortPick(e.label))).join(' + ') || 'cap relief';
     if (o.showC && !o._opts) o._opts = counterOpts(o);
-    const cp = o.showC ? `<div class="gx-cpanel"><b>Counter: ask for one more thing</b>${o._opts.length ? o._opts.map((c, j) => `<button class="gx-btn" type="button" data-act="oc" data-i="${i}" data-j="${j}">+ ${esc(c.label)} <small>${TIERW[tierOf(c.r[o.from].gain.total)]}</small></button>`).join('') : '<p class="gx-sub">Nothing more they could add that keeps it legal.</p>'}<small class="gx-sub">${patBar(o.from)} · insulting asks end the call, close ones barely cost patience</small></div>` : '';
+    const cp = o.showC ? `<div class="gx-cpanel"><b>Counter: ask for one more thing</b>${o._opts.length ? o._opts.map((c, j) => `<button class="gx-btn" type="button" data-act="oc" data-i="${i}" data-j="${j}">+ ${esc(c.label)} <small>${TIERW[tierOf(c.r[o.from])]}</small></button>`).join('') : '<p class="gx-sub">Nothing more they could add that keeps it legal.</p>'}<small class="gx-sub">${patBar(o.from)} · insulting asks end the call, close ones barely cost patience</small></div>` : '';
     msgs.push(`<div class="gx-msg offer${o.call ? ' gx-call' : ''}" id="gx-off-${i}"><div class="gx-mfrom"><span class="gx-logo sm">${o.from}</span><b>${o.call ? '📞 ' : ''}Trade offer from ${esc(NM[o.from])}</b><span class="gx-tag">expires when you advance</span></div>
 ${o.reply ? `<p class="gx-gmsay">💬 ${esc(o.reply)}</p>` : ''}<ul class="gx-notes2"><li>They want <b>${esc(o.player)}</b></li><li>They give <b>${esc(get)}</b></li></ul>${meter(res[t].gain.total, 'Good for you?', true)}${reasonHtml(res[t], t)}
 <div class="gx-row"><button class="gx-btn pri" type="button" data-act="oa" data-i="${i}">Accept</button><button class="gx-btn" type="button" data-act="ocshow" data-i="${i}">↩️ Counter</button><button class="gx-btn" type="button" data-act="oopen" data-i="${i}">Open in Trade</button><button class="gx-btn ghost" type="button" data-act="od" data-i="${i}">Decline</button></div>${cp}</div>`) });
@@ -808,7 +810,13 @@ ${fixIdeas(res)}${others.map(t => `<div class="gx-ans">${meter(res[t].gain.total
 // ---------- patience: how a GM reacts to an offer depends on how close it is
 // insulting = they hang up on the spot; long shot uses a lot of patience, maybe some, close a little, likely none (they never hang up)
 const PAT = 3, PCOST = { long: 1, maybe: .5, close: .25, likely: 0 };
-const tierOf = g => g < -0.6 ? 'insult' : (y => y < .4 ? 'long' : y < .6 ? 'maybe' : y < .75 ? 'close' : 'likely')(chance(g));
+// insulting = lopsided, not just short: they'd get back under 30% of what they give (a 2nd for a 1st), or the gap is enormous.
+// Asking for a 1st on top of a real offer is a long shot, not an insult
+const sideWorth = r => { const s = r.s, pv = a => a.reduce((x, p) => x + Math.max(0, p.surplus), 0) / E.FIRST_M, kv = a => a.reduce((x, e) => x + Math.max(0, e.v), 0);
+  return { get: pv(s.inP) + kv(s.pkIn) + Math.max(0, (r.taxB - r.taxA) + r.cash) / E.FIRST_M, give: pv(s.outP) + kv(s.pkOut) } };
+const tierOf = r => { const g = r.gain.total, w = sideWorth(r);
+  if (g < -2.5 || (g < -0.5 && w.get < 0.3 * w.give)) return 'insult';
+  const y = chance(g); return y < .4 ? 'long' : y < .6 ? 'maybe' : y < .75 ? 'close' : 'likely' };
 const TIERW = { insult: '🚫 insulting', long: '🔴 long shot', maybe: '🟡 maybe', close: '🟢 close', likely: '🟢 likely' };
 function patOf(t) { G.pat = G.pat || {}; const p = G.pat[t]; return p && p.wk === G.date ? p : (G.pat[t] = { wk: G.date, used: 0 }) }
 function madAt(t) { return (G.mad || {})[t] === G.date }
@@ -823,8 +831,8 @@ function offer(st) {
   const dk = JSON.stringify([Object.keys(st.sel).sort(), st.prot, st.swap, st.cash, st.tpe, st.dest, G.date]);
   const mad = others.filter(madAt); if (mad.length) { G.answer = mad.map(t => hangHtml(t, false).replace('hung up.', 'isn\'t taking your calls.')).join(''); render(true); return }
   const no = others.filter(t => rngf(hashStr(G.seed + t + dk))() >= chance(res[t].gain.total));   // same deal, same day: same answer
-  const hung = no.filter(t => usePat(t, tierOf(res[t].gain.total)));
-  if (hung.length) { G.answer = hung.map(t => hangHtml(t, tierOf(res[t].gain.total) === 'insult')).join(''); save(); render(true); return }
+  const hung = no.filter(t => usePat(t, tierOf(res[t])));
+  if (hung.length) { G.answer = hung.map(t => hangHtml(t, tierOf(res[t]) === 'insult')).join(''); save(); render(true); return }
   if (!no.length) { G.answer = ''; commitTrade(st, `${others.join(' and ')} said yes.`); toast(`Deal done: ${describeTrade(st, res)}`, 'good'); return }
   const far = no.filter(t => res[t].gain.total < -E.CLOSE);
   if (!far.length && no.every(t => E.okFor(res, t))) { G.answer = `<div class="gx-reply close"><b>${no.map(t => esc(NM[t])).join(' and ')}: "We like it, but we're passing for now."</b><p class="gx-sub">It was a fair deal for them (${no.map(t => `${Math.round(chance(res[t].gain.total) * 100)}% yes chance`).join(', ')}), and this time they said no. Sweeten it a little, or try again after you advance a week.</p></div>`; render(true); return }
