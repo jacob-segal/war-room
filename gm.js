@@ -665,7 +665,7 @@ function doCounter(i, j) {
   else o.reply = `"${c.label}? No chance. The offer stands."`;
   o._opts = null; o.showC = false; save(); render(true);
 }
-function setTab(t) { tab = t; try { sessionStorage.setItem('gx-tab', t) } catch (e) { } render(); window.scrollTo(0, 0); setTimeout(() => { try { surpriseCall() } catch (e) { } }, 900) }
+function setTab(t) { tab = t; boxOpen = ''; try { sessionStorage.setItem('gx-tab', t) } catch (e) { } render(); window.scrollTo(0, 0); setTimeout(() => { try { surpriseCall() } catch (e) { } }, 900) }
 const TABS = [['home', 'Home'], ['roster', 'Roster'], ['trade', 'Trade'], ['fa', 'Free agents'], ['cap', 'Cap'], ['stats', 'Stats'], ['sched', 'Schedule'], ['league', 'League']];
 function topBar(sc) {
   const t = G.team, T = D.teams[t], left = Math.max(0, days(G.date, DEADLINE)), off = (G.offers || []).length;
@@ -867,7 +867,7 @@ function assetList(t) {
 function trayItems(res, t) {   // what team t receives
   const s = res[t].s, three = desk.teams.length > 2;
   const it = s.inP.map(p => { const k = E.key('p', p.team + '~' + p.name); return `<div class="gx-ti">${badge(p)}<span>${esc(p.name)} <small>${m1(p.sal)}</small>${three ? destSel(k) : ''}</span><button type="button" class="gx-x" data-act="tog" data-k="${esc(k)}" aria-label="Remove">×</button></div>` })
-    .concat(s.pkIn.map(e => { const k = e.k, q = e.p; return `<div class="gx-ti"><span class="gx-pk ${q.rd === 1 ? 'r1' : ''}">${q.rd === 1 ? '1st' : '2nd'}</span><span>${esc(shortPick(e.label))}${e.label.match(/ \(top \d+ protected\)| swap/) ? ` <small>${esc(e.kind === 'swap' ? 'swap' : e.label.match(/top \d+ protected/)[0])}</small>` : ''}${three ? destSel(k) : ''}${q.clean ? `<span class="gx-pko"><select data-prot="${esc(k)}"${desk.swap[k] ? ' disabled' : ''}>${E.PROT.map(n => `<option value="${n}"${(desk.prot[k] || 0) === n ? ' selected' : ''}>${n ? `top ${n} protected` : 'unprotected'}</option>`).join('')}</select><select data-swap="${esc(k)}"${desk.prot[k] ? ' disabled' : ''}><option value="">send the pick</option><option value="best"${desk.swap[k] === 'best' ? ' selected' : ''}>swap: better of the two</option><option value="worst"${desk.swap[k] === 'worst' ? ' selected' : ''}>swap: worse of the two</option></select></span>` : ''}</span><button type="button" class="gx-x" data-act="tog" data-k="${esc(k)}" aria-label="Remove">×</button></div>` }))
+    .concat(s.pkIn.map(e => { const k = e.k, q = e.p; return `<div class="gx-ti"><span class="gx-pk ${q.rd === 1 ? 'r1' : ''}">${q.rd === 1 ? '1st' : '2nd'}</span><span>${esc(shortPick(e.label))}${(tg => tg ? ` <small>${esc(tg)}</small>` : '')(e.kind === 'swap' ? 'swap' : (e.label.match(/top \d+ protected/) || [''])[0])}${three ? destSel(k) : ''}${q.clean ? `<span class="gx-pko"><select data-prot="${esc(k)}"${desk.swap[k] ? ' disabled' : ''}>${E.PROT.map(n => `<option value="${n}"${(desk.prot[k] || 0) === n ? ' selected' : ''}>${n ? `top ${n} protected` : 'unprotected'}</option>`).join('')}</select><select data-swap="${esc(k)}"${desk.prot[k] ? ' disabled' : ''}><option value="">send the pick</option><option value="best"${desk.swap[k] === 'best' ? ' selected' : ''}>swap: better of the two</option><option value="worst"${desk.swap[k] === 'worst' ? ' selected' : ''}>swap: worse of the two</option></select></span>` : ''}</span><button type="button" class="gx-x" data-act="tog" data-k="${esc(k)}" aria-label="Remove">×</button></div>` }))
     .concat(s.cashIn ? [`<div class="gx-ti"><span class="gx-pk">$</span><span>${m1(s.cashIn)} cash</span></div>`] : []);
   return it.join('') || '<p class="gx-sub">Nothing yet</p>';
 }
@@ -1093,7 +1093,7 @@ function nextGameDate() {
   return d < DEADLINE ? d : DEADLINE;
 }
 async function advance(mode) {   // mode: 'game', 'week' or 'deadline'
-  if (busy) return; busy = true; document.querySelectorAll('#gm button').forEach(b => b.disabled = true);
+  if (busy) return; busy = true; boxOpen = ''; document.querySelectorAll('#gm button').forEach(b => b.disabled = true);
   const msg = $('#gm-clock'), toDeadline = mode === 'deadline' || mode === true;
   do {
     const from = G.date, to = mode === 'game' ? nextGameDate() : [addDays(from, 7), DEADLINE].sort()[0];
