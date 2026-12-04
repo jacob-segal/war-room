@@ -109,7 +109,11 @@ function gainOf(t, r) {
   const big = a => a.length ? [...a].sort((x, y) => y.sal - x.sal)[0] : null, bi = big(r.s.inP), bo = big(r.s.outP);
   let tot = parts.reduce((a, x) => a + x[1], 0);
   if (T.stance === 'Sell' && bi && bo && (bi.age || 27) >= 30 && (bo.age || 27) <= 25.5 && r.pkv <= 0.1 && tot > -0.3) { parts.push(['Plan clash', -0.3 - tot, 'young for old']); tot = -0.3 }
-  return { total: tot, parts, g, stance: T.stance || 'Hold', clash: parts.some(x => x[0] === 'Plan clash') };
+  // similar players (game rule from Jacob 12/4, NOT backtested): a straight swap of main pieces within 3 overall on similar pay, no picks,
+  // is never a flat no. Front offices disagree about players this close, so the side that loses on our numbers still says yes about 1 in 10
+  const ovOf = p => p.ovr ?? 75;
+  if (bi && bo && Math.abs(ovOf(bi) - ovOf(bo)) <= 3 && bi.sal / Math.max(bo.sal, .5) >= .7 && bi.sal / Math.max(bo.sal, .5) <= 1.43 && Math.abs(r.pkv) <= 0.15 && tot < -0.3) { parts.push(['Similar players', -0.3 - tot, 'close call']); tot = -0.3 }
+  return { total: tot, parts, g, stance: T.stance || 'Hold', clash: parts.some(x => x[0] === 'Plan clash'), similar: parts.some(x => x[0] === 'Similar players') };
 }
 function dealCheck(res) {
   const ts = Object.keys(res), G = ts.map(t => [t, res[t].gain.total]).sort((a, b) => a[1] - b[1]);

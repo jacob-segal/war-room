@@ -497,6 +497,7 @@ function reasonHtml(r, t) {   // short bullets first; in depth and the math are 
     const nm = a => a.length > 1 ? 'the players' : esc(a[0].name);
     if (di < -.75) L.push(`<b>Key difference:</b> ${me ? 'you' : 'they'} play better with ${nm(s.outP)} than ${nm(s.inP)}` + sub([oi > 0 && 'Even though the overall says otherwise', 'Teams pay for on-court impact, not just box scores']));
     else if (di > .75) L.push(`<b>Key difference:</b> ${nm(s.inP)} helps winning more than ${nm(s.outP)}` + sub([oi < 0 && 'Even though the overall says otherwise', 'Teams pay for on-court impact, not just box scores'])) }
+  if (g.similar) L.push(`<b>🤔 Similar players:</b> our numbers say no, but it's close` + sub(['Front offices disagree on players this close', 'They say yes about 1 time in 10']));
   if (g.clash) L.push(`<b>🧭 Plan clash:</b> rebuilders rarely swap a young piece for a 30+ vet` + sub(['They say yes about 1 time in 10', 'Add a pick and the clash goes away']));
   if (r.cut && r.cut.length) L.push(`<b>✂️ Roster goes over 15:</b> must waive ${r.cut.map(c => esc(c.name)).join(', ')}` + sub(['Waived players still get paid', `Costs ${m1(r.cut.reduce((a, c) => a + c.cost, 0))} of value`]));
   if (r.bench && r.bench.length) L.push(`<b>🪑 Bench, not rotation:</b> ${r.bench.map(esc).join(', ')}` + sub([`Wouldn't crack ${me ? 'your' : 'their'} top 10`, `Cheap contract only counts ${Math.round(E.DEPTH_LAM * 100)}%: you can't play 15 guys`]));
