@@ -1,0 +1,169 @@
+<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>How it works · War Room</title><meta name="description" content="Run an NBA front office to the trade deadline. Every answer tells you why."><meta property="og:title" content="War Room"><meta property="og:description" content="Run an NBA front office to the trade deadline. Every answer tells you why.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' aria-hidden='true'><circle cx='12' cy='12' r='10.5' fill='%23ff8a3d'/><g stroke='%231b0e04' stroke-width='1.3' fill='none'><path d='M1.5 12h21M12 1.5v21'/><path d='M4.6 4.6c3.2 3.6 3.2 11.2 0 14.8M19.4 4.6c-3.2 3.6-3.2 11.2 0 14.8'/></g></svg>">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Archivo:wght@700;800;900&display=swap">
+<style>
+:root{--sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;--disp:"Archivo","IBM Plex Sans",system-ui,sans-serif}
+*{box-sizing:border-box} body{margin:0;line-height:1.5;font-family:var(--sans)} header.top{position:sticky;top:0;z-index:5}
+
+:root:not(#_){--bg:#070b16;--panel:#0f1729;--line:#1f2b45;--line2:#172138;--fg:#e9eef8;--muted:#9aa6bf;--faint:#66728d;
+ --accent:#ff8a3d;--accent-soft:#2b1b10;--good:#4fd18b;--warn:#f2c14e;--bad:#ff6b6b;--neutral:#9aa3ad;
+ --good-bg:#12291f;--warn-bg:#2e2512;--bad-bg:#32171a;--gold:#f5c96a;--blue:#6ea8ff;color-scheme:dark}
+html{background:var(--bg)}
+body{background:radial-gradient(1200px 600px at 15% -10%,rgba(110,168,255,.16),transparent 60%),radial-gradient(1000px 520px at 85% -10%,rgba(255,138,61,.13),transparent 60%),var(--bg);background-attachment:fixed;color:var(--fg);font-size:14px}
+body::before{background:transparent}
+header.top{background:rgba(7,11,22,.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line);color:var(--fg)}
+header.top::after{display:none}
+.wr-bar{max-width:1240px;margin:0 auto;display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px max(16px,env(safe-area-inset-left,0px))}
+.wr-logo{display:flex;align-items:center;gap:9px;font:800 19px/1 var(--sans);letter-spacing:-.01em;color:var(--fg);text-decoration:none}
+.wr-logo b{color:var(--accent);font-weight:800}
+.wr-ball{width:22px;height:22px}
+.wr-sub{font:500 11.5px var(--mono);color:var(--muted)}
+.wr-nav{margin-left:auto;display:flex;gap:4px;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:999px;padding:4px}
+.wr-nav a{font:600 13px var(--sans);color:var(--muted);text-decoration:none;padding:7px 14px;border-radius:999px}
+.wr-nav a:hover{color:var(--fg)} .wr-nav a.on{background:rgba(255,255,255,.09);color:var(--fg)}
+.card{background:linear-gradient(180deg,rgba(255,255,255,.025),transparent 40%),var(--panel)!important;border:1px solid var(--line)!important;border-radius:14px!important;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.card .ch{border-bottom-color:var(--line2)!important}
+.card .ch h2{color:var(--fg)}
+.btn{border-radius:999px!important;background:rgba(255,255,255,.04);border-color:var(--line);color:var(--fg)}
+.btn.pri{background:linear-gradient(180deg,#ff9a52,#f07a2a)!important;border-color:#f07a2a!important;color:#1b0e04!important;box-shadow:0 6px 18px rgba(255,138,61,.25)}
+select.jump,input,textarea{background:#0b1222!important;color:var(--fg)!important;border-color:var(--line)!important;border-radius:8px!important}
+.pagehead p{color:var(--muted)}
+footer{border-top:1px solid var(--line);color:var(--faint)}
+footer a{color:var(--accent)!important}
+
+
+.hw{max-width:900px;margin:0 auto;padding:40px 20px 0;font-size:15.5px;line-height:1.65}
+.hw h1{font:900 clamp(36px,6vw,56px)/1 var(--disp);letter-spacing:-.03em;margin:0 0 14px;color:#fff}
+.hw-hero p{color:var(--muted);max-width:64ch}
+.hw-toc{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0 8px}
+.hw-toc a{font:600 12.5px var(--sans);color:var(--muted);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:5px 12px;background:rgba(255,255,255,.03)}
+.hw-toc a:hover{color:var(--fg)}
+.hw section{padding-top:34px;scroll-margin-top:70px}
+.hw h2{font:800 24px var(--disp);margin:0 0 12px;display:flex;align-items:center;gap:12px}
+.hw h2::before{content:"";width:22px;height:3px;border-radius:2px;background:var(--accent)}
+.hw p,.hw li{color:#c9d2e3} .hw b{color:var(--fg)} .hw ul{padding-left:20px} .hw li{margin:6px 0}
+.hw-f{font:500 14px/1.5 var(--mono);background:#0b1222;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;padding:12px 14px;margin:12px 0;color:var(--fg);overflow-x:auto}
+.hw-n{background:rgba(110,168,255,.07);border:1px solid rgba(110,168,255,.25);border-radius:10px;padding:12px 14px}
+.hw-t{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px}
+.hw-t th,.hw-t td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)} .hw-t th{color:var(--muted);font:600 12px var(--mono);text-transform:uppercase;letter-spacing:.04em}
+footer{max-width:900px;margin:56px auto 0;padding:18px 20px 40px;display:flex;flex-direction:column;gap:6px;font-size:12px}
+</style></head><body><header class="top"><div class="wr-bar"><a class="wr-logo" href="index.html"><svg class="wr-ball" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#ff8a3d"/><g stroke="#1b0e04" stroke-width="1.3" fill="none"><path d="M1.5 12h21M12 1.5v21"/><path d="M4.6 4.6c3.2 3.6 3.2 11.2 0 14.8M19.4 4.6c-3.2 3.6-3.2 11.2 0 14.8"/></g></svg><span>War <b>Room</b></span></a><span class="wr-sub">2026-27 · rosters as of Dec 3</span>
+<nav class="wr-nav" aria-label="Pages"><a href="index.html">Home</a><a href="play.html">Play</a><a href="how.html" class=on aria-current=page>How it works</a></nav></div></header><main class="hw">
+<section class="hw-hero"><h1>How it works</h1><p>Every number in War Room comes from a model, and every model is written out here. Where a rule was tested against real NBA history, the test and the result are listed. Where a rule is a game design choice and not a tested one, it says so.</p>
+<nav class="hw-toc" aria-label="On this page"><a href="#ovr">Overall</a><a href="#imp">Impact</a><a href="#value">Player value</a><a href="#trade">Trade answers</a><a href="#rules">Special rules</a><a href="#talks">Patience and calls</a><a href="#league">League trades</a><a href="#games">Games and box scores</a><a href="#rot">Rotation</a><a href="#grade">Grade and score</a><a href="#cap">Cap rules</a><a href="#tests">Backtests</a></nav></section>
+
+<section id="ovr"><h2>Overall rating</h2>
+<p>The overall is a 2K style number for how good a player is, built from Basketball Reference box scores. It's for display and sorting. Trade answers don't use it (they use impact and contracts, below).</p>
+<div class="hw-f">quality = BPM (pulled toward −2 by 400 minutes) + 0.3 × (points per game − 10) + 0.08 × (minutes per game − 15)</div>
+<ul>
+<li><b>Career first.</b> The baseline averages his past seasons, weighted 1, 0.6, 0.36, 0.22, 0.13, 0.08 going back, each scaled by minutes up to 2,000, and pulled toward −2 by 400 minutes. Then it's 85% that average and 15% his best full season of the last three.</li>
+<li><b>Then this season, a little.</b> This season moves the baseline by its share: minutes ÷ (minutes + 800 + 0.4 × career minutes, capped at 6,000). A rookie moves fast. A ten year vet barely moves in December.</li>
+<li><b>Rookies.</b> Draft slot sets a starting point (pick 1 = 80, pick 5 = 76, pick 14 = 72, pick 30 = 69, 2nd round about 67), which still counts some in years 2 and 3.</li>
+<li><b>Age.</b> Past 31 the baseline drops 0.15 × years past 31 + 0.02 × that squared, and this season counts more, so a slow year from a 34 year old is treated as real.</li>
+<li><b>Scale.</b> Everyone is ranked and mapped to a 2K like curve: 1st = 98, 10th = 92, 50th = 85, 100th = 81, 250th = 75, 450th = 69.</li>
+</ul>
+<p class="hw-n"><b>Tested 12/4:</b> should impact (RAPM) be blended into the overall? Adding it made the overall no better at predicting next season's production (it won 26% of 300 resamples), so it stays out. It would help predict next season's impact, which is why trade answers already use impact directly. This is why a player like Hugo González sits at 69 on 15 minutes a night even with a strong impact number.</p>
+</section>
+
+<section id="imp"><h2>Impact</h2>
+<p>Impact is my own RAPM model: a ridge regression on every possession of last season, solving for how many points per 100 possessions each player adds with the other nine players on the floor held fixed. It's shrunk by playing time: impact × min(possessions, 4,000) ÷ 4,000, so a 600 possession sample counts for 15%.</p>
+<p>When players move in a trade, the team's rating changes by the sum of impact × expected share of minutes for players in, minus the same for players out. That change is "on paper, per 100".</p>
+</section>
+
+<section id="value"><h2>Player value and contracts</h2>
+<ul>
+<li><b>Worth a year.</b> Production is ranked among veterans and priced like the market pays it: what a player like him usually gets on a veteran deal. A player with under 300 possessions of NBA track record is valued near the minimum.</li>
+<li><b>Contract value</b> (surplus) = worth minus pay, for the rest of this season plus every future year. Future years age the worth: 7% a year from 30 to 33, then 15% a year after 33.</li>
+<li><b>Options.</b> A team option is only ever positive (the team declines a bad one). A player option is only ever negative (he leaves if he's underpaid).</li>
+<li><b>Depth.</b> Only a team's top 10 by value play real minutes. A bargain outside that top 10 counts 40%. Five cheap bench guys can't outvalue a starter.</li>
+<li><b>Roster limit.</b> If a trade puts a team over 15, its lowest value players get waived. The team still pays them and loses their value, and that cost is part of the trade.</li>
+<li><b>Picks.</b> Each pick is worth a share of an average first (1.00), from where the owner is projected to finish, how far out it is, and any protection. $20M of contract value or cash = one average first.</li>
+</ul>
+</section>
+
+<section id="trade"><h2>How a team answers a trade</h2>
+<p>Each team scores a deal by its own goal. The total is its gain, in firsts:</p>
+<div class="hw-f">gain = w<sub>title</sub> × Δ title odds + w<sub>top6</sub> × Δ top 6 odds + w<sub>sur</sub> × Δ contract value ÷ 20 + w<sub>pick</sub> × Δ picks + w<sub>money</sub> × (tax saved + cash) ÷ 20</div>
+<table class="hw-t"><thead><tr><th>Goal</th><th>Title</th><th>Top 6</th><th>Contracts</th><th>Picks</th><th>Money</th></tr></thead><tbody>
+<tr><td>Contending (Buy)</td><td>0.20</td><td>0.03</td><td>0.5</td><td>0.7</td><td>0.5</td></tr>
+<tr><td>Holding</td><td>0.20</td><td>0.03</td><td>1.0</td><td>1.0</td><td>0.5</td></tr>
+<tr><td>Rebuilding (Sell)</td><td>0</td><td>0</td><td>1.0</td><td>1.25</td><td>0.5</td></tr>
+</tbody></table>
+<p>Title and top 6 odds come from simulating the season with the deal's on paper change. Then the gain turns into a yes chance:</p>
+<div class="hw-f">yes chance = 1 ÷ (1 + e<sup>−(gain + 0.08) ÷ 0.1</sup>)</div>
+<p>An even deal is about 70% yes. A couple of 2nds short is about 15%. 0.3 of a first short is about 10%. You only see your own side's verdict before you propose. The other team's answer comes when you make the call.</p>
+<table class="hw-t"><thead><tr><th>Answer</th><th>When</th></tr></thead><tbody>
+<tr><td>🟢 likely</td><td>yes chance 75% or more</td></tr><tr><td>🟢 close</td><td>60% to 75%</td></tr><tr><td>🟡 maybe</td><td>40% to 60%</td></tr><tr><td>🔴 long shot</td><td>under 40%</td></tr>
+<tr><td>🚫 insulting</td><td>gain under −2.5, or under −0.5 while they'd get back less than 30% of what they give</td></tr></tbody></table>
+<p>Whether a team actually says yes is a weighted coin flip at that chance, seeded so the same offer on the same day gets the same answer. When a deal is far off, the GM counters with up to two changes: one of your players, one of your picks, or taking back their bad salary.</p>
+</section>
+
+<section id="rules"><h2>Special rules</h2>
+<ul>
+<li><b>Plan clash</b> (game rule, not backtested). A rebuilding team trading its young main piece (25 or under) for a 30+ main piece, with no picks coming back, says yes about 1 time in 10. Real rebuilders do take older players about as often as anyone (15% vs 14%), but almost always with picks attached.</li>
+<li><b>Similar players</b> (game rule, not backtested). A straight 1 for 1 within 3 overall, pay within 30%, no picks, is never below about 10% yes for either side. Front offices disagree about players that close.</li>
+<li><b>Cornerstones.</b> A team's two most valuable players, anyone 88+, and young core (24 or under, 80+) almost never move in league trades. In the Trade Finder, anyone 88+, young and 82+, or a team's best player at 85+ returns "No trades found".</li>
+</ul>
+</section>
+
+<section id="talks"><h2>Patience and surprise calls</h2>
+<ul>
+<li>Each team has 3 patience a week. A long shot costs 1, a maybe 0.5, a close offer 0.25, a likely offer nothing. At 0 they hang up until next week.</li>
+<li>An insulting offer ends talks on the spot for the week.</li>
+<li>Every time you change screens there's a 12% chance a GM calls with an offer, at most once a week, only for deals that work for both sides. Offers come from teams weighted by who's targeting the player and who's buying, so they don't all come from one team.</li>
+<li>Offers stay open until the week ends, as long as everyone in them is still on the same team.</li>
+</ul>
+</section>
+
+<section id="league"><h2>League trades</h2>
+<p>The other 29 teams trade with each other on a real deadline calendar:</p>
+<table class="hw-t"><thead><tr><th>Window</th><th>Trades</th></tr></thead><tbody>
+<tr><td>Normal weeks</td><td>1 to 2 a week</td></tr><tr><td>The week before deadline week</td><td>3 to 5</td></tr><tr><td>The 6 days before the deadline</td><td>5 to 10</td></tr><tr><td>Deadline day</td><td>4 to 7</td></tr></tbody></table>
+<p>Who gets shopped is a weighted draw by each player's trade chance (a model fit on real trades, from contract, age, team direction and role). Better players move less: 85+ at a quarter of the rate, 81+ at about half, cornerstones almost never. A league deal only happens if:</p>
+<ul><li>both teams' gain clears their own bar, and the buyer's yes chance is at least 30%</li><li>both teams get something back (no nothing for something)</li><li>neither side wins by more than 1.2 firsts</li><li>no plan clash, no core players leaving</li><li>it's legal under every cap rule</li></ul>
+</section>
+
+<section id="games"><h2>Games and box scores</h2>
+<ul>
+<li>The real 2026-27 schedule. Each team's rating is its projected net rating per 100, plus every trade's on paper change, plus your rotation.</li>
+<li>Home win chance = 0.5 + 0.0261 × (home rating − away rating) + 0.06 home court, kept between 5% and 95%.</li>
+<li>Scores: the margin is drawn with an average of about 10 points, and the total is about 224 give or take 13.</li>
+<li>Box scores split the final score by each player's minutes and his per minute scoring, rebounding and passing this season, with game to game noise. They're saved when the game is played, so a later trade doesn't rewrite history.</li>
+<li>Sim 1 game plays to your next game. Sim a week plays 7 days. Sim to the deadline plays it all out, and the league keeps dealing the whole way.</li>
+</ul>
+</section>
+
+<section id="rot"><h2>Rotation</h2>
+<p>Set anyone's minutes on the Roster page. Minutes get scaled to 240, nobody plays over 44.</p>
+<div class="hw-f">rotation effect = Σ impact × (your minutes − normal minutes) ÷ 48, capped at ±3 per 100</div>
+<p>Playing a +2.5 impact player 10 more minutes in place of a −1 player adds about (2.5 + 1) × 10 ÷ 48 ≈ +0.7 per 100, or about 2% a game. It changes your games, not your grade odds. Overalls don't change with minutes: overall rates how good a player is per minute, and minutes decide how much of that you get.</p>
+</section>
+
+<section id="grade"><h2>Grade and score</h2>
+<ul>
+<li>Your grade compares two versions of the season, each simulated 4,000 times: the league with your moves, and the league with only the AI's moves. Only what you did counts.</li>
+<li>It uses the same goal weights as trade answers. Contenders are judged on title odds, rebuilders on picks and contracts.</li>
+<li>The grade stays locked until the deadline. Owner goals update as you go, except the two that depend on the grade.</li>
+<li>Score out of 100: your total gain maps onto a curve (−2 firsts = 0, −1 = 20, −0.25 = 50, even = 70, +0.15 = 78, +0.35 = 83, +0.6 = 88, +1 = 93, +1.5 = 96, +3 = 97), plus a point for each owner goal you hit, capped at 100. Standing pat scores about 70.</li>
+</ul>
+</section>
+
+<section id="cap"><h2>Cap rules</h2>
+<p>2026-27 numbers: cap $165.0M, tax $200.4M, first apron $209.0M, second apron $221.7M. Salary matching follows the CBA's tiers, teams over the first apron can't take back more salary, teams over the second can't combine salaries or send cash, hard capped teams can't go over their apron, the Stepien rule, the 7 years out pick rule, trade exceptions, the mid-level and bi-annual, minimum deals and newly signed player dates (Dec 15 and the 60 day rule).</p>
+</section>
+
+<section id="tests"><h2>Backtests</h2>
+<p>Most rules were tested on real trades from past seasons: for each real trade, does the model rate it better than fake trades built from the same teams? And do picks flow toward the team giving up more value?</p>
+<table class="hw-t"><thead><tr><th>Test</th><th>Result</th><th>Kept?</th></tr></thead><tbody>
+<tr><td>Player value: salary only vs impact only vs box score vs blends</td><td>Blends of impact and box score beat either alone at spotting real trades</td><td>Blend kept</td></tr>
+<tr><td>Aging: 7% after 30 vs 12% vs 15% vs 7% then 15% after 33</td><td>7% then 15% beat the old curve in 93% of resamples</td><td>Yes</td></tr>
+<tr><td>Bench depth discount (40% outside top 10)</td><td>Neutral on real trades, fixes a known exploit</td><td>Yes</td></tr>
+<tr><td>Displacement (a new player pushes someone's minutes down)</td><td>Hurt</td><td>No</td></tr>
+<tr><td>Rebuilders discount older players</td><td>Hurt. Real rebuilders take older players at about the same rate (15% vs 14%)</td><td>No</td></tr>
+<tr><td>This season only discount</td><td>Hurt</td><td>No</td></tr>
+<tr><td>Impact blended into overall</td><td>No better at predicting next season's production (won 26% of resamples)</td><td>No</td></tr>
+</tbody></table>
+</section>
+</main>
+<footer><span>Sources: NBA play by play and box scores through Dec 3, 2026 · Basketball Reference transactions and contracts · Spotrac cap details · free agent list from the NBA.com tracker via <a href="https://databallr.com">databallr</a>. Player impact is my own RAPM model.</span><span>A personal, non-commercial project. Not affiliated with the NBA, its teams or the NBPA. Cap figures, prorating and dead money are approximate.</span></footer></body></html>

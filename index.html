@@ -70,13 +70,14 @@ h1.big span{background:linear-gradient(180deg,#ffb36b,#ff7a1f);-webkit-backgroun
 .w .ic{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);font:800 18px var(--sans);margin-bottom:12px}
 .w h3{margin:0 0 6px;font:700 16.5px var(--sans)} .w p{margin:0;color:var(--muted);font-size:14px}
 .how{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.sec h2 .more{margin-left:auto;font:600 13px var(--sans);color:var(--accent);text-decoration:none}
 .end{text-align:center;padding:64px 20px 10px}
 .end h2{font:900 clamp(28px,4vw,40px) var(--disp);margin:0 0 18px;letter-spacing:-.02em}
 footer{max-width:1120px;margin:56px auto 0;padding:18px 20px 40px;display:flex;flex-direction:column;gap:6px;font-size:12px}
 @media (max-width:860px){.tiles{grid-template-columns:repeat(2,1fr)} .feed,.why,.how{grid-template-columns:1fr} .ar{display:none} .wr-sub{display:none} .hero{padding-top:44px}}
 </style></head><body>
 <header class="top"><div class="wr-bar"><a class="wr-logo" href="index.html"><svg class="wr-ball" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#ff8a3d"/><g stroke="#1b0e04" stroke-width="1.3" fill="none"><path d="M1.5 12h21M12 1.5v21"/><path d="M4.6 4.6c3.2 3.6 3.2 11.2 0 14.8M19.4 4.6c-3.2 3.6-3.2 11.2 0 14.8"/></g></svg><span>War <b>Room</b></span></a><span class="wr-sub">2026-27 · rosters as of Dec 3</span>
-<nav class="wr-nav" aria-label="Pages"><a href="index.html" class=on aria-current=page>Home</a><a href="index.html#how">How it works</a><a href="play.html">Play</a></nav></div></header>
+<nav class="wr-nav" aria-label="Pages"><a href="index.html" class=on aria-current=page>Home</a><a href="play.html">Play</a><a href="how.html">How it works</a></nav></div></header>
 <section class="hero">
 <svg class="court" viewBox="0 0 940 500" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs><filter id="gl"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
 <linearGradient id="fl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8a3d" stop-opacity="0"/><stop offset="1" stop-color="#ff8a3d" stop-opacity=".10"/></linearGradient></defs>
@@ -86,7 +87,7 @@ footer{max-width:1120px;margin:56px auto 0;padding:18px 20px 40px;display:flex;f
 <h1 class="big">War <span>Room</span></h1>
 <p class="tag">Think you can run an NBA front office? Every answer tells you why.</p>
 <p class="lede">Take over any team as of Dec 3. Make trades, sign free agents and waive players under the real cap rules, then play the weeks out to the deadline. You're graded on what your team is actually trying to do.</p>
-<div class="steps"><span class="lbl">START HERE</span><span class="st"><i>1</i>Pick your team</span><span class="ar">→</span><span class="st"><i>2</i>Trade, sign, waive</span><span class="ar">→</span><span class="st"><i>3</i>Advance to the deadline</span><span class="ar">→</span><span class="st"><i>4</i>Get your grade</span></div>
+<div class="steps"><span class="lbl">START HERE</span><span class="st"><i>1</i>Pick your team</span><span class="ar">→</span><span class="st"><i>2</i>Trade, sign, waive</span><span class="ar">→</span><span class="st"><i>3</i>Sim games to the deadline</span><span class="ar">→</span><span class="st"><i>4</i>Get your grade</span></div>
 <a class="cta" href="play.html">Pick a team and play <span aria-hidden="true">→</span></a>
 <span class="small">Free. Best on a laptop. Your run saves in your browser.</span>
 </section>
@@ -105,7 +106,7 @@ footer{max-width:1120px;margin:56px auto 0;padding:18px 20px 40px;display:flex;f
 <div class="w"><div class="ic">↻</div><h3>The league keeps moving</h3><p>The other 29 teams trade with each other, fix their rosters and call you with offers as the weeks go by.</p></div>
 </div></div>
 
-<div class="sec" id="how"><h2>How it works</h2><div class="how">
+<div class="sec" id="how"><h2>How it works <a class="more" href="how.html">All the math →</a></h2><div class="how">
 <div class="w"><h3>Real rules</h3><p>Salary matching, the tax line and both aprons, hard caps, trade exceptions, the mid-level and bi-annual, minimum deals and cap room. 2 and 3 team trades with pick protections, swaps and cash.</p></div>
 <div class="w"><h3>Real data, frozen at the start</h3><p>Rosters, contracts and picks come from each team's books. Player impact comes from my own RAPM model built on every possession of last season. Your run is locked to the day you started.</p></div>
 <div class="w"><h3>Graded by simulation</h3><p>Each grade compares 4,000 simulated seasons with and without your moves: title odds, playoff odds, contract value, picks and money, weighted by your team's goal.</p></div>
