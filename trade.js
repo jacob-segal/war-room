@@ -93,6 +93,7 @@ function yesParts(t, side) {
 // (a contender pays future value for title odds, a seller takes it), which is why both can win the same trade.
 const FIRST_M = 20;                                   // $20M of contract value or money = one average first
 const GW = { Buy: { title: .2, top6: .03, sur: .5, pick: .7, money: .5 }, Hold: { title: .2, top6: .03, sur: 1, pick: 1, money: .5 }, Sell: { title: 0, top6: 0, sur: 1, pick: 1.25, money: .5 } };
+const DEPTH_K = 10, DEPTH_LAM = 0.4;                // rotation size, and how much a bench bargain's surplus counts
 const CLOSE = 0.25;                                   // within a quarter of a first: a 2nd or two closes it
 function gainOf(t, r) {
   const T = D.teams[t], g = GW[T.stance] || GW.Hold, k = r.dNet / 2;
@@ -172,11 +173,23 @@ function evaluate(st) {
     if (firstsOut.length && T.stance === 'Buy' && T.buy_level !== 'firsts') add('warn', `Plan says buy cheap: one good player adds only ${(T.d_title * 100).toFixed(1)} points of title odds here (firsts OK at ${Math.round(D.cuts.title_first * 100)}+).`, 'plan');
     if (firstsOut.length && T.stance === 'Hold') add('warn', 'Plan says hold: keep the firsts until the tripwires pick a direction.', 'plan');
     const dNet = s.inP.reduce((a, p) => a + p.imp * share(p), 0) - s.outP.reduce((a, p) => a + p.imp * share(p), 0);
-    const sur = s.inP.reduce((a, p) => a + p.surplus, 0) - s.outP.reduce((a, p) => a + p.surplus, 0);
+    // depth: only a team's top 10 by value play real minutes. A bargain outside that rotation counts 40% (he can be re-traded,
+    // but he isn't helping). Stops five cheap bench guys from outvaluing a starter plus firsts. Backtest 12/4 (depth_test.py): neutral on real trades
+    const rotOf = pool => new Set(pool.filter(p => !p.dead).sort((a, b) => (b.value ?? 0) - (a.value ?? 0)).slice(0, DEPTH_K).map(p => p.name));
+    const mine = PL[t] || [], outN = new Set(s.outP.map(p => p.name)), rB = rotOf(mine), rA = rotOf([...mine.filter(p => !outN.has(p.name)), ...s.inP]);
+    const eff = (p, rot) => p.surplus < 0 || rot.has(p.name) ? p.surplus : DEPTH_LAM * p.surplus;
+    const sur = s.inP.reduce((a, p) => a + eff(p, rA), 0) - s.outP.reduce((a, p) => a + eff(p, rB), 0);
+    const bench = s.inP.filter(p => p.surplus > 0 && !rA.has(p.name)).map(p => p.name);
+    // over 15 after the trade: the lowest value players must be waived. A waived player still gets paid but gives you nothing,
+    // so the team loses his production value (surplus + the pay it still owes). Real CBA roster limit, not a guess
+    const cut = [];
+    if (T.roster - s.outP.length + s.inP.length > 15) { const n = T.roster - s.outP.length + s.inP.length - 15;
+      [...mine.filter(p => !outN.has(p.name)), ...s.inP].sort((a, b) => (a.value ?? 0) - (b.value ?? 0)).slice(0, n).forEach(p => { const pay = p.sal * ((D.left_frac ?? .5) + Math.max(0, (p.years || 1) - 1)); cut.push({ name: p.name, cost: Math.max(0, eff(p, rA) + pay) }) }) }
+    const sur2 = sur - cut.reduce((a, c) => a + c.cost, 0);
     const pkv = s.pkIn.reduce((a, e) => a + e.v, 0) - s.pkOut.reduce((a, e) => a + e.v, 0);
     const nxt = s.inP.reduce((a, p) => a + p.next, 0) - s.outP.reduce((a, p) => a + p.next, 0);
     const w = [3, 2, 1], nd = T.needs; const fit = s.inP.map(p => { let a = 0, b = 0; nd.forEach((n, i) => { if (p.skills[n.need] != null) { a += w[i] * p.skills[n.need]; b += w[i] } }); return b ? a / b : null });
-    res[t] = { s, before, after, R, legal: !R.some(r => r.kind === 'bad'), taxB: tax(before - D.tax, !!st.rep[t]), taxA: tax(after - D.tax, !!st.rep[t]), dNet, sur, pkv, nxt, fit, yes: yesParts(t, s), cash: s.cashIn - s.cashOut, ros };
+    res[t] = { s, before, after, R, legal: !R.some(r => r.kind === 'bad'), taxB: tax(before - D.tax, !!st.rep[t]), taxA: tax(after - D.tax, !!st.rep[t]), dNet, sur: sur2, pkv, nxt, fit, cut, yes: yesParts(t, s), cash: s.cashIn - s.cashOut, ros, bench };
     res[t].gain = gainOf(t, res[t]);
   });
   return res;
@@ -477,7 +490,7 @@ ${line('Cost of the trade', z => per(z, (z, t) => sm(z.r[t].after - z.r[t].befor
   };
 }
 // engine for GM mode (gm.js): same rules, same "would they do it", same simulation
-window.TE = { PROT, mate, ev, swapGain, D, PL, PK, TEAMS, reindex, evaluate, dealCheck, okFor, gainOf, simulate, findDeals, findP, key, clone, share, tax, status, pickEntry, CLOSE, FIRST_M, GW };
+window.TE = { PROT, mate, ev, swapGain, D, PL, PK, TEAMS, reindex, evaluate, dealCheck, okFor, gainOf, simulate, findDeals, findP, key, clone, share, tax, status, pickEntry, CLOSE, FIRST_M, GW, DEPTH_K, DEPTH_LAM };
 if (document.getElementById('tm-controls')) {
 readHash(); controls(); go(true); finder(); savedUI();
 window.addEventListener('hashchange', () => { readHash(); controls(); go(true) });
