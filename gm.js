@@ -604,13 +604,16 @@ const rotTotal = o => Object.values(o).reduce((a, b) => a + b, 0);
 const rotOn = () => G.rot && Object.keys(G.rot).length && rotTotal(rotCur()) === 240;   // only used once it adds to exactly 240
 // position awareness (Jacob 12/4: Jaquez and Pritchard were landing at center). Each player gets a spot from 1 (PG) to 5 (C):
 // half his listed position, half his stats (rebounds per 36 push bigger, assists per 36 push smaller). He can start at a slot within 1.25 of it
-const POSB = { G: 1.5, 'G-F': 2.5, 'F-G': 3, F: 3.5, 'F-C': 4.25, 'C-F': 4.5, C: 5 };
+const POSB = { G: 1.5, 'G-F': 2.5, 'F-G': 3.25, F: 3.5, 'F-C': 4.25, 'C-F': 4.5, C: 5 };
 function posNum(p) {
   const b = POSB[p.pos] ?? 3, x = p.box || {}, m = x.mpg || p.mpg || 0; if (!m) return b;
   const r36 = (x.rpg || 0) / m * 36, a36 = (x.apg || 0) / m * 36, cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-  return cl(.5 * b + .5 * cl(1 + (r36 - 3) * .45 - (a36 - 3) * .2, 1, 5), 1, 5);   // half listed position, half what his stats say (listed G/F/C is coarse: Jaquez is listed G)
+  // 12/4 v3: lean on the listed position (rebound heavy stats made Tatum and George look like guards); stats nudge it,
+  // and a listed guard who rarely passes but rebounds is really a wing (Jaquez)
+  const g = b <= 1.5 ? cl((4.5 - a36) * .25, 0, .75) + cl((r36 - 4.5) * .15, 0, .5) : 0;
+  return cl(b + g + cl((r36 - 7) * .15, -.6, .8) - cl((a36 - 4) * .1, -.3, .5), 1, 5);
 }
-const slotOk = (p, sl) => Math.abs(posNum(p) - (SLOTS.indexOf(sl) + 1)) <= 1.25;
+const slotOk = (p, sl) => Math.abs(posNum(p) - (SLOTS.indexOf(sl) + 1)) <= 1.5;   // 12/4: 1.25 called Tatum and George out of position at PF
 const fitsLabel = p => SLOTS.filter(sl => Math.abs(posNum(p) - (SLOTS.indexOf(sl) + 1)) <= 1).join('/') || SLOTS[Math.round(posNum(p)) - 1];
 function starters() {   // PG to C: your picks if still on the roster and at a sensible spot, else the best five that fit (most minutes, closest to their spot)
   const ps = liveRoster(G.team), cur = rotCur(), out = {}, used = new Set(), byN = Object.fromEntries(ps.map(p => [p.name, p]));
@@ -621,7 +624,7 @@ function starters() {   // PG to C: your picks if still on the roster and at a s
   const go = (i, picked, sc) => {
     if (i === open.length) { if (!best || sc > best.sc) best = { sc, picked: picked.slice() }; return }
     const sn = SLOTS.indexOf(open[i]) + 1;
-    pool.forEach(p => { if (picked.includes(p)) return; const d = Math.abs(posNum(p) - sn), pen = d <= 1.25 ? 12 * d : 200 + 40 * d; picked.push(p); go(i + 1, picked, sc + (cur[p.name] || 0) - pen); picked.pop() });
+    pool.forEach(p => { if (picked.includes(p)) return; const d = Math.abs(posNum(p) - sn), pen = d <= 1.5 ? 12 * d : 200 + 40 * d; picked.push(p); go(i + 1, picked, sc + (cur[p.name] || 0) - pen); picked.pop() });
   };
   go(0, [], 0); if (best) open.forEach((sl, i) => { out[sl] = best.picked[i].name });
   return out;
