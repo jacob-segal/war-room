@@ -74,6 +74,7 @@ function applyTrade(st, ai) {
     if (st.prot[k]) { q.value = +e.v.toFixed(3); q.conveys = e.conv; q.clean = false; q.label = q.label.split(' (')[0] + ` (top ${st.prot[k]} protected)` }
     if (/ · own\b/.test(q.label)) q.label = q.label.replace(' · own', ' · ' + from);   // name the original team once it leaves home
     (D.picks[to] = D.picks[to] || []).push(q);
+    D.picks[to].sort((a, b) => a.year - b.year || a.rd - b.rd);   // 12/5 Jacob: a pick you trade for slots in by year (1st before 2nd), not at the bottom
   });
   st.teams.forEach(t => bumpAll(t, res[t].dNet, ai));
   E.reindex();
