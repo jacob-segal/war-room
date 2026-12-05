@@ -137,7 +137,8 @@ footer{max-width:900px;margin:56px auto 0;padding:18px 20px 40px;display:flex;fl
 <li>The real 2026-27 schedule. Each team's rating is its projected net rating per 100, plus every trade's on paper change, plus your rotation.</li>
 <li>Home win chance = 0.5 + 0.0261 × (home rating − away rating) + 0.06 home court, kept between 5% and 95%.</li>
 <li>Scores: the margin is drawn with an average of about 10 points, and the total is about 224 give or take 13.</li>
-<li>Box scores split the final score by each player's minutes and his per minute scoring, rebounding and passing this season, with game to game noise. They're saved when the game is played, so a later trade doesn't rewrite history.</li>
+<li>Box scores split the final score by each player's minutes and his per minute scoring, rebounding and passing, with game to game noise. Those per minute rates start from his career (recent seasons count most, nudged up for young players and down for older ones), then lean on this season and his last 10 games as the minutes pile up. Tested by standing on Dec 3 last season and predicting the rest of it: about 20% closer than this season's averages alone (points per 36 off by 2.6 instead of 3.2).</li>
+<li>🔥 marks a player whose last 5 games are at least 20% and 4 points, rebounds and assists above his season (or last 10 at 15% and 3), playing 15+ minutes. It's for show: in the same test about a fifth of a hot stretch carried forward, and the last 10 games weight already counts that. They're saved when the game is played, so a later trade doesn't rewrite history.</li>
 <li>Sim 1 game plays to your next game. Sim a week plays 7 days. Sim to the deadline plays it all out, and the league keeps dealing the whole way.</li>
 </ul>
 </section>
