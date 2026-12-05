@@ -5,7 +5,7 @@
 // and signings with the mid-level, bi-annual exception or cap room.
 (function () {
 const E = window.TE, D = E.D, NM = window.NAMES, $ = s => document.querySelector(s);
-window.__gm = { get tierOf() { return tierOf }, get offer() { return offer }, get patOf() { return patOf }, get sideWorth() { return sideWorth }, get counterOpts() { return counterOpts }, get doCounter() { return doCounter }, get chance() { return chance }, get G() { return G }, get rngf() { return rngf }, get hashStr() { return hashStr }, get runScore() { return runScore }, get scoreOf() { return scoreOf }, get goalList() { return goalList }, get advance() { return advance }, setDesk: d => { desk = d } };   // test hook
+window.__gm = { get tierOf() { return tierOf }, get offer() { return offer }, get patOf() { return patOf }, get sideWorth() { return sideWorth }, get counterOpts() { return counterOpts }, get doCounter() { return doCounter }, get chance() { return chance }, get G() { return G }, get rngf() { return rngf }, get hashStr() { return hashStr }, get runScore() { return runScore }, get scoreOf() { return scoreOf }, get goalList() { return goalList }, get reportCard() { return reportCard }, get scoreLetter() { return scoreLetter }, get advance() { return advance }, setDesk: d => { desk = d } };   // test hook
 const SKEY = 'dsco-gm-run-v2', SNAP = 'dsco-gm-snap-v2', NSIM = 4000, SIGN_MPG = 12, DAY = 864e5;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const m1 = v => '$' + v.toFixed(1) + 'M', sm = v => (v >= 0 ? '+' : '−') + '$' + Math.abs(v).toFixed(1) + 'M';
@@ -346,13 +346,15 @@ const SX = [-2, -1, -.25, -.05, 0, .05, .15, .35, .6, 1.2, 2, 4], SY = [0, 20, 5
 // Each owner goal finished adds 5. 100 = a great run on both AND the goals
 const BLEND = { Buy: .8, Hold: .5, Sell: .2 }, GOAL_PTS = 3;   // 12/4 harder: was 5, so 85 + three goals hit 100. Now the base must be 91+. Win now .7 -> .8 (12/4 Jacob: each plan 3 to 5%; win now was about 2%)
 const curve = v => { if (v <= SX[0]) return 0; if (v >= SX[SX.length - 1]) return 97; for (let i = 1; i < SX.length; i++) if (v <= SX[i]) return SY[i - 1] + (SY[i] - SY[i - 1]) * (v - SX[i - 1]) / (SX[i] - SX[i - 1]); return 97 };
-const scoreLetter = n => n >= 96 ? 'A+' : n >= 93 ? 'A' : n >= 88 ? 'A−' : n >= 83 ? 'B+' : n >= 78 ? 'B' : n >= 73 ? 'B−' : n >= 66 ? 'C' : n >= 50 ? 'D' : 'F';
+// 12/5 Jacob: letters follow the standard school scale, and A+ is only a perfect 100. The 0 to 100 score itself is unchanged
+const LCUT = [[100, 'A+'], [93, 'A'], [90, 'A−'], [87, 'B+'], [83, 'B'], [80, 'B−'], [77, 'C+'], [73, 'C'], [70, 'C−'], [67, 'D+'], [63, 'D'], [60, 'D−']];
+const scoreLetter = n => (LCUT.find(c => Math.round(n) >= c[0]) || [0, 'F'])[1];
 function scoreOf(sc) {
   const w = BLEND[T0.stance] ?? .5, s = Math.round(curve(sc.season)), l = Math.round(curve(sc.long)), b = Math.round(w * s + (1 - w) * l);
   let gd = 0; try { gd = G.events.some(e => !e.ai && (e.kind === 'trade' || e.kind === 'sign')) ? goalList(sc).filter(g => g[2] >= g[3]).length : 0 } catch (e) { }   // standing pat finishes "don't lose value" style goals: goals only pay once you've made a move
   return { season: s, long: l, w, base: b, goals: gd, total: Math.min(100, b + GOAL_PTS * gd) };
 }
-function letter(v) { return v >= 2 ? 'A+' : v >= 1.2 ? 'A' : v >= .6 ? 'A−' : v >= .35 ? 'B+' : v >= .15 ? 'B' : v >= .05 ? 'B−' : v > -.05 ? 'C' : v >= -.25 ? 'D' : 'F' }
+function letter(v) { return scoreLetter(curve(v)) }
 const GOAL = { Buy: 'win now: title odds count most, and future value only matters as the price', Hold: 'stay flexible: title odds and future value both count', Sell: 'build for later: picks, good contracts and money count, title odds don\'t' };
 const mineOf = r => ({ sur: r.sur, pkv: r.pkv, mon: (r.taxB - r.taxA) + r.cash });
 
@@ -1612,14 +1614,16 @@ function render(keepScroll) {
 function reportCard() {
   const sc = runScore(), n = scoreOf(sc), T = D.teams[G.team], me = G.team, S = sims(), gl = goalList(sc), mine = G.events.filter(e => !e.ai && ['trade', 'sign', 'waive', 'buyout'].includes(e.kind));
   const got = Object.keys(G.cards || {}).length, L = scoreLetter(n.total), url = 'https://jacob-segal.github.io/war-room/';
+  const sur = mine.reduce((a, e) => a + (e.mine ? e.mine.sur : 0), 0), pkv = mine.reduce((a, e) => a + (e.mine ? e.mine.pkv : 0), 0);   // 12/5 Jacob: player and pick value, start to finish
+  const ff = v => Math.abs(v) < .005 ? 'even' : `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)} of a 1st`, vc = v => v > .005 ? 'pos' : v < -.005 ? 'neg' : '';
   const line = e => e.kind === 'trade' ? e.text : e.text.split(':')[0];
   const txt = [`🏀 War Room report card: ${NM[me]} (${GOAL_SHORT[T0.stance].toLowerCase()})`, `Score ${n.total}/100 (${L})`, `📅 This season ${n.season} (${scoreLetter(n.season)}) · 🔭 Long term ${n.long} (${scoreLetter(n.long)}) · 🎯 Goals ${n.goals}/3`,
-    `Record ${T0.w}-${T0.l} → ${T.w}-${T.l} · Title odds ${pc(S.ai.title1)} → ${pc(S.all.title1)}`, ...mine.slice(0, 6).map(e => `• ${line(e)}`), mine.length > 6 ? `• +${mine.length - 6} more` : '', `🃏 ${got}/${CARDS.length} CBA cards`, `Beat me: ${url}`].filter(Boolean).join('\n');
+    `Record ${T0.w}-${T0.l} → ${T.w}-${T.l} · Title odds ${pc(S.ai.title1)} → ${pc(S.all.title1)}`, `Player value ${sm(sur)} (${ff(sur / E.FIRST_M)}) · Pick value ${ff(pkv)}`, ...mine.slice(0, 6).map(e => `• ${line(e)}`), mine.length > 6 ? `• +${mine.length - 6} more` : '', `🃏 ${got}/${CARDS.length} CBA cards`, `Beat me: ${url}`].filter(Boolean).join('\n');
   window.__rcText = txt;
   txBox('🧾 Report card', '', `<div class="gx-rc" style="--tc:${TCOL[me] || '#555'}">
 <div class="gx-rc-h"><span class="gx-logo">${me}</span><div><b>${esc(NM[me])}</b><small>${GOAL_SHORT[T0.stance]} · ${fmtD(G.began)} to ${fmtD(G.date)}</small></div><div class="gx-rc-s"><b>${n.total}</b><i>/100</i><span class="g-${L[0]}">${L}</span></div></div>
 <div class="gx-rc-g"><div><span>📅 This season</span><b>${n.season} <small>${scoreLetter(n.season)}</small></b><i>counts ${Math.round(n.w * 100)}%</i></div><div><span>🔭 Long term</span><b>${n.long} <small>${scoreLetter(n.long)}</small></b><i>counts ${Math.round((1 - n.w) * 100)}%</i></div><div><span>🎯 Goals</span><b>${n.goals}/3</b><i>+${GOAL_PTS * n.goals} pts</i></div></div>
-<div class="gx-rc-k"><span>Record</span><b>${T0.w}-${T0.l} → ${T.w}-${T.l}</b><span>Title odds</span><b>${pc(S.ai.title1)} → ${pc(S.all.title1)}</b><span>Projected wins</span><b>${sc.wins0} → ${sc.wins1}</b><span>Payroll</span><b>${m1(T0.pay)} → ${m1(T.pay)}</b></div>
+<div class="gx-rc-k"><span>Record</span><b>${T0.w}-${T0.l} → ${T.w}-${T.l}</b><span>Title odds</span><b>${pc(S.ai.title1)} → ${pc(S.all.title1)}</b><span>Projected wins</span><b>${sc.wins0} → ${sc.wins1}</b><span>Payroll</span><b>${m1(T0.pay)} → ${m1(T.pay)}</b><span>Player value</span><b class="${vc(sur)}" title="Worth minus pay over every year left on the contracts you took on and sent away">${sm(sur)} <small>(${ff(sur / E.FIRST_M)})</small></b><span>Pick value</span><b class="${vc(pkv)}" title="Value of the picks you got minus the picks you gave">${ff(pkv)}</b></div>
 <ul class="gx-rc-l">${gl.map(g => `<li>${g[2] >= g[3] ? '✅' : '⬜'} ${esc(g[1])}</li>`).join('')}</ul>
 ${mine.length ? `<h5>Moves</h5><ul class="gx-rc-l">${mine.slice(0, 8).map(e => `<li><small>${fmtD(e.date)}</small> ${esc(line(e))}</li>`).join('')}${mine.length > 8 ? `<li class="gx-sub">+${mine.length - 8} more</li>` : ''}</ul>` : '<p class="gx-sub">Stood pat.</p>'}
 <div class="gx-rc-f">🃏 ${got}/${CARDS.length} CBA cards · War Room</div></div>
