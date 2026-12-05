@@ -852,6 +852,11 @@ function dirPick() {
   if (T0.stance !== 'Hold' || G.dir || dirLocked()) return '';
   return `<li class="gx-dirp">🧭 <b>Your call: which way?</b> Pick before your first sim or move. You're graded on it.<div class="gx-row"><button class="gx-btn pri sm" type="button" data-act="dir" data-d="Buy">🏆 Go for it</button><button class="gx-btn sm" type="button" data-act="dir" data-d="Sell">🌱 Reset</button><button class="gx-btn ghost sm" type="button" data-act="dir" data-d="Hold">⚖️ Stay flexible</button></div><small class="gx-sub">Go for it: graded 70% this season, 30% long term, win now goals. Reset: 20/80, rebuild goals. Flexible: 50/50.</small></li>`;
 }
+// team primary colors (Jacob 12/4: color the trade partner cards; groups stay by plan)
+const TCOL = { ATL: '#E03A3E', BOS: '#007A33', BKN: '#3a3a3a', CHA: '#00788C', CHI: '#CE1141', CLE: '#860038', DAL: '#00538C', DEN: '#0E2240', DET: '#C8102E', GSW: '#1D428A', HOU: '#CE1141', IND: '#002D62', LAC: '#C8102E', LAL: '#552583', MEM: '#5D76A9', MIA: '#98002E', MIL: '#00471B', MIN: '#0C2340', NOP: '#0C2340', NYK: '#006BB6', OKC: '#007AC1', ORL: '#0077C0', PHI: '#006BB6', PHX: '#1D1160', POR: '#E03A3E', SAC: '#5A2D81', SAS: '#C4CED4', TOR: '#CE1141', UTA: '#753BBD', WAS: '#002B5C' };
+// where a team sits on the cap ladder, only the highest line it's past (Jacob 12/4: show it when picking a trade partner)
+function capChip(t) { const p = D.teams[t].pay, [k, l] = p >= D.a2 ? ['a2', '2nd apron'] : p >= D.a1 ? ['a1', '1st apron'] : p >= D.tax ? ['tx', 'In the tax'] : p >= D.cap ? ['oc', 'Over cap'] : ['uc', 'Under cap'];
+  return `<i class="gx-capc ${k}" title="Payroll ${m1(p)}">${l} · ${m1(p)}</i>` }
 function homeTab(sc) {
   const t = G.team, T = D.teams[t], S = sims().all, mine = G.events.filter(e => !e.ai && e.kind !== 'week');
   const weeks = G.events.filter(e => e.kind === 'week'), lw = weeks[weeks.length - 1];
@@ -979,7 +984,7 @@ function partnerPicker() {
   const awayBox = `<div class="gx-row"><select class="gx-in" id="gm-away">${myPs.map(p => `<option value="${esc(p.name)}"${finderName === p.name ? ' selected' : ''}>${ov(p)} · ${esc(p.name)} · ${m1(p.sal)}</option>`).join('')}</select><button class="gx-btn pri" type="button" data-act="findaway">Find offers</button></div><div id="gm-awayout">${finderOut}</div>`;
   return `${card('Trade Finder', `<p class="gx-sub" style="margin-top:0">${finderMode === 'for' ? 'Pick a player you want. The finder builds packages from your roster that his team would take.' : 'Pick one of your players. The finder calls around the league and brings back real offers.'}</p>${finderMode === 'for' ? forBox : awayBox}`, segHtml([['for', 'Trade for'], ['away', 'Trade away']], finderMode, 'fmode'))}
 ${card('Or pick a trade partner', ['Sell', 'Hold', 'Buy'].map(s => `<h4 class="gx-h4">${STANCE[s]} <span class="gx-sub">${{ Sell: 'want picks and young players on good contracts', Hold: 'want fair value back', Buy: 'pay for players who help now' }[s]}</span></h4>
-<div class="gx-teams">${grp(s).map(t => `<button class="gx-team ${s}" type="button" data-act="partner" data-t="${t}"><span class="gx-logo sm">${t}</span><span><b>${esc(NM[t])}</b><small>${D.teams[t].w}-${D.teams[t].l}</small></span></button>`).join('')}</div>`).join(''))}`;
+<div class="gx-teams">${grp(s).map(t => `<button class="gx-team ${s} tc" type="button" data-act="partner" data-t="${t}" style="--tc:${TCOL[t] || '#555'}"><span class="gx-logo sm${t === 'SAS' ? ' lt' : ''}">${t}</span><span><b>${esc(NM[t])}</b><small>${D.teams[t].w}-${D.teams[t].l}</small>${capChip(t)}</span></button>`).join('')}</div>`).join(''))}`;
 }
 function assetList(t) {
   const st = desk, ps = E.PL[t] || [], ks = D.picks[t] || [];
@@ -1236,6 +1241,10 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .gx-pm .gx-rm{min-width:22px;text-align:center}
 .gx-dragging{opacity:.45}.gx-dropon{outline:2px dashed #f08a3c;outline-offset:2px;border-radius:8px}
 .gx-ghost{position:fixed;z-index:9999;pointer-events:none;background:#f08a3c;color:#111;font:800 13px var(--sans);padding:4px 10px;border-radius:999px;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+.gx-team.tc{background:color-mix(in srgb,var(--tc) 22%,transparent);border-color:color-mix(in srgb,var(--tc) 55%,var(--ln))}.gx-team.tc:hover{background:color-mix(in srgb,var(--tc) 34%,transparent);border-color:var(--tc)}
+.gx-team.tc .gx-logo{background:var(--tc);color:#fff;border:1px solid rgba(255,255,255,.28)}.gx-team.tc .gx-logo.lt{color:#111}
+.gx-capc{display:inline-block;font-style:normal;font-size:10.5px;font-weight:800;border-radius:999px;padding:1px 7px;margin-top:3px;white-space:nowrap}
+.gx-capc.uc{background:rgba(95,211,148,.16);color:#5fd394}.gx-capc.oc{background:rgba(255,255,255,.08);color:var(--muted)}.gx-capc.tx{background:rgba(243,207,107,.16);color:#f3cf6b}.gx-capc.a1{background:rgba(240,138,60,.18);color:#ffb070}.gx-capc.a2{background:rgba(255,123,114,.18);color:#ff7b72}
 .gx-rhead{display:flex;align-items:center;justify-content:space-between;gap:10px}.gx-rhead .gx-h4{margin-bottom:6px}
 .gx-rep{display:grid;grid-template-columns:1fr 1fr;gap:12px}.gx-rep-s{background:rgba(255,255,255,.04);border-radius:12px;padding:10px 12px}.gx-rep-s h4{margin:0 0 6px;font:800 15px var(--sans)}
 .gx-rep-s:nth-child(2){grid-column:1/-1}.gx-rep-g,.gx-rep-l{list-style:none;margin:0;padding:0}.gx-rep-g li,.gx-rep-l li{margin:4px 0;font-size:13.5px}
