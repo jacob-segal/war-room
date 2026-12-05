@@ -120,9 +120,9 @@ function gainOf(t, r) {
   if (bi && bo && Math.abs(ovOf(bi) - ovOf(bo)) <= 3 && bi.sal / Math.max(bo.sal, .5) >= .7 && bi.sal / Math.max(bo.sal, .5) <= 1.43 && Math.abs(r.pkv) <= 0.15 && tot < -0.3 && !prosVet) { parts.push(['Similar players', -0.3 - tot, 'close call']); tot = -0.3 }
   // core players (12/5 Jacob: no more "not available"; you have to overpay). GM mode sets TE.coreCost: the extra, in firsts, a team wants
   // before it moves one of its cornerstones in a deal with you. AI to AI deals still never move them
-  const cp = window.TE && window.TE.corePlayers ? window.TE.corePlayers(t, r.s.outP) : [], cf = cp.length ? window.TE.coreCost(t, r.s.outP) : 0;
+  const cp = window.TE && window.TE.corePlayers ? window.TE.corePlayers(t, r.s.outP) : [], cf = cp.length ? window.TE.coreCost(t, r.s.outP) : 0, cprem = cp.reduce((a, p) => a + window.TE.corePrem(p), 0);
   if (cf > 0) { parts.push(['Core player', -cf, 'they want a clear overpay']); tot -= cf }
-  return { total: tot, parts, g, stance: T.stance || 'Hold', clash: parts.some(x => x[0] === 'Plan clash'), similar: parts.some(x => x[0] === 'Similar players'), core: cf, coreP: cp };
+  return { total: tot, parts, g, stance: T.stance || 'Hold', clash: parts.some(x => x[0] === 'Plan clash'), similar: parts.some(x => x[0] === 'Similar players'), core: cf, corePrem: cprem, coreP: cp };
 }
 function dealCheck(res) {
   const ts = Object.keys(res), G = ts.map(t => [t, res[t].gain.total]).sort((a, b) => a[1] - b[1]);

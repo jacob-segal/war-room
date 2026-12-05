@@ -173,12 +173,20 @@ function tradeTarget(from, to, rnd) {
 // cornerstones almost never move: a team's 2 best players, anyone 88+, and young core (24 or under, 80+). Better players move less
 // 12/5 Jacob: players in real trade talks (data/trade_talks.json: AD, Zion, Trey Murphy, Herb Jones) are never core
 function coreOf(t) { const ps = (E.PL[t] || []).filter(p => !p.dead && !p.talk); const top = ps.slice().sort((a, b) => (b.value || 0) - (a.value || 0)).slice(0, 2).map(p => p.name); return new Set([...top, ...ps.filter(p => ov(p) >= 88 || ((p.age || 30) <= 24.5 && ov(p) >= 80)).map(p => p.name)]) }
-// 12/5 Jacob: a core player isn't "not available" to you; his team wants a clear overpay. Extra price in firsts: 0.4 for an 82,
-// about 0.1 more per 2 overall points, up to 1.2 a player. Only for deals with you (AI to AI deals still never move a core player)
-// A team also never sells its own cornerstone cheap: it counts him at least $2M of value per overall point over 75 ($14M for an 82),
-// even when our numbers say he's overpaid (12/5 test: Keyonte George went for two bench players at break even)
+// 12/5 Jacob: a core player isn't "not available" to you; his team wants a clear overpay. Only for deals with you
+// (AI to AI deals still never move a core player). The price has two parts, in firsts:
+// 1) premium, shaped like Jacob's reverse bell curve: young players with upside and 90+ stars cost the most, prime age (27 to 31)
+//    players under 90 cost the least. premium = 0.3 + bigger of (star, young) + half the smaller one
+//    star: 90+ overall, 0.8 at 90 plus 0.3 per point (95 = 2.3). young: full at 23 and under, fades to 0 by 26,
+//    0.15 per overall point over 75 (max 1.8) plus 0.5 for a top 5 pick still in his first 4 years
+// 2) contract floor: a team never treats its own cornerstone as overpaid, so a negative contract value is cancelled out
+//    (12/5 test: Keyonte George went for two bench players at break even before this)
 E.corePlayers = (t, outP) => { if (!G || t === G.team || !outP.length) return []; const core = coreOf(t); return outP.filter(p => core.has(p.name)) };
-E.coreCost = (t, outP) => E.corePlayers(t, outP).reduce((a, p) => a + Math.min(1.2, Math.max(.4, .4 + .05 * (ov(p) - 82))) + Math.max(0, Math.max(0, (ov(p) - 75) * 2) - (p.surplus || 0)) / E.FIRST_M, 0);
+E.corePrem = p => { const o = ov(p), age = p.age || 30, star = o >= 90 ? .8 + .3 * (o - 90) : 0, y = Math.min(1, Math.max(0, (26 - age) / 3)),
+  young = y * (Math.min(1.8, Math.max(0, .15 * (o - 75))) + (p.dpk && p.dpk <= 5 && (p.exp || 0) <= 4 ? .5 : 0));
+  return .3 + Math.max(star, young) + .5 * Math.min(star, young) };
+E.coreFloor = p => Math.max(0, -(p.surplus || 0)) / E.FIRST_M;
+E.coreCost = (t, outP) => E.corePlayers(t, outP).reduce((a, p) => a + E.corePrem(p) + E.coreFloor(p), 0);
 function untouchable(p) { if (p.talk) return false; const o = ov(p), ps = (E.PL[p.team] || []).filter(q => !q.dead), best = ps.slice().sort((a, b) => (b.value || 0) - (a.value || 0))[0]; return o >= 88 || ((p.age || 30) <= 24.5 && o >= 82) || (best && best.name === p.name && o >= 85) }
 function moveWeight(p, core) { if (p.talk) return 2;   // 12/5: shopped players get called about most weeks
   if (core.has(p.name)) return 0.01 * (p.tc || .05); const o = ov(p); return (p.tc || .05) * (o >= 85 ? .25 : o >= 81 ? .55 : 1) }
@@ -538,7 +546,7 @@ const STANCE = { Buy: 'Buying', Hold: 'Holding', Sell: 'Selling' };
 const GOAL_SHORT = { Buy: 'Win now', Hold: 'Stay flexible', Sell: 'Build for later' };
 const thru = p => p.years > 1 ? `thru ${String(2026 + p.years).slice(2)}` : 'expiring';
 const shortPick = l => l.split(' (')[0].replace(/ · own$/, '');
-function worthWords(v) { v = Math.abs(v); return v < .1 ? 'about a late 2nd round pick' : v < .25 ? 'about one 2nd round pick' : v < .45 ? 'about a couple of 2nds' : v < .75 ? 'about half a first round pick' : v < 1.3 ? 'about one first round pick' : `about ${Math.round(v)} first round picks` }
+function worthWords(v) { v = Math.abs(v); return v < .1 ? 'about a late 2nd round pick' : v < .25 ? 'about one 2nd round pick' : v < .45 ? 'about a couple of 2nds' : v < .75 ? 'about half a first round pick' : v < 1.5 ? 'about one first round pick' : `about ${Math.max(2, Math.round(v))} first round picks` }
 const VAL_NOTE = 'Value is in dollars, judged by each team\'s own goal: players are worth what players like them get paid minus their salary, and title odds, picks and tax savings are converted at about $20M per average first round pick.';
 
 // plain reasons for one team's answer: which players, how much value, in that team's terms
@@ -620,7 +628,7 @@ function reasonHtml(r, t) {   // short bullets first; in depth and the math are 
     const nm = a => a.length > 1 ? 'the players' : esc(a[0].name);
     if (di < -.75) L.push(`<b>Key difference:</b> ${me ? 'you' : 'they'} play better with ${nm(s.outP)} than ${nm(s.inP)}` + sub([oi > 0 && 'Even though the overall says otherwise', 'Teams pay for on-court impact, not just box scores']));
     else if (di > .75) L.push(`<b>Key difference:</b> ${nm(s.inP)} ${s.inP.length > 1 ? 'help' : 'helps'} winning more than ${nm(s.outP)}` + sub([oi < 0 && 'Even though the overall says otherwise', 'Teams pay for on-court impact, not just box scores'])) }
-  if (g.core > 0 && !me && (g.coreP || []).length) { const cp = g.coreP; L.push(`<b>⭐ Core player:</b> ${cp.map(p => esc(p.name)).join(' and ')} ${cp.length > 1 ? 'are' : 'is'} part of their core` + sub(['Teams only move a cornerstone for a clear overpay', cp.some(p => (p.surplus || 0) < (ov(p) - 75) * 2) ? 'They value him higher than our contract numbers do' : '', `That adds about ${g.core.toFixed(1)} of a 1st to their price`])) }
+  if (g.core > 0 && !me && (g.coreP || []).length) { const cp = g.coreP; L.push(`<b>⭐ Core player:</b> ${cp.map(p => esc(p.name)).join(' and ')} ${cp.length > 1 ? 'are' : 'is'} part of their core` + sub(['Teams only move a cornerstone for a clear overpay', cp.some(p => (p.surplus || 0) < 0) ? 'They don\'t see his contract as an overpay, even though our numbers do' : '', `Their overpay ask: about ${(g.corePrem || g.core).toFixed(1)} of a 1st on top of what he's worth`])) }
   if (g.similar) L.push(`<b>🤔 Similar players:</b> our numbers say no, but it's close` + sub(['Front offices disagree on players this close', 'They say yes about 1 time in 10']));
   if (g.clash) L.push(`<b>🧭 Plan clash:</b> rebuilders rarely swap a young piece for a 30+ vet` + sub(['They say yes about 1 time in 10', 'Add a pick and the clash goes away']));
   if (r.cut && r.cut.length) L.push(`<b>✂️ Roster goes over 15:</b> must waive ${r.cut.map(c => esc(c.name)).join(', ')}` + sub(['Waived players still get paid', `Costs ${m1(r.cut.reduce((a, c) => a + c.cost, 0))} of value`]));
@@ -1168,8 +1176,8 @@ const PAT = 3, PCOST = { long: 1, maybe: .5, close: .25, likely: 0 };
 // Asking for a 1st on top of a real offer is a long shot, not an insult
 const sideWorth = r => { const s = r.s, pv = a => a.reduce((x, p) => x + Math.max(0, p.surplus), 0) / E.FIRST_M, kv = a => a.reduce((x, e) => x + Math.max(0, e.v), 0);
   return { get: pv(s.inP) + kv(s.pkIn) + Math.max(0, (r.taxB - r.taxA) + r.cash) / E.FIRST_M, give: pv(s.outP) + kv(s.pkOut) } };
-// the core player premium makes a deal harder, never insulting: a fair offer for a cornerstone is a long shot, not an insult
-const tierOf = r => { const g = r.gain.total, gx = g + (r.gain.core || 0), w = sideWorth(r);
+// the core player premium (not the contract floor) makes a deal harder, never insulting: a fair offer for a cornerstone is a long shot, not an insult
+const tierOf = r => { const g = r.gain.total, gx = g + (r.gain.corePrem || 0), w = sideWorth(r);
   if (gx < -2.5 || (gx < -0.5 && w.get < 0.3 * w.give)) return 'insult';
   const y = chance(g); return y < .4 ? 'long' : y < .6 ? 'maybe' : y < .75 ? 'close' : 'likely' };
 const TIERW = { insult: '🚫 insulting', long: '🔴 long shot', maybe: '🟡 maybe', close: '🟢 close', likely: '🟢 likely' };
