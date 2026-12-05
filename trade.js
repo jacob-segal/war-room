@@ -109,10 +109,14 @@ function gainOf(t, r) {
   const big = a => a.length ? [...a].sort((x, y) => y.sal - x.sal)[0] : null, bi = big(r.s.inP), bo = big(r.s.outP);
   let tot = parts.reduce((a, x) => a + x[1], 0);
   if (T.stance === 'Sell' && bi && bo && (bi.age || 27) >= 30 && (bo.age || 27) <= 25.5 && r.pkv <= 0.1 && tot > -0.3) { parts.push(['Plan clash', -0.3 - tot, 'young for old']); tot = -0.3 }
+  // prospect for a vet (12/4, Jacob OK'd: "the Raptors would never do that"; NOT backtested, the 177 real trades can't tell):
+  // no team sends a recent first round pick (last 4 drafts, 24 and under) for a 31+ player unless a first comes back
+  const pros = r.s.outP.filter(p => p.dpk), vet = r.s.inP.some(p => (p.age || 27) >= 31), firstIn = r.s.pkIn.some(e => e.p && e.p.rd === 1 && e.kind === 'pick');
+  if (pros.length && vet && !firstIn && tot > -0.6) { parts.push(['Prospect for a vet', -0.6 - tot, 'keeps its young pick']); tot = -0.6 }
   // similar players (game rule from Jacob 12/4, NOT backtested): a straight swap of main pieces within 3 overall on similar pay, no picks,
   // is never a flat no. Front offices disagree about players this close, so the side that loses on our numbers still says yes about 1 in 10
   const ovOf = p => p.ovr ?? 75;
-  if (bi && bo && Math.abs(ovOf(bi) - ovOf(bo)) <= 3 && bi.sal / Math.max(bo.sal, .5) >= .7 && bi.sal / Math.max(bo.sal, .5) <= 1.43 && Math.abs(r.pkv) <= 0.15 && tot < -0.3) { parts.push(['Similar players', -0.3 - tot, 'close call']); tot = -0.3 }
+  if (bi && bo && Math.abs(ovOf(bi) - ovOf(bo)) <= 3 && bi.sal / Math.max(bo.sal, .5) >= .7 && bi.sal / Math.max(bo.sal, .5) <= 1.43 && Math.abs(r.pkv) <= 0.15 && tot < -0.3 && !parts.some(x => x[0] === 'Prospect for a vet')) { parts.push(['Similar players', -0.3 - tot, 'close call']); tot = -0.3 }
   return { total: tot, parts, g, stance: T.stance || 'Hold', clash: parts.some(x => x[0] === 'Plan clash'), similar: parts.some(x => x[0] === 'Similar players') };
 }
 function dealCheck(res) {
@@ -124,12 +128,22 @@ function dealCheck(res) {
 const fu = v => Math.abs(v) < .005 ? '0.00' : `${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}`;
 const okFor = (res, t) => res[t].gain.total >= 0;
 
+// trade kickers (12/4, Jacob: "the whole point is to teach CBA"): a bonus of kick% of what's left on his deal (option years left out),
+// paid by the team that trades him. It raises his salary for the team that gets him, this season and later, and that bigger number is
+// what the receiving team must match. The sending team matches his salary before the bonus.
+function kickOf(p) {
+  if (!p || !p.kick || p.dead) return null;
+  const left = D.left_frac ?? .5, yrs = Math.max(0, (p.years || 1) - 1 - (p.opt ? 1 : 0)), nx = p.next > 0 ? p.next : p.sal;
+  const now = p.kick / 100 * p.sal * left, later = p.kick / 100 * nx;
+  return { pct: p.kick, now, later, yrs, bonus: now + later * yrs };
+}
 function evaluate(st) {
   st = st || S;
-  const side = {}; st.teams.forEach(t => side[t] = { outP: [], inP: [], pkOut: [], pkIn: [], out: 0, inc: 0, cashOut: st.cash[t] || 0, cashIn: 0 });
+  const side = {}; st.teams.forEach(t => side[t] = { outP: [], inP: [], pkOut: [], pkIn: [], out: 0, inc: 0, cashOut: st.cash[t] || 0, cashIn: 0, kickPaid: 0, kicks: [], kicksOut: [] });
   Object.keys(st.sel).forEach(k => {
     const o = ownerOf(k), d = destOf(k, st); if (!side[o] || !side[d]) return;
-    if (k[0] === 'p') { const p = player(k); if (!p) return; side[o].outP.push(p); side[o].out += p.sal; side[d].inP.push(p); side[d].inc += p.sal }
+    if (k[0] === 'p') { const p = player(k); if (!p) return; const kk = kickOf(p); side[o].outP.push(p); side[o].out += p.sal; side[d].inP.push(p); side[d].inc += p.sal + (kk ? kk.now : 0);
+      if (kk) { side[o].kickPaid += kk.bonus; side[o].kicksOut.push([p, kk, d]); side[d].kicks.push([p, kk, o]) } }
     else { const e = pickEntry(k, st); e.k = k; side[o].pkOut.push(e); side[d].pkIn.push(e) }
   });
   if (st.teams.length === 2) { const [a, b] = st.teams; side[a].cashIn = side[b].cashOut; side[b].cashIn = side[a].cashOut }
@@ -147,6 +161,7 @@ function evaluate(st) {
       if (after >= D.a1) add('bad', `Can't absorb ${esc(absorbedP.name)} with the exception: payroll after (${m1(after)}) would be over the 1st apron, and teams over it can't take on more salary than they send.`, 'match');
       else add('info', `${esc(absorbedP.name)} (${m1(absorbed)}) goes into the ${m1(tpe.amount)} exception from the ${esc(tpe.from)}, leaving ${m1(Math.max(0, tpe.amount - absorbed))} of it. No salary has to match for him.`);
     }
+    s.kicks.forEach(([p, kk, from]) => add('info', `Trade kicker: ${esc(p.name)} gets a ${kk.pct}% bonus (${m1(kk.bonus)}), paid by ${from}. His salary for ${t} goes up ${m1(kk.now)} this season${kk.yrs ? ` and ${m1(kk.later)} a year after` : ''}, and ${t} must match the bigger number.`, 'kick'));
     if (incM <= 1e-9) { if (!absorbedP && s.inc === 0) add('info', 'Takes back no salary.') }
     else if (after <= D.cap + 1e-9) add('info', `Under the cap after the trade (${m1(after)} vs ${m1(D.cap)}): cap room absorbs it.`);
     else if (after > D.a2) { if (incM > outM + 1e-9) add('bad', `Over the 2nd apron after: can only take back what it sends. Takes ${m1(incM)} for ${m1(outM)}.`, 'match') }
@@ -198,7 +213,7 @@ function evaluate(st) {
     const pkv = s.pkIn.reduce((a, e) => a + e.v, 0) - s.pkOut.reduce((a, e) => a + e.v, 0);
     const nxt = s.inP.reduce((a, p) => a + p.next, 0) - s.outP.reduce((a, p) => a + p.next, 0);
     const w = [3, 2, 1], nd = T.needs; const fit = s.inP.map(p => { let a = 0, b = 0; nd.forEach((n, i) => { if (p.skills[n.need] != null) { a += w[i] * p.skills[n.need]; b += w[i] } }); return b ? a / b : null });
-    res[t] = { s, before, after, R, legal: !R.some(r => r.kind === 'bad'), taxB: tax(before - D.tax, !!st.rep[t]), taxA: tax(after - D.tax, !!st.rep[t]), dNet, sur: sur2, pkv, nxt, fit, cut, yes: yesParts(t, s), cash: s.cashIn - s.cashOut, ros, bench };
+    res[t] = { s, before, after, R, legal: !R.some(r => r.kind === 'bad'), taxB: tax(before - D.tax, !!st.rep[t]), taxA: tax(after - D.tax, !!st.rep[t]), dNet, sur: sur2, pkv, nxt, fit, cut, yes: yesParts(t, s), cash: s.cashIn - s.cashOut - s.kickPaid, ros, bench };
     res[t].gain = gainOf(t, res[t]);
   });
   return res;
@@ -499,7 +514,7 @@ ${line('Cost of the trade', z => per(z, (z, t) => sm(z.r[t].after - z.r[t].befor
   };
 }
 // engine for GM mode (gm.js): same rules, same "would they do it", same simulation
-window.TE = { PROT, mate, ev, swapGain, D, PL, PK, TEAMS, reindex, evaluate, dealCheck, okFor, gainOf, simulate, findDeals, findP, key, clone, share, tax, status, pickEntry, CLOSE, FIRST_M, GW, DEPTH_K, DEPTH_LAM };
+window.TE = { kickOf, PROT, mate, ev, swapGain, D, PL, PK, TEAMS, reindex, evaluate, dealCheck, okFor, gainOf, simulate, findDeals, findP, key, clone, share, tax, status, pickEntry, CLOSE, FIRST_M, GW, DEPTH_K, DEPTH_LAM };
 if (document.getElementById('tm-controls')) {
 readHash(); controls(); go(true); finder(); savedUI();
 window.addEventListener('hashchange', () => { readHash(); controls(); go(true) });

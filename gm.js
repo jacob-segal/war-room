@@ -55,7 +55,8 @@ function applyTrade(st, ai) {
   const destOf = k => { const [kind, id] = k.split(':'), o = kind === 'p' ? id.split('~')[0] : E.PK[id].owner; return st.teams.length === 2 ? st.teams.find(t => t !== o) : (st.dest[k] || st.teams.find(t => t !== o)) };
   Object.keys(st.sel).forEach(k => {
     const [kind, id] = k.split(':'), to = destOf(k);
-    if (kind === 'p') { const p = E.findP(id.split('~')[0], id.split('~')[1]); p.team = to; p.agg = addDays(st.date, 60); return }
+    if (kind === 'p') { const p = E.findP(id.split('~')[0], id.split('~')[1]), kk = E.kickOf(p); if (kk) { p.sal = +(p.sal + kk.now).toFixed(3); if (p.next > 0 && kk.yrs) p.next = +(p.next + kk.later).toFixed(3); p.kick = null }   // trade kicker paid once
+      p.team = to; p.agg = addDays(st.date, 60); return }
     const from = E.PK[id].owner, e = ent[k], q = D.picks[from].find(x => x.id === id);
     if (e.kind === 'swap') {   // the sender keeps its pick but may end up with the worse one; the receiver's own pick gets the upside
       const mt = D.picks[to].find(x => x.id === e.mate.id);
@@ -83,11 +84,33 @@ function applyWaive(t, name, ai) {
   return w;
 }
 
+// ---------- buyouts (12/4, Jacob: in-season CBA) ----------
+// A buyout is a waiver where the player first gives back part of what he's owed so he can pick his next team. The give back
+// lowers his cap hit; the rest stays as dead money. He becomes a free agent. Rules taught: teams over the 1st apron can't sign
+// a bought out player who made more than the non-taxpayer mid-level, and a team can't bring back a player it just bought out.
+// Give back (game rule, NOT backtested): older, bench and expiring players give back more, up to 20% of what's left.
+const NT_MLE = () => Math.max(0, ...Object.values(D.teams).map(T => T.mle && /Non-Taxpayer/.test(T.mle.type || '') ? T.mle.available : 0)) || 15;
+function buyoutInfo(p) {
+  const w = waiveInfo(p), fut = (p.next > 0 ? p.next : p.sal) * Math.max(0, (p.years || 1) - 1), rem = D.left_frac * p.sal + fut;
+  let sh = 0.03 + 0.02 * Math.max(0, Math.min(6, (p.age || 27) - 29)) + ((p.mpg || 0) < 15 ? 0.05 : 0) + ((p.years || 1) <= 1 ? 0.03 : 0);
+  if ((p.age || 27) < 27 && (p.mpg || 0) >= 20) sh = 0.01;
+  sh = Math.min(0.2, sh); const gb = +(sh * rem).toFixed(2), now = rem > 0 ? +(gb * D.left_frac * p.sal / rem).toFixed(2) : 0, later = rem > 0 && p.next > 0 ? +(gb * p.next / rem).toFixed(2) : 0;
+  return Object.assign(w, { rem, gb, sh, capCut: Math.min(p.sal, now), nextCut: later, sur: w.sur + gb });
+}
+function applyBuyout(t, name, ai) {
+  const p = E.findP(t, name); if (!p) throw new Error('no player');
+  const T = D.teams[t], b = buyoutInfo(p), pre = p.sal, ref = D.fa.find(x => x.yos != null && x.yos === p.exp) || D.fa.find(x => x.yos >= 10) || D.fa[0];
+  p.sal = +(p.sal - b.capCut).toFixed(3); if (p.next > 0) p.next = +(p.next - b.nextCut).toFixed(3); p.dead = true; T.roster -= 1; T.dead = (T.dead || 0) + p.sal; T.pay = +(T.pay - b.capCut).toFixed(3); T.status = E.status(T.pay);
+  bumpAll(t, b.dNet, !!ai);
+  D.fa.push({ name: p.name, age: Math.floor(p.age || 0) || null, yos: p.exp, pid: p.pid, imp: p.imp, rated: true, sal: ref.sal, full: ref.full, prev_poss: p.prev_poss, skills: p.skills || {}, ask: ref.full, ovr: p.ovr, box: p.box, bought: { from: t, pre } });
+  E.reindex(); return b;
+}
+
 // ---------- signings: minimum, mid-level, bi-annual or cap room ----------
 const prorate = f => f.sal / f.full;   // share of a full season left, same as the minimum's proration
 function signWays(t, f) {
   const T = D.teams[t], m = T.mle || {}, ways = [['min', `Minimum (${m1(f.full)})`]];
-  if (m.available > 0.5) ways.push(['mle', `${m.type} (${m1(m.available)} left)`]);
+  if (m.available > 0.5) ways.push(['mle', `${m.type === 'Room' ? 'Room exception' : m.type} (${m1(m.available)} left)`]);
   if ((T.bae || 0) > 0.5) ways.push(['bae', `Bi-annual exception (${m1(T.bae)} left)`]);
   if (T.pay < D.cap - 0.5) ways.push(['room', `Cap room (${m1(D.cap - T.pay)})`]);
   return ways;
@@ -95,7 +118,9 @@ function signWays(t, f) {
 function signCheck(t, f, how, salary) {
   const T = D.teams[t], m = T.mle || {}, hit = how === 'min' ? f.sal : salary * prorate(f), after = T.pay + hit, R = [];
   let hard = null;
-  if (T.roster >= Math.max(15, T.ros_max || 15)) R.push(`Roster is full (${Math.max(15, T.ros_max || 15)}). Waive someone first.`);
+  if (T.roster >= 15) R.push(`Roster is full (15 standard contracts; hardship spots can't be refilled). Waive someone first.`);
+  if (f.bought && f.bought.from === t) R.push(`You bought him out this season, so you can't bring him back.`);
+  if (f.bought && f.bought.pre > NT_MLE() + 1e-9 && after > D.a1) R.push(`Buyout rule: he made ${m1(f.bought.pre)} before his buyout, more than the non-taxpayer mid-level (${m1(NT_MLE())}), so teams over the 1st apron (${m1(D.a1)}) can't sign him. Payroll would be ${m1(after)}.`);
   if (how === 'min') { if (Math.abs(salary - f.full) > .01) R.push(`A minimum deal pays exactly ${m1(f.full)}.`) }
   else if (how === 'mle') {
     if (salary > m.available + 1e-9) R.push(`Only ${m1(m.available)} of the ${m.type} is left.`);
@@ -116,6 +141,8 @@ function applySign(t, ev, ai) {
   D.players.push(p); f.signed = t;
   if (ev.how === 'mle') T.mle.available = Math.max(0, T.mle.available - ev.salary);
   if (ev.how === 'bae') T.bae = Math.max(0, T.bae - ev.salary);
+  // room exception (12/4): a team that signs with cap room gives up its mid-level and bi-annual and gets the smaller room exception instead
+  if (ev.how === 'room' && !(T.mle && T.mle.type === 'Room')) { T.mle = { type: 'Room', available: +(D.cap * 0.05678).toFixed(2) }; T.bae = 0; T.usedRoom = true }
   if (c.hard && (!T.hard_cap || c.hard < T.hard_cap)) { T.hard_cap = c.hard; T.hard_which = c.hard === D.a1 ? 'first' : 'second' }
   T.pay = c.after; T.roster += 1; T.status = E.status(T.pay); bumpAll(t, f.imp * E.share(p), !!ai); E.reindex();
   return { p, c };
@@ -793,6 +820,10 @@ const CARDS = [
   ['bae', '🎫', 'Bi-annual exception', ['A smaller signing exception', 'Only teams under the 1st apron, every other year']],
   ['waive', '🗑️', 'Dead money', ['Waived players still get paid', 'Their salary stays on your cap sheet']],
   ['prot', '🛡️', 'Protections and swaps', ['A protected pick stays home if it lands in the protected range', 'A swap lets the other team take the better of two picks']],
+  ['kick', '💰', 'Trade kicker', ['A bonus some players get when traded, up to 15% of what\'s left', 'The team trading him pays it; his salary goes up for the new team']],
+  ['buyout', '✂️', 'Buyouts', ['A player gives back money to be released and pick his next team', 'Over the 1st apron? You can\'t sign one who made more than the mid-level']],
+  ['room', '🏠', 'Room exception', ['Teams that sign with cap room lose the mid-level and bi-annual', `They get a smaller room exception (about ${m1(D.cap * 0.05678)}) instead`]],
+  ['elig', '🆕', 'Newly signed', ['Players who signed this offseason can\'t be traded until Dec 15', 'Players signed in season wait 3 months']],
   ['roster', '👥', 'Roster size', ['14 to 15 players on standard deals', 'Fewer than 14 for too long is against the rules']],
 ];
 function unlockCard(id) {
@@ -930,7 +961,7 @@ function rosterTab() {
       (on ? `<tr class="gx-pd"><td colspan="10"><div class="gx-pdin"><div><p><b>Good at:</b> ${st.good.map(esc).join(', ') || 'nothing stands out'}<br><b>Weak at:</b> ${st.bad.map(esc).join(', ') || 'nothing stands out'}${styleLines(p)}</p>
 <div class="gx-statbox"><span><i>Overall</i><b>${ov(p)}</b></span><span><i>Minutes</i><b>${p.mpg}</b></span><span><i>Impact</i><b class="${p.imp >= 0 ? 'pos' : 'neg'}">${f1(p.imp)}</b></span><span><i>Value ÷ $</i><b class="${xCost(p) >= 1.5 ? 'pos' : xCost(p) < .8 ? 'neg' : ''}">${xCost(p).toFixed(1)}x</b></span><span><i>Contract</i><b>${contractWord(p).replace(/^an? /, '').replace(' contract', '')}</b></span><span><i>Trade chance</i><b>${p.tc != null ? Math.round(p.tc * 100) + '%' : '—'}</b></span></div>
 <p class="gx-sub"><b>Overall</b> is how good he is, from his production. <b>Impact</b> is different: how many points per 100 possessions better his team plays with him on the floor (plus/minus with teammates and opponents adjusted for). Teams trade on impact and contract, so a player can be worth more in a trade than his overall says. <b>Contract</b> compares his pay to what players like him get. ${impactWord(p.imp)[0].toUpperCase() + impactWord(p.imp).slice(1)}.${lock ? ` Can't be traded until ${fmtD(p.elig)}.` : ''}</p></div>
-<div class="gx-row">${open && !lock ? `<button class="gx-btn pri" type="button" data-act="shop" data-n="${esc(k)}">Shop him: find offers</button>` : ''}<button class="gx-btn ghost" type="button" data-act="waive" data-n="${esc(k)}">Waive</button></div></div>${shopOut && rosterOpen === k ? `<div id="gm-shopme">${shopOut}</div>` : ''}</td></tr>` : '')
+<div class="gx-row">${open && !lock ? `<button class="gx-btn pri" type="button" data-act="shop" data-n="${esc(k)}">Shop him: find offers</button>` : ''}<button class="gx-btn ghost" type="button" data-act="buyout" data-n="${esc(k)}" title="He gives back part of what he's owed, then becomes a free agent">Buy out${p.sal > 2.6 ? ` (he gives back ${m1(buyoutInfo(p).gb)})` : ''}</button><button class="gx-btn ghost" type="button" data-act="waive" data-n="${esc(k)}">Waive</button></div></div>${shopOut && rosterOpen === k ? `<div id="gm-shopme">${shopOut}</div>` : ''}</td></tr>` : '')
   }).join('');
   return `<div class="gx-two">${card('Roster', `<div class="gx-tw"><table class="gx-t gx-roster"><thead><tr>${thS(RS, 'ovr', 'Ovr', 'rsort')}${thS(RS, 'name', 'Player', 'rsort', 'l')}${thS(RS, 'min', 'Min', 'rsort', 'r hide-s')}${thS(RS, 'pts', 'Pts', 'rsort', 'r')}${thS(RS, 'reb', 'Reb', 'rsort', 'r hide-xs')}${thS(RS, 'ast', 'Ast', 'rsort', 'r hide-xs')}${thS(RS, 'ts', 'TS%', 'rsort', 'r hide-s')}${thS(RS, 'sal', 'Salary', 'rsort', 'r')}${thS(RS, 'con', 'Contract', 'rsort', 'l hide-xs')}</tr></thead><tbody>${rows}</tbody></table></div><p class="gx-sub">Tap a column to sort, tap again to flip it. Tap a player for impact, contract, offers and waiving.</p>`, `<span class="gx-sub">${rosTxt(T)}</span>`)}
 <div>${rotationCard()}</div></div>`;
@@ -1019,7 +1050,7 @@ function assetList(t) {
   const fitT = t === G.team ? desk.teams.find(x => x !== t) : G.team;   // their players: fit for you; yours: fit for them
   const coreS = t === G.team ? new Set() : coreOf(t);   // 12/4 polish: flag cornerstones before you build a deal around one
   return tabs + `<div class="gx-asort">${segHtml(SORTS, aSort, 'asort')}</div>` + sortBy(ps, aSort, fitT).map(p => { const k = E.key('p', t + '~' + p.name), lock = p.elig && p.elig > st.date, isCore = t !== G.team && coreS.has(p.name);
-    return row(k, `${badge(p)}<span class="gx-an"><b>${esc(p.name)}${fire(p)}</b>${needTags(p)}<small>${isCore ? '🔒 Core: not available · ' : ''}${m1(p.sal)} ${thru(p)}${lock ? ` · locked until ${fmtD(p.elig)}` : p.box && !isCore ? ` · ${p.box.ppg} pts, ${p.box.rpg} reb, ${p.box.apg} ast` : ''}${aSort === 'fit' ? ` · fit ${Math.round(fitOf(p, fitT) * 100)}` : ''}</small></span>`, lock) }).join('');
+    return row(k, `${badge(p)}<span class="gx-an"><b>${esc(p.name)}${fire(p)}</b>${needTags(p)}<small>${isCore ? '🔒 Core: not available · ' : ''}${m1(p.sal)} ${thru(p)}${p.kick ? ` · 💰 ${p.kick}% kicker` : ''}${lock ? ` · locked until ${fmtD(p.elig)}` : p.box && !isCore ? ` · ${p.box.ppg} pts, ${p.box.rpg} reb, ${p.box.apg} ast` : ''}${aSort === 'fit' ? ` · fit ${Math.round(fitOf(p, fitT) * 100)}` : ''}</small></span>`, lock) }).join('');
 }
 function trayItems(res, t) {   // what team t receives
   const s = res[t].s, three = desk.teams.length > 2;
@@ -1078,7 +1109,7 @@ function tradeBoard() {
   const bad = [...desk.teams.flatMap(t => res[t].R.filter(x => x.kind !== 'info').map(x => [t, x])), ...extraRules(desk, res).map(([t, txt]) => [t, { kind: 'bad', txt }])];
   const sal = t => `${m1(res[t].s.out)} out, ${m1(res[t].s.inc)} in`;
   const TAGC = { match: 'match', agg: 'agg', agg60: 'agg', cash: 'cash', pick7: 'pick7', stepien: 'pick7', hard: 'hard1' };
-  bad.forEach(([t, x]) => { if (TAGC[x.tag]) unlockCard(TAGC[x.tag]); if (/1st apron/.test(x.txt || '')) unlockCard('apron1'); if (/2nd apron/.test(x.txt || '')) unlockCard('apron2'); if (/Roster drops|roster/i.test(x.txt || '') && /14|15/.test(x.txt || '')) unlockCard('roster') });
+  bad.forEach(([t, x]) => { if (TAGC[x.tag]) unlockCard(TAGC[x.tag]); if (/^elig/.test(x.tag || '')) unlockCard('elig'); if (/1st apron/.test(x.txt || '')) unlockCard('apron1'); if (/2nd apron/.test(x.txt || '')) unlockCard('apron2'); if (/Roster drops|roster/i.test(x.txt || '') && /14|15/.test(x.txt || '')) unlockCard('roster') });
   if (desk.tpe[me] >= 0 && desk.tpe[me] != null) unlockCard('tpe'); if (Object.values(desk.cash).some(v => v > 0)) unlockCard('cash');
   const balance = t => { const r = res[t], o = r.s.out, inc = r.s.inc; if (!o && !inc) return '';
     const lim = r.after <= D.cap ? null : r.after > D.a1 ? o : Math.max(Math.min(2 * o + D.buffer, o + D.tpe_scale), 1.25 * o + D.buffer);
@@ -1196,6 +1227,8 @@ function tradeRules(r, st) {
   if (has('hard2') && !has('hard1')) L.push(['🔒', 'Hard capped', `You combined salaries, so you can't go over the 2nd apron (${m1(D.a2)}) the rest of the season.`, 'agg']);
   if (s.inP.length && r.after > D.cap) L.push(['⏳', '60 day rule', `${s.inP.map(p => esc(p.name)).join(', ')} can be traded again, but can't be combined with other salary until ${fmtD(addDays(G.date, 60))}.`, 'agg']);
   statusLines(r.before, r.after).forEach(x => L.push(x));
+  (s.kicks || []).forEach(([p, kk, from]) => L.push(['💰', 'Trade kicker', `${esc(p.name)} had a ${kk.pct}% trade kicker. ${from} paid him ${m1(kk.bonus)}, and his salary on your cap went up ${m1(kk.now)} this season, so you had to match the bigger number.`, 'kick']));
+  (s.kicksOut || []).forEach(([p, kk]) => L.push(['💰', 'Trade kicker', `${esc(p.name)} had a ${kk.pct}% trade kicker, so trading him cost you a ${m1(kk.bonus)} bonus. The team that trades a player pays it.`, 'kick']));
   if (s.cashOut > 0 || s.cashIn > 0) L.push(['💵', 'Cash', `${s.cashOut > 0 ? `You sent ${m1(s.cashOut)}` : `You got ${m1(s.cashIn)}`}. Teams can send up to ${m1(D.cash_limit)} a season.`, 'cash']);
   if (s.pkOut.some(e => e.p.rd === 1)) L.push(['📅', 'Pick rules', 'You still own a 1st in every pair of years (Stepien rule), and no pick is more than 7 drafts out.', 'pick7']);
   R.filter(x => x.kind === 'info' && /conveys|Swap:/.test(x.txt || '')).forEach(x => L.push(['🛡️', /Swap:/.test(x.txt) ? 'Pick swap' : 'Protected pick', x.txt.replace(/<[^>]+>/g, ''), 'prot']));
@@ -1212,7 +1245,8 @@ function txBox(title, how, body) {
   o.className = 'on'; o.scrollTop = 0;
 }
 function signBox(ev, p, c, before, taxB, taxA, via) {
-  const T = D.teams[G.team], L = [], what = { min: ['✍️', 'Minimum contract', 'Any team can sign a player for the minimum, even way over the cap.', 'min'], mle: ['🧾', 'Mid-level exception', `Lets a team over the cap sign a real free agent. ${m1((T.mle || {}).available || 0)} of it left.`, 'mle'], bae: ['🎫', 'Bi-annual exception', 'A smaller signing exception for teams under the 1st apron.', 'bae'], room: ['💰', 'Cap room', `You had room under the ${m1(D.cap)} cap to fit his salary.`, ''] }[ev.how];
+  const T = D.teams[G.team], L = []; let what = { min: ['✍️', 'Minimum contract', 'Any team can sign a player for the minimum, even way over the cap.', 'min'], mle: ['🧾', 'Mid-level exception', `Lets a team over the cap sign a real free agent. ${m1((T.mle || {}).available || 0)} of it left.`, 'mle'], bae: ['🎫', 'Bi-annual exception', 'A smaller signing exception for teams under the 1st apron.', 'bae'], room: ['💰', 'Cap room', `You had room under the ${m1(D.cap)} cap to fit his salary. Using room costs you the mid-level and bi-annual: you get the smaller room exception (${m1(D.cap * 0.05678)}) instead.`, 'room'] }[ev.how];
+  if (ev.how === 'mle' && T.mle && T.mle.type === 'Room') what = ['🏠', 'Room exception', `Teams that used cap room get this smaller exception instead of the mid-level. No hard cap. ${m1(T.mle.available)} left.`, 'room'];
   L.push(what);
   L.push(['🧮', 'Cap hit', `${m1(c.hit)} counts on this season's cap (only the part of the season that's left).`, '']);
   statusLines(before, T.pay).forEach(x => L.push(x));
@@ -1221,6 +1255,14 @@ function signBox(ev, p, c, before, taxB, taxA, via) {
   L.push(['⏳', 'Trade wait', `He can't be traded until ${fmtD(p.elig)}.`, '']);
   L.push(['👥', 'Roster', `${rosTxt(T)}.`, 'roster']);
   txBox(`✍️ Signed ${esc(ev.name)}`, `${m1(ev.salary)} a year for ${ev.years} year${ev.years > 1 ? 's' : ''}, with ${via}.`, rulesHtml(L));
+}
+function buyoutBox(p, b, pre) {
+  const T = D.teams[G.team];
+  txBox(`✂️ Bought out ${esc(p.name)}`, `He gave back ${m1(b.gb)} of the ${m1(b.rem)} he was owed.`, rulesHtml([
+    ['✂️', 'Buyout', `A buyout is a waiver with a give back. His cap hit drops from ${m1(pre)} to ${m1(p.sal)}, and that stays as dead money${p.years > 1 ? ' this season and later' : ''}.`, 'buyout'],
+    ['🧱', 'Apron rule', pre > NT_MLE() ? `He made more than the non-taxpayer mid-level (${m1(NT_MLE())}), so teams over the 1st apron can't sign him.` : `He made less than the non-taxpayer mid-level (${m1(NT_MLE())}), so any team can sign him, even over the aprons.`, 'buyout'],
+    ['🔁', 'No take backs', 'He is a free agent now. You can\'t re-sign him this season.', ''],
+    ['👥', 'Roster', `${rosTxt(T)}${T.roster < 14 ? `: sign ${14 - T.roster} to get back to 14` : ''}.`, 'roster']]));
 }
 function waiveBox(p) {
   const T = D.teams[G.team];
@@ -1309,7 +1351,7 @@ ${c.R.length ? `<ul class="gx-bad">${c.R.map(x => `<li>${esc(x)}</li>`).join('')
   return card('Free agency', `<p class="gx-sub" style="margin-top:0">Most December free agents take the minimum. Fit = how well he covers your weak spots (${T0.needs.map(n => esc(n.need).toLowerCase()).join(', ')}).</p>
 <div class="gx-row"><label class="gx-sub"><input type="checkbox" data-act="fasigned"${faShowSigned ? ' checked' : ''}> Show players who signed</label><span class="gx-sub">Roster ${rosTxt(T)}</span></div>${form}
 <div class="gx-tw"><table class="gx-t"><thead><tr>${thS(FS, 'ovr', 'Ovr', 'fasort')}${thS(FS, 'name', 'Player', 'fasort', 'l')}${thS(FS, 'age', 'Age', 'fasort', 'r')}${thS(FS, 'ask', 'Asks', 'fasort', 'r')}${thS(FS, 'fit', 'Fit', 'fasort', 'r')}<th class="l hide-s">Good at</th><th></th></tr></thead><tbody>
-${L.map(x => { const f = x.f; return `<tr class="${f.signed ? 'gone' : ''}"><td>${badge(f)}</td><td class="l"><b>${esc(f.name)}</b>${needTags(Object.assign({ team: 'FA' }, f))}<small>${f.box ? statLine(f) + ` (${f.box.season - 1}-${String(f.box.season).slice(2)})` : `${f.yos || 0} yrs in the league`}</small></td><td class="r">${f.age ?? ''}</td><td class="r">${f.ask > f.full + .01 ? m1(f.ask) : 'min'}</td><td class="r"><span class="gx-fit" style="--w:${Math.round(x.fit * 100)}%">${Math.round(x.fit * 100)}</span></td><td class="l hide-s gx-sm">${x.good.slice(0, 2).map(esc).join(', ')}</td><td class="r">${f.signed ? `<span class="gx-tag">signed, ${f.signed}</span>` : `<button class="gx-btn sm" type="button" data-act="sopen" data-n="${esc(f.name)}"${T.roster >= 15 ? ' disabled title="Roster is full: waive someone first"' : ''}>Offer</button>`}</td></tr>` }).join('')}</tbody></table></div>
+${L.map(x => { const f = x.f; return `<tr class="${f.signed ? 'gone' : ''}"><td>${badge(f)}</td><td class="l"><b>${esc(f.name)}${f.bought ? ` <span class="gx-chip">✂️ bought out by ${f.bought.from}</span>` : ''}</b>${needTags(Object.assign({ team: 'FA' }, f))}<small>${f.box ? statLine(f) + ` (${f.box.season - 1}-${String(f.box.season).slice(2)})` : `${f.yos || 0} yrs in the league`}</small></td><td class="r">${f.age ?? ''}</td><td class="r">${f.ask > f.full + .01 ? m1(f.ask) : 'min'}</td><td class="r"><span class="gx-fit" style="--w:${Math.round(x.fit * 100)}%">${Math.round(x.fit * 100)}</span></td><td class="l hide-s gx-sm">${x.good.slice(0, 2).map(esc).join(', ')}</td><td class="r">${f.signed ? `<span class="gx-tag">signed, ${f.signed}</span>` : `<button class="gx-btn sm" type="button" data-act="sopen" data-n="${esc(f.name)}"${T.roster >= 15 ? ' disabled title="Roster is full: waive someone first"' : ''}>Offer</button>`}</td></tr>` }).join('')}</tbody></table></div>
 <p class="gx-sub">Asking price: the minimum plus about $4M a year per point of impact above +0.25. New signings play ${SIGN_MPG} minutes a night and can't be traded for 90 days. Waived players stay on your cap.</p>`, `<span class="gx-sub">${D.fa.filter(f => !f.signed).length} unsigned</span>`);
 }
 
@@ -1481,7 +1523,7 @@ function render(keepScroll) {
 }
 // report card (Jacob 12/4): everything on the final page, summed up on one card you can copy or share
 function reportCard() {
-  const sc = runScore(), n = scoreOf(sc), T = D.teams[G.team], me = G.team, S = sims(), gl = goalList(sc), mine = G.events.filter(e => !e.ai && ['trade', 'sign', 'waive'].includes(e.kind));
+  const sc = runScore(), n = scoreOf(sc), T = D.teams[G.team], me = G.team, S = sims(), gl = goalList(sc), mine = G.events.filter(e => !e.ai && ['trade', 'sign', 'waive', 'buyout'].includes(e.kind));
   const got = Object.keys(G.cards || {}).length, L = scoreLetter(n.total), url = 'https://jacob-segal.github.io/war-room/';
   const line = e => e.kind === 'trade' ? e.text : e.text.split(':')[0];
   const txt = [`🏀 War Room report card: ${NM[me]} (${GOAL_SHORT[T0.stance].toLowerCase()})`, `Score ${n.total}/100 (${L})`, `📅 This season ${n.season} (${scoreLetter(n.season)}) · 🔭 Long term ${n.long} (${scoreLetter(n.long)}) · 🎯 Goals ${n.goals}/3`,
@@ -1559,6 +1601,11 @@ function onClick(ev) {
   if (act === 'ropen') { const n = a.dataset.n; rosterOpen = rosterOpen === n ? null : n; shopOut = ''; render(true); return }
   if (act === 'shop') { ev.stopPropagation(); shopHim(a.dataset.n); return }
   if (act === 'shopload') { const o = window.__shop[+a.dataset.i]; desk = Object.assign(blankSt(me, o.b), E.clone(o.st)); desk.cashTo = desk.cashTo || {}; G.answer = ''; shopOut = ''; finderOut = ''; setTab('trade'); return }
+  if (act === 'buyout') {
+    ev.stopPropagation(); const p = E.findP(me, a.dataset.n), pre = p.sal, b = applyBuyout(me, p.name);
+    G.events.push({ kind: 'buyout', name: p.name, date: G.date, text: `Bought out ${p.name}: he gave back ${m1(b.gb)}, ${m1(p.sal)} stays on the cap.`, note: `${f1(b.dNet)} per 100 on paper. Value ${sm(b.sur)}.`, mine: { sur: b.sur, pkv: 0, mon: 0 } });
+    rosterOpen = null; save(); render(true); buyoutBox(p, b, pre); return;
+  }
   if (act === 'waive') {
     ev.stopPropagation(); const p = E.findP(me, a.dataset.n), w = waiveInfo(p);
     applyWaive(me, p.name);
@@ -1670,6 +1717,7 @@ for (const ev of G.events) {
     if (ev.kind === 'week') { if (ev.g != null && ev.from) applyGames(ev.from, ev.date, ev.g); D.asof = ev.date; continue }
     if (ev.kind === 'trade') applyTrade(ev.st, !!ev.ai);
     else if (ev.kind === 'waive') applyWaive(ev.team || G.team, ev.name, !!ev.ai);
+    else if (ev.kind === 'buyout') applyBuyout(ev.team || G.team, ev.name, !!ev.ai);
     else if (ev.kind === 'sign') applySign(ev.team || G.team, ev, !!ev.ai);
   } catch (e) { ok = false; break }
 }

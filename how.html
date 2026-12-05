@@ -86,7 +86,8 @@ footer{max-width:900px;margin:56px auto 0;padding:18px 20px 40px;display:flex;fl
 <li><b>Options.</b> A team option is only ever positive (the team declines a bad one). A player option is only ever negative (he leaves if he's underpaid).</li>
 <li><b>Depth.</b> Only a team's top 10 by value play real minutes. A bargain outside that top 10 counts 40%. Five cheap bench guys can't outvalue a starter.</li>
 <li><b>Roster limit.</b> If a trade puts a team over 15, its lowest value players get waived. The team still pays them and loses their value, and that cost is part of the trade.</li>
-<li><b>Rookie floor.</b> A rookie with little NBA record is valued at least at what his draft slot is worth (2026 class fully, 2025 class at 60%), so a top 10 pick never reads as a salary dump.</li>
+<li><b>Draft floor.</b> A player 24 or under is valued at least at a share of what his draft slot is worth: this year's class 100%, then 80%, 60% and 40% for the three classes before. A recent top 10 pick never reads as a salary dump just because he hasn't produced yet.</li>
+<li><b>Older players.</b> Players 34 and up are valued by the role they have now: full value at 20 minutes a game, less below that. Their past seasons can't carry them.</li>
 <li><b>Picks.</b> Each pick is worth a share of an average first (1.00), from where the owner is projected to finish, how far out it is, and any protection. $20M of contract value or cash = one average first.</li>
 </ul>
 </section>
@@ -120,6 +121,7 @@ footer{max-width:900px;margin:56px auto 0;padding:18px 20px 40px;display:flex;fl
 <section id="rules"><h2>Special rules</h2>
 <ul>
 <li><b>Plan clash</b> (game rule, not backtested). A rebuilding team trading its young main piece (25 or under) for a 30+ main piece, with no picks coming back, says yes about 1 time in 10. Real rebuilders do take older players about as often as anyone (15% vs 14%), but almost always with picks attached.</li>
+<li><b>Prospect for a vet</b> (game rule, not backtested). No team trades a first round pick from the last four drafts (24 or under) for a player 31 or older unless a first round pick comes back.</li>
 <li><b>Similar players</b> (game rule, not backtested). A straight 1 for 1 within 3 overall, pay within 30%, no picks, is never below about 10% yes for either side. Front offices disagree about players that close.</li>
 <li><b>Cornerstones.</b> A team's two most valuable players, anyone 88+, and young core (24 or under, 80+) never move in league trades, and your offers can't pry them loose either: the team says they're part of its core. Your offers also follow the other league rules: every team gets something back, at most 3 players and 4 pieces a side, no deal where you come out more than 1.2 firsts ahead, and no deal that leaves a team short at a position. In the Trade Finder, anyone 88+, young and 82+, or a team's best player at 85+ returns "No trades found".</li>
 </ul>
@@ -182,6 +184,12 @@ footer{max-width:900px;margin:56px auto 0;padding:18px 20px 40px;display:flex;fl
 
 <section id="cap"><h2>Cap rules</h2>
 <p>2026-27 numbers: cap $165.0M, tax $200.4M, first apron $209.0M, second apron $221.7M. Salary matching follows the CBA's tiers, teams over the first apron can't take back more salary, teams over the second can't combine salaries or send cash, hard capped teams can't go over their apron, the Stepien rule, the 7 years out pick rule, trade exceptions, the mid-level and bi-annual, minimum deals and newly signed player dates (Dec 15 and the 60 day rule).</p>
+<ul>
+<li><b>Trade kickers.</b> 29 players have one this season (list from Hoops Rumors' 2026-27 tracker). The bonus is a percent of what's left on the deal, option years left out, up to 15%. The team trading him pays it, his salary goes up for the team getting him, and that team has to match the bigger number. Max salary players' kickers are void this season.</li>
+<li><b>Buyouts.</b> You can buy out any player on your roster. He gives back part of what he's owed (older, bench and expiring players give back more, up to 20%; a game rule, not backtested), the rest stays on your cap as dead money, and he becomes a free agent. You can't bring him back this season, and teams over the first apron can't sign a bought out player who made more than the non-taxpayer mid-level.</li>
+<li><b>Room exception.</b> Sign a player with cap room and you give up the mid-level and bi-annual for the smaller room exception (about $9.4M, no hard cap).</li>
+<li><b>Roster spots.</b> Teams carry 14 to 15 standard contracts. Five teams start above 15 from hardship signings; that's legal, but you can't sign anyone new until you're back under 15.</li>
+</ul>
 </section>
 
 <section id="tests"><h2>Backtests</h2>
