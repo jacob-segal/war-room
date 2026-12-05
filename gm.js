@@ -5,7 +5,7 @@
 // and signings with the mid-level, bi-annual exception or cap room.
 (function () {
 const E = window.TE, D = E.D, NM = window.NAMES, $ = s => document.querySelector(s);
-window.__gm = { get tierOf() { return tierOf }, get offer() { return offer }, get patOf() { return patOf }, get sideWorth() { return sideWorth }, get counterOpts() { return counterOpts }, get doCounter() { return doCounter }, get chance() { return chance }, get G() { return G }, get rngf() { return rngf }, get hashStr() { return hashStr }, setDesk: d => { desk = d } };   // test hook
+window.__gm = { get tierOf() { return tierOf }, get offer() { return offer }, get patOf() { return patOf }, get sideWorth() { return sideWorth }, get counterOpts() { return counterOpts }, get doCounter() { return doCounter }, get chance() { return chance }, get G() { return G }, get rngf() { return rngf }, get hashStr() { return hashStr }, get runScore() { return runScore }, get scoreOf() { return scoreOf }, get goalList() { return goalList }, get advance() { return advance }, setDesk: d => { desk = d } };   // test hook
 const SKEY = 'dsco-gm-run-v2', SNAP = 'dsco-gm-snap-v2', NSIM = 4000, SIGN_MPG = 12, DAY = 864e5;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const m1 = v => '$' + v.toFixed(1) + 'M', sm = v => (v >= 0 ? '+' : '−') + '$' + Math.abs(v).toFixed(1) + 'M';
@@ -1243,6 +1243,12 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .gx-ghost{position:fixed;z-index:9999;pointer-events:none;background:#f08a3c;color:#111;font:800 13px var(--sans);padding:4px 10px;border-radius:999px;box-shadow:0 6px 18px rgba(0,0,0,.4)}
 .gx-team.tc{background:color-mix(in srgb,var(--tc) 22%,transparent);border-color:color-mix(in srgb,var(--tc) 55%,var(--ln))}.gx-team.tc:hover{background:color-mix(in srgb,var(--tc) 34%,transparent);border-color:var(--tc)}
 .gx-team.tc .gx-logo{background:var(--tc);color:#fff;border:1px solid rgba(255,255,255,.28)}.gx-team.tc .gx-logo.lt{color:#111}
+.gx-rc{border-radius:16px;padding:16px;background:linear-gradient(160deg,color-mix(in srgb,var(--tc) 38%,#10151f),#10151f 70%);border:1px solid color-mix(in srgb,var(--tc) 60%,transparent)}
+.gx-rc-h{display:flex;align-items:center;gap:12px}.gx-rc-h .gx-logo{background:var(--tc);color:#fff}.gx-rc-h>div:nth-child(2){flex:1}.gx-rc-h b{display:block;font-size:18px}.gx-rc-h small{color:var(--muted)}
+.gx-rc-s{text-align:right}.gx-rc-s b{font-size:38px;line-height:1;display:inline}.gx-rc-s i{font-style:normal;color:var(--muted)}.gx-rc-s span{display:block;font:800 16px var(--sans)}
+.gx-rc-g{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}.gx-rc-g>div{background:rgba(0,0,0,.28);border-radius:12px;padding:8px 10px}.gx-rc-g span{display:block;font-size:12px;color:var(--muted)}.gx-rc-g b{font-size:22px}.gx-rc-g b small{font-size:13px;color:var(--muted)}.gx-rc-g i{display:block;font-style:normal;font-size:11px;color:var(--faint)}
+.gx-rc-k{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:4px 10px;font-size:13px}.gx-rc-k span{color:var(--muted)}
+.gx-rc h5{margin:12px 0 4px}.gx-rc-l{list-style:none;padding:0;margin:8px 0 0;font-size:13px}.gx-rc-l li{margin:3px 0}.gx-rc-l small{color:var(--muted)}.gx-rc-f{margin-top:12px;font-size:12px;color:var(--muted);text-align:right}
 .gx-capc{display:inline-block;font-style:normal;font-size:10.5px;font-weight:800;border-radius:999px;padding:1px 7px;margin-top:3px;white-space:nowrap}
 .gx-capc.uc{background:rgba(95,211,148,.16);color:#5fd394}.gx-capc.oc{background:rgba(255,255,255,.08);color:var(--muted)}.gx-capc.tx{background:rgba(243,207,107,.16);color:#f3cf6b}.gx-capc.a1{background:rgba(240,138,60,.18);color:#ffb070}.gx-capc.a2{background:rgba(255,123,114,.18);color:#ff7b72}
 .gx-rhead{display:flex;align-items:center;justify-content:space-between;gap:10px}.gx-rhead .gx-h4{margin-bottom:6px}
@@ -1408,6 +1414,23 @@ function render(keepScroll) {
   try { balanceCols() } catch (e) { }
   if (keepScroll) window.scrollTo(0, y);
 }
+// report card (Jacob 12/4): everything on the final page, summed up on one card you can copy or share
+function reportCard() {
+  const sc = runScore(), n = scoreOf(sc), T = D.teams[G.team], me = G.team, S = sims(), gl = goalList(sc), mine = G.events.filter(e => !e.ai && ['trade', 'sign', 'waive'].includes(e.kind));
+  const got = Object.keys(G.cards || {}).length, L = scoreLetter(n.total), url = 'https://jacob-segal.github.io/war-room/';
+  const line = e => e.kind === 'trade' ? e.text : e.text.split(':')[0];
+  const txt = [`🏀 War Room report card: ${NM[me]} (${GOAL_SHORT[T0.stance].toLowerCase()})`, `Score ${n.total}/100 (${L})`, `📅 This season ${n.season} (${scoreLetter(n.season)}) · 🔭 Long term ${n.long} (${scoreLetter(n.long)}) · 🎯 Goals ${n.goals}/3`,
+    `Record ${T0.w}-${T0.l} → ${T.w}-${T.l} · Title odds ${pc(S.ai.title1)} → ${pc(S.all.title1)}`, ...mine.slice(0, 6).map(e => `• ${line(e)}`), mine.length > 6 ? `• +${mine.length - 6} more` : '', `🃏 ${got}/${CARDS.length} CBA cards`, `Beat me: ${url}`].filter(Boolean).join('\n');
+  window.__rcText = txt;
+  txBox('🧾 Report card', '', `<div class="gx-rc" style="--tc:${TCOL[me] || '#555'}">
+<div class="gx-rc-h"><span class="gx-logo">${me}</span><div><b>${esc(NM[me])}</b><small>${GOAL_SHORT[T0.stance]} · ${fmtD(G.began)} to ${fmtD(G.date)}</small></div><div class="gx-rc-s"><b>${n.total}</b><i>/100</i><span class="g-${L[0]}">${L}</span></div></div>
+<div class="gx-rc-g"><div><span>📅 This season</span><b>${n.season} <small>${scoreLetter(n.season)}</small></b><i>counts ${Math.round(n.w * 100)}%</i></div><div><span>🔭 Long term</span><b>${n.long} <small>${scoreLetter(n.long)}</small></b><i>counts ${Math.round((1 - n.w) * 100)}%</i></div><div><span>🎯 Goals</span><b>${n.goals}/3</b><i>+${GOAL_PTS * n.goals} pts</i></div></div>
+<div class="gx-rc-k"><span>Record</span><b>${T0.w}-${T0.l} → ${T.w}-${T.l}</b><span>Title odds</span><b>${pc(S.ai.title1)} → ${pc(S.all.title1)}</b><span>Projected wins</span><b>${sc.wins0} → ${sc.wins1}</b><span>Payroll</span><b>${m1(T0.pay)} → ${m1(T.pay)}</b></div>
+<ul class="gx-rc-l">${gl.map(g => `<li>${g[2] >= g[3] ? '✅' : '⬜'} ${esc(g[1])}</li>`).join('')}</ul>
+${mine.length ? `<h5>Moves</h5><ul class="gx-rc-l">${mine.slice(0, 8).map(e => `<li><small>${fmtD(e.date)}</small> ${esc(line(e))}</li>`).join('')}${mine.length > 8 ? `<li class="gx-sub">+${mine.length - 8} more</li>` : ''}</ul>` : '<p class="gx-sub">Stood pat.</p>'}
+<div class="gx-rc-f">🃏 ${got}/${CARDS.length} CBA cards · War Room</div></div>
+<div class="gx-row" style="justify-content:center;gap:10px;margin-top:12px"><button class="gx-btn pri" type="button" data-act="rcshare">📤 Share</button><button class="gx-btn" type="button" data-act="rccopy">📋 Copy as text</button></div><p class="gx-sub" style="text-align:center">Or screenshot the card.</p>`);
+}
 function finalScreen(sc) {
   const mine = G.events.filter(e => !e.ai && e.kind !== 'week'), T = D.teams[G.team];
   $('#gm').innerHTML = `<div class="gx"><div class="gx-final"><span class="gx-logo">${G.team}</span><h2>Run over</h2><p>You ran the ${esc(NM[G.team])} from ${fmtD(G.began)} to ${fmtD(G.date)} and finished ${T.w}-${T.l} at the deadline. Goal: <b>${GOAL_SHORT[T0.stance].toLowerCase()}</b>.</p></div>
@@ -1415,7 +1438,7 @@ ${(() => { const n = scoreOf(sc), pct = n.total / 100, C = 2 * Math.PI * 54, msg
   const share = `I scored ${n.total}/100 (${sc.grade}) running the ${NM[G.team]} in War Room 🏀 Beat me: https://jacob-segal.github.io/war-room/`;
   return `<div class="gx-bigscore"><svg viewBox="0 0 120 120" width="170" height="170" aria-hidden="true"><circle cx="60" cy="60" r="54" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="10"/><circle class="gx-ring" cx="60" cy="60" r="54" fill="none" stroke="${n.total >= 93 ? '#5fd394' : n.total >= 73 ? '#f3cf6b' : n.total >= 65 ? '#79b8ff' : '#ff7b72'}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - pct)).toFixed(1)}" style="--c:${C.toFixed(1)}" transform="rotate(-90 60 60)"/></svg><div class="gx-bsn"><b data-to="${n.total}">${n.total}</b><i>/ 100</i></div></div>
 <p class="gx-bsm"><b>${msg}</b></p><ul class="gx-notes2 gx-bsl"><li>📅 This season: <b>${n.season}</b> (${scoreLetter(n.season)}) · counts ${Math.round(n.w * 100)}%</li><li>🔭 Long term: <b>${n.long}</b> (${scoreLetter(n.long)}) · counts ${Math.round((1 - n.w) * 100)}%</li><li>🎯 Owner goals: <b>+${GOAL_PTS * n.goals}</b> (${n.goals} of 3 done, ${GOAL_PTS} each${G.events.some(e => !e.ai && (e.kind === 'trade' || e.kind === 'sign')) ? '' : ': goals count once you make a trade or signing'})</li><li>💯 100 = a great run on both AND all 3 goals</li></ul>
-<div class="gx-row" style="justify-content:center"><button class="gx-btn pri" type="button" data-act="share" data-s="${esc(share)}">📋 Copy my score</button></div>` })()}
+<div class="gx-row" style="justify-content:center;gap:10px"><button class="gx-btn pri" type="button" data-act="share" data-s="${esc(share)}">📋 Copy my score</button><button class="gx-btn" type="button" data-act="rcard">🧾 Report card</button></div>` })()}
 ${(() => { const got = Object.keys(G.cards || {}); return `<div class="gx-reveal">${got.length ? `<p>🃏 <b>${got.length} of ${CARDS.length} CBA cards</b> earned</p><div class="gx-cards fin">${CARDS.filter(c => got.includes(c[0])).map(c => `<div class="gx-cbac on"><span>${c[1]}</span> <b>${c[2]}</b></div>`).join('')}</div>` : '<p>🃏 No CBA cards this run. Make a trade or a signing to start collecting</p>'}</div>` })()}
 <div class="gx-two">${gradeCard(sc)}<div>${card('Your moves', mine.length ? `<div class="gx-feed">${mine.map(m => `<div class="gx-fi"><span>${fmtD(m.date)}</span><p>${esc(m.text)}<small>${esc(m.note || '')}</small></p></div>`).join('')}</div>` : '<p class="gx-sub">You stood pat.</p>')}</div></div>
 <div class="gx-row" style="justify-content:center;margin-top:18px"><button class="gx-btn pri big" type="button" data-act="new">New run</button></div>${(() => { const tr = G.events.filter(e => e.ai && e.kind === 'trade').slice().reverse(); return tr.length ? card('Around the league', `<div class="gx-newsl">${tr.map(newsItem).join('')}</div>`) : '' })()}</div>`;
@@ -1462,6 +1485,8 @@ function onClick(ev) {
   if (act === 'ca') { const o = G.callO; if (!o) return; G.callO = null; G.answer = ''; commitTrade(o.st, `Accepted ${o.from}'s offer.`); toast('Deal done.', 'good'); return }
   if (act === 'cdec') { G.callO = null; G.answer = ''; desk = null; save(); render(); toast('Offer declined.'); return }
   if (act === 'answer' || act === 'ignore') { const r = $('#gx-ring'); if (r) r.className = ''; if (act === 'answer') { const o = (G.offers || [])[0]; if (o) { desk = Object.assign(blankSt(G.team, o.from), E.clone(o.st)); desk.cashTo = desk.cashTo || {}; desk.theirs = Object.keys(o.st.sel).sort().join('|'); G.offers.splice(0, 1); G.callO = o; o._opts = null; G.answer = callHtml(o); save() } setTab('trade') } return }
+  if (act === 'rcard') { reportCard(); return }
+  if (act === 'rccopy' || act === 'rcshare') { const t = window.__rcText || ''; if (act === 'rcshare' && navigator.share) { navigator.share({ title: 'War Room report card', text: t }).catch(() => { }); return } (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Report card copied.', 'good'), () => toast('Copy failed: select the text and copy it.', 'bad')); return }
   if (act === 'share') { const t = a.dataset.s; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Copied. Send it to your friends.', 'good'), () => { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); toast('Copied. Send it to your friends.', 'good') } catch (e) { } ta.remove() }); return }
   if (act === 'od') { G.offers.splice(+a.dataset.i, 1); save(); render(true); return }
   if (act === 'oopen') { const o = G.offers[+a.dataset.i]; desk = Object.assign(blankSt(me, o.from), E.clone(o.st)); desk.cashTo = desk.cashTo || {}; desk.theirs = Object.keys(o.st.sel).sort().join('|'); G.answer = ''; setTab('trade'); return }
