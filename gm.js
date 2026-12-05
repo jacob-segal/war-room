@@ -1426,12 +1426,14 @@ let _bw = window.innerWidth; window.addEventListener('resize', () => { clearTime
 function render(keepScroll) {
   try { if (G && D) cardScan() } catch (e) { }
   const y = window.scrollY, keep = {}; document.querySelectorAll('#gm [data-keep]').forEach(e => keep[e.dataset.keep] = e.scrollTop);
+  const capKey = e => (e.querySelector('h3') || {}).textContent || '', capK = {}; document.querySelectorAll('#gm .gx-capped').forEach(e => capK[capKey(e)] = e.scrollTop);   // 12/4 Jacob: the rotation box scrolls inside itself; keep its place too
   const sc = runScore();
   if (G.done) { finalScreen(sc); return }
   const body = { home: homeTab, roster: rosterTab, trade: tradeTab, fa: faTab, cap: capTab, sched: schedTab, league: leagueTab, stats: statsTab }[tab] || homeTab;
   $('#gm').innerHTML = `<div class="gx">${topBar(sc)}<div class="gx-body">${body(sc)}</div><div class="gx-foot"><button class="gx-btn ghost sm" type="button" data-act="quit">Quit and start over</button><span class="gx-sub">Run started ${fmtD(G.began)}, with data through the games of ${fmtD(addDays(G.began, -1))}, locked in${G.locked ? '' : ' (this browser could not save a copy, so a refresh may change it)'}.</span></div></div>`;
   document.querySelectorAll('#gm [data-keep]').forEach(e => { if (keep[e.dataset.keep] != null) e.scrollTop = keep[e.dataset.keep] });
   try { balanceCols() } catch (e) { }
+  if (keepScroll !== false) document.querySelectorAll('#gm .gx-capped').forEach(e => { const k = capKey(e); if (capK[k] != null) e.scrollTop = capK[k] });
   if (keepScroll !== false) window.scrollTo(0, y);   // 12/4 Jacob: changing minutes (or anything) must not jump you to the top. Only tab switches do (they scroll up themselves)
 }
 // report card (Jacob 12/4): everything on the final page, summed up on one card you can copy or share
