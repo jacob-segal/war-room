@@ -693,17 +693,28 @@ function counterOpts(o) {
   (E.PL[b] || []).filter(p => !p.dead && !(p.elig && p.elig > G.date) && !o.st.sel[E.key('p', b + '~' + p.name)]).sort((x, y) => (y.value || 0) - (x.value || 0)).slice(0, 6).forEach(p => { if (out.length < 5) tryAdd(E.key('p', b + '~' + p.name), `${p.name} (${ov(p)})`) });
   return out.slice(0, 5);
 }
-function doCounter(i, j) {
-  const o = G.offers[i], me = G.team, b = o.from, opts = o._opts || counterOpts(o), c = opts[j]; if (!c) return;
+function doCounter(i, j) { const o = G.offers[i]; counterOn(o, j, () => { const k = G.offers.indexOf(o); if (k >= 0) G.offers.splice(k, 1) }) }
+function counterOn(o, j, drop) {   // o: an offer (inbox or the call you answered); drop removes it once it's settled
+  const me = G.team, b = o.from, opts = o._opts || counterOpts(o), c = opts[j], call = o === G.callO; if (!c) return;
   o.rounds = (o.rounds || 0) + 1;
   const tier = tierOf(c.r[b]);
   const yes = tier !== 'insult' && rngf(hashStr(G.seed + G.date + b + c.label))() < chance(c.r[b].gain.total);
-  if (yes) { G.offers.splice(i, 1); commitTrade(c.st, `Countered ${b}'s offer (asked for ${c.label}) and they said yes.`); unlockCard('first'); toast(`🤝 ${nick(b)} said yes to ${c.label}. Deal done.`, 'good'); return }
-  if (usePat(b, tier)) { G.offers.splice(i, 1); save(); toast(tier === 'insult' ? `📵 ${nick(b)} hung up: "That's insulting." Offer gone.` : `📵 ${nick(b)} hung up. Out of patience this week.`, 'bad'); render(true); return }
+  if (yes) { drop(); if (call) { G.callO = null; G.answer = '' } commitTrade(c.st, `Countered ${b}'s offer (asked for ${c.label}) and they said yes.`); unlockCard('first'); toast(`🤝 ${nick(b)} said yes to ${c.label}. Deal done.`, 'good'); return }
+  if (usePat(b, tier)) { drop(); if (call) { G.callO = null; desk = null; G.answer = hangHtml(b, tier === 'insult') } save(); toast(tier === 'insult' ? `📵 ${nick(b)} hung up: "That's insulting." Offer gone.` : `📵 ${nick(b)} hung up. Out of patience this week.`, 'bad'); render(true); return }
   const mid = opts.filter(x => x !== c && E.okFor(x.r, b) && x.r[me].gain.total > E.evaluate(o.st)[me].gain.total).sort((x, y) => y.r[me].gain.total - x.r[me].gain.total)[0];
   if (mid) { o.st = mid.st; o.reply = `"Can't do ${c.label}. We'll add ${mid.label} instead. Final offer."`; o.rounds = Math.max(o.rounds, 2) }
   else o.reply = `"${c.label}? No chance. The offer stands."`;
-  o._opts = null; o.showC = false; save(); render(true);
+  o._opts = null; o.showC = false;
+  if (call) { desk = Object.assign(blankSt(me, b), E.clone(o.st)); desk.cashTo = desk.cashTo || {}; desk.theirs = Object.keys(o.st.sel).sort().join('|'); G.answer = callHtml(o) }
+  save(); render(true);
+}
+// the call you answered (Jacob 12/4: no way to counter once it opened in Trade). Accept, ask for one more thing, or change it yourself
+function callHtml(o) {
+  const opts = o._opts = o._opts || counterOpts(o), me = G.team; let res; try { res = E.evaluate(o.st) } catch (e) { return '' }
+  return `<div class="gx-reply close gx-call"><div class="gx-callh">📞 <b>${esc(NM[o.from])} GM:</b> "We want ${esc(o.player)}. Here's our offer."</div>
+${o.reply ? `<p class="gx-gmsay">💬 ${esc(o.reply)}</p>` : ''}${meter(res[me].gain.total, 'Good for you?', true)}
+<div class="gx-row"><button class="gx-btn pri" type="button" data-act="ca">✅ Accept as is</button><button class="gx-btn ghost" type="button" data-act="cdec">Decline</button></div>
+<div class="gx-cpanel"><b>↩️ Counter: ask for one more thing</b>${opts.length ? opts.map((c, j) => `<button class="gx-btn" type="button" data-act="cc" data-j="${j}">+ ${esc(c.label)} <small>${TIERW[tierOf(c.r[o.from])]}</small></button>`).join('') : '<p class="gx-sub">Nothing more they could add that keeps it legal.</p>'}<small class="gx-sub">${patBar(o.from)} · or change the trade below and propose it yourself · insulting asks end the call</small></div></div>`;
 }
 function setTab(t) { tab = t; boxOpen = ''; try { sessionStorage.setItem('gx-tab', t) } catch (e) { } render(); window.scrollTo(0, 0); setTimeout(() => { try { surpriseCall() } catch (e) { } }, 900) }
 const TABS = [['home', 'Home'], ['roster', 'Roster'], ['trade', 'Trade'], ['fa', 'Free agents'], ['cap', 'Cap'], ['stats', 'Stats'], ['sched', 'Schedule'], ['league', 'League']];
@@ -1087,13 +1098,110 @@ ${meter(R.gain.total, `How ${esc(nick(t))} saw it`)}<div class="gx-db-full">${re
 <ul class="gx-notes2"><li>Salary in ${m1(r.s.inP.reduce((a, p) => a + p.sal, 0))}, salary out ${m1(r.s.outP.reduce((a, p) => a + p.sal, 0))}. ${r.after > D.a1 ? 'Over the 1st apron, you can only take back as much salary as you send.' : r.after > D.tax ? 'Over the tax, every $1 over costs $1.50 or more.' : 'Under the tax, so no tax bill from this.'}</li>${r.after > D.a2 ? '<li>⛔ Over the 2nd apron: no combining salaries or sending cash in later trades.</li>' : ''}${r.cut && r.cut.length ? `<li>✂️ Over 15 now: you'll need to waive ${r.cut.map(c => esc(c.name)).join(', ')} or another player.</li>` : ''}</ul>`;
   let o = $('#gx-deal'); if (!o) { o = document.createElement('div'); o.id = 'gx-deal'; document.body.appendChild(o) }
   o.innerHTML = `<div class="gx-dbc" role="dialog" aria-modal="true" aria-labelledby="gx-db-h"><button class="gx-db-x" type="button" data-act="dbx" aria-label="Close">×</button>
-<h3 id="gx-db-h">🤝 Trade accepted</h3><p class="gx-sub">${esc(how)}</p>
+<h3 id="gx-db-h" class="gx-db-big">🤝 Trade done</h3><p class="gx-sub">${esc(how)}</p>
 <div class="gx-db-sides">${st.teams.map(t => `<div><h5><span class="gx-logo sm">${t}</span> ${t === me ? 'You get' : esc(NM[t]) + ' gets'}</h5><ul class="gx-db-list">${gets(t)}</ul></div>`).join('')}</div>
+${rulesHtml(tradeRules(r, st))}
 ${others.map(why).join('')}
 <div class="gx-db-why"><h5>For you</h5><p>${dealWord(r.gain.total)[0].toUpperCase() + dealWord(r.gain.total).slice(1)} by your goals (${vm(r.gain.total)}). On paper you get ${f1(r.dNet)} per 100${Math.abs(r.dNet) >= .3 ? `, about ${Math.abs(r.dNet * 82 * D.wpp * ((D.left_frac ?? .6))).toFixed(1)} ${r.dNet > 0 ? 'more' : 'fewer'} wins the rest of the way` : ''}. Your grade still waits for the deadline.</p></div>
 <div class="gx-db-why"><h5>How the money works</h5>${money}</div></div>`;
   o.className = 'on';
 }
+
+// ---------- the CBA, simply (Jacob 12/4: "the whole idea of it... super easy to tell, but super prominent") ----------
+// every move you make shows the rules it ran into as big plain cards, and earns those CBA cards
+const sumSal = a => a.reduce((x, p) => x + p.sal, 0);
+function statusLines(before, after) {
+  const L = [], line = (v, ic, nm, up, dn) => { if (before <= v && after > v) L.push([ic, `Now over the ${nm}`, up]); else if (before > v && after <= v) L.push(['✅', `Back under the ${nm}`, dn]) };
+  line(D.tax, '💸', 'luxury tax', `Every $1 over ${m1(D.tax)} costs $1.50 or more in tax.`, 'No tax bill from here.');
+  line(D.a1, '🧱', '1st apron', `In trades you can now only take back as much salary as you send.`, 'You can take back up to 125% in trades again.');
+  line(D.a2, '⛔', '2nd apron', `No combining salaries and no cash in trades.`, 'Combining salaries and cash are allowed again.');
+  return L.map(x => x.concat([x[0] === '💸' ? 'tax' : x[0] === '🧱' ? 'apron1' : x[0] === '⛔' ? 'apron2' : '']));
+}
+function tradeRules(r, st) {
+  const s = r.s, out = sumSal(s.outP), inc = sumSal(s.inP), L = [], R = r.R || [], has = t => R.some(x => x.tag === t);
+  const tpe = R.find(x => /goes into the .* exception/.test(x.txt || ''));
+  if (tpe) L.push(['🎟️', 'Trade exception', tpe.txt.replace(/<[^>]+>/g, ''), 'tpe']);
+  else if (inc <= 1e-9) L.push(['📤', 'No salary back', `You sent out ${m1(out)} and took no salary back.`, 'match']);
+  else if (r.after <= D.cap + 1e-9) L.push(['💰', 'Cap room', `You're under the ${m1(D.cap)} cap after the trade, so the salaries didn't have to match.`, 'match']);
+  else if (r.after > D.a1) L.push(['⚖️', 'Salary matching: 100%', `Over the 1st apron you can only take back what you send. You took ${m1(inc)} for ${m1(out)}.`, 'match']);
+  else { const lim = Math.max(Math.min(2 * out + D.buffer, out + D.tpe_scale), 1.25 * out + D.buffer); L.push(['⚖️', 'Salary matching', `You sent out ${m1(out)}, so you could take back up to ${m1(lim)}. You took back ${m1(inc)}. ✓`, 'match']) }
+  if (has('hard1')) L.push(['🔒', 'Hard capped', `You took back more salary than you sent, so you can't go over the 1st apron (${m1(D.a1)}) the rest of the season.`, 'hard1']);
+  if (has('hard2')) L.push(['🔒', 'Hard capped', `You combined salaries, so you can't go over the 2nd apron (${m1(D.a2)}) the rest of the season.`, 'agg']);
+  if (s.inP.length && r.after > D.cap) L.push(['⏳', '60 day rule', `${s.inP.map(p => esc(p.name)).join(', ')} can be traded again, but can't be combined with other salary until ${fmtD(addDays(G.date, 60))}.`, 'agg']);
+  statusLines(r.before, r.after).forEach(x => L.push(x));
+  if (s.cashOut > 0 || s.cashIn > 0) L.push(['💵', 'Cash', `${s.cashOut > 0 ? `You sent ${m1(s.cashOut)}` : `You got ${m1(s.cashIn)}`}. Teams can send up to ${m1(D.cash_limit)} a season.`, 'cash']);
+  if (s.pkOut.some(e => e.p.rd === 1)) L.push(['📅', 'Pick rules', 'You still own a 1st in every pair of years (Stepien rule), and no pick is more than 7 drafts out.', 'pick7']);
+  R.filter(x => x.kind === 'info' && /conveys|Swap:/.test(x.txt || '')).forEach(x => L.push(['🛡️', /Swap:/.test(x.txt) ? 'Pick swap' : 'Protected pick', x.txt.replace(/<[^>]+>/g, ''), '']));
+  const ros = D.teams[G.team].roster; L.push(['👥', 'Roster', ros > 15 ? `${ros} players: waive ${ros - 15} to get back to 15.` : ros < 14 ? `${ros} players: sign ${14 - ros} to get back to 14.` : `${ros} of 15. Legal.`, 'roster']);
+  return L;
+}
+function rulesHtml(L) {
+  const had = Object.assign({}, G.cards || {}), fresh = new Set(); L.forEach(x => { if (x[3] && !had[x[3]]) { unlockCard(x[3]); if ((G.cards || {})[x[3]]) fresh.add(x[3]) } });
+  return `<div class="gx-rules"><h4>📜 The rules this move used</h4><div class="gx-rgrid">${L.map(([ic, t, line, id]) => `<div class="gx-rcard"><span class="gx-ric">${ic}</span><div><b>${t}${fresh.has(id) ? ' <i class="gx-newc">🃏 new card</i>' : ''}</b><p>${line}</p></div></div>`).join('')}</div></div>`;
+}
+function txBox(title, how, body) {
+  let o = $('#gx-deal'); if (!o) { o = document.createElement('div'); o.id = 'gx-deal'; document.body.appendChild(o) }
+  o.innerHTML = `<div class="gx-dbc" role="dialog" aria-modal="true" aria-labelledby="gx-db-h"><button class="gx-db-x" type="button" data-act="dbx" aria-label="Close">×</button><h3 id="gx-db-h" class="gx-db-big">${title}</h3>${how ? `<p class="gx-sub">${how}</p>` : ''}${body}</div>`;
+  o.className = 'on'; o.scrollTop = 0;
+}
+function signBox(ev, p, c, before, taxB, taxA, via) {
+  const T = D.teams[G.team], L = [], what = { min: ['✍️', 'Minimum contract', 'Any team can sign a player for the minimum, even way over the cap.', 'min'], mle: ['🧾', 'Mid-level exception', `Lets a team over the cap sign a real free agent. ${m1((T.mle || {}).available || 0)} of it left.`, 'mle'], bae: ['🎫', 'Bi-annual exception', 'A smaller signing exception for teams under the 1st apron.', 'bae'], room: ['💰', 'Cap room', `You had room under the ${m1(D.cap)} cap to fit his salary.`, ''] }[ev.how];
+  L.push(what);
+  L.push(['🧮', 'Cap hit', `${m1(c.hit)} counts on this season's cap (only the part of the season that's left).`, '']);
+  statusLines(before, T.pay).forEach(x => L.push(x));
+  if (taxA > taxB) L.push(['💸', 'More tax', `Adds ${m1(taxA - taxB)} to your luxury tax bill.`, 'tax']);
+  if (c.hard && T.hard_cap === c.hard) L.push(['🔒', 'Hard capped', `Using this exception hard caps you at ${m1(c.hard)} the rest of the season.`, 'hard1']);
+  L.push(['⏳', 'Trade wait', `He can't be traded until ${fmtD(p.elig)}.`, '']);
+  L.push(['👥', 'Roster', `${T.roster} of 15.`, 'roster']);
+  txBox(`✍️ Signed ${esc(ev.name)}`, `${m1(ev.salary)} a year for ${ev.years} year${ev.years > 1 ? 's' : ''}, with ${via}.`, rulesHtml(L));
+}
+function waiveBox(p) {
+  const T = D.teams[G.team];
+  txBox(`🗑️ Waived ${esc(p.name)}`, '', rulesHtml([['🗑️', 'Dead money', `You still pay him. His ${m1(p.sal)} stays on your cap this season${p.years > 1 ? ' and every year left on his deal' : ''}.`, 'waive'], ['👥', 'Roster', `${T.roster} of 15${T.roster < 14 ? `: sign ${14 - T.roster} to get back to 14` : '. Legal'}.`, 'roster']]));
+}
+
+// ---------- sim report (Jacob 12/4): after every sim, what happened: your games, your players, the league, the rules, your goals ----------
+function simSnap() { let g = []; try { g = goalList(runScore()).map(x => [x[1], x[4], x[2] >= x[3]]) } catch (e) { } const T = D.teams[G.team]; return { date: G.date, w: T.w, l: T.l, ev: G.events.length, cards: Object.keys(G.cards || {}), goals: g, pay: T.pay } }
+function simReport(b) {
+  const me = G.team, T = D.teams[me], w = T.w - b.w, l = T.l - b.l;
+  const keys = Object.keys(G.box || {}).filter(k => { const g = k.split('|'); return g[0] > b.date && g[0] <= G.date && (g[1] === me || g[2] === me) }).sort();
+  const games = keys.map(k => { const g = k.split('|'), sc = gameScore(g, G.results[k] === g[2]), home = g[2] === me, win = G.results[k] === me; return `<li><b class="${win ? 'pos' : 'neg'}">${win ? 'W' : 'L'}</b> ${home ? sc[1] + '-' + sc[0] : sc[0] + '-' + sc[1]} ${home ? 'vs' : 'at'} ${esc(nick(home ? g[1] : g[2]))} <small>${fmtD(g[0])}</small></li>` });
+  const agg = {}; keys.forEach(k => { const g = k.split('|'), side = g[2] === me ? 'h' : 'a'; (G.box[k][side] || []).forEach(([n, m, pt, rb, as]) => { const a = agg[n] = agg[n] || [0, 0, 0, 0, 0]; if (m > 0) { a[0]++; a[1] += m; a[2] += pt; a[3] += rb; a[4] += as } }) });
+  const rows = Object.entries(agg).filter(([, a]) => a[0]).sort((x, y) => y[1][1] / y[1][0] - x[1][1] / x[1][0]).slice(0, 10).map(([n, a]) => { const p = E.findP(me, n), sp = p && p.box ? p.box.ppg : null, d = a[2] / a[0] - (sp || 0);
+    return `<tr><td>${esc(n)}</td><td>${a[0]}</td><td>${(a[1] / a[0]).toFixed(0)}</td><td>${(a[2] / a[0]).toFixed(1)}${sp != null && Math.abs(d) >= 2 ? ` <small class="${d > 0 ? 'pos' : 'neg'}">${d > 0 ? '▲' : '▼'}${Math.abs(d).toFixed(1)}</small>` : ''}</td><td>${(a[3] / a[0]).toFixed(1)}</td><td>${(a[4] / a[0]).toFixed(1)}</td></tr>` });
+  const trades = G.events.slice(b.ev).filter(e => e.ai && e.kind === 'trade');
+  const newCards = Object.keys(G.cards || {}).filter(k => !b.cards.includes(k)).map(k => CARDS.find(c => c[0] === k)).filter(Boolean);
+  const all = Object.values(E.PL).flat(), free = all.filter(p => !p.dead && p.elig && p.elig > b.date && p.elig <= G.date), mine = free.filter(p => p.team === me);
+  const agg60 = (E.PL[me] || []).filter(p => !p.dead && p.agg && p.agg > b.date && p.agg <= G.date);
+  const cba = [];
+  if (free.length) cba.push(`🔓 <b>${free.length} player${free.length > 1 ? 's' : ''}</b> signed this offseason can now be traded${mine.length ? `, including yours: ${mine.map(p => esc(p.name)).join(', ')}` : ''}`);
+  agg60.forEach(p => cba.push(`➕ <b>${esc(p.name)}</b> can now be combined with other salary in trades`));
+  newCards.forEach(c => cba.push(`🃏 New CBA card: <b>${c[1]} ${c[2]}</b>`));
+  const dl = days(G.date, DEADLINE); if (dl > 0 && dl <= 14) cba.push(`⏰ <b>${dl} days</b> to the trade deadline`);
+  const now = simSnap().goals, gl = now.map((g, i) => { const o = b.goals[i] || []; return `<li>${g[2] ? '✅' : '⬜'} ${esc(g[0])} <small>${o[1] && o[1] !== g[1] ? `${esc(o[1])} → ` : ''}<b>${esc(g[1])}</b></small></li>` });
+  const offers = (G.offers || []).length, span = b.date === addDays(G.date, -1) || keys.length === 1 ? fmtD(G.date) : `${fmtD(addDays(b.date, 1))} to ${fmtD(G.date)}`;
+  const sec = (h, x) => `<div class="gx-rep-s"><h4>${h}</h4>${x}</div>`;
+  txBox(`📋 Report · ${span}`, `${keys.length ? `Went <b>${w}-${l}</b> · now ${T.w}-${T.l}` : 'No games for you'}${offers ? ` · 📞 ${offers} offer${offers > 1 ? 's' : ''} in your inbox` : ''}`,
+    `<div class="gx-rep">${keys.length ? sec('🏀 Your games', `<ul class="gx-rep-g">${games.join('')}</ul>`) : ''}
+${rows.length ? sec(`📊 Your players${keys.length > 1 ? `, last ${keys.length} games` : ''}`, `<table class="gx-rep-t"><thead><tr><th>Player</th><th>G</th><th>Min</th><th>Pts</th><th>Reb</th><th>Ast</th></tr></thead><tbody>${rows.join('')}</tbody></table><p class="gx-sub">▲▼ = points vs his season average</p>`) : ''}
+${sec(`🚨 League moves${trades.length ? ` · ${trades.length}` : ''}`, trades.length ? `<ul class="gx-rep-l">${trades.map(e => `<li><small>${fmtD(e.date)}</small> ${esc(e.text.split('; ').join(' · '))}</li>`).join('')}</ul>` : '<p class="gx-sub">No trades around the league.</p>')}
+${sec('📜 CBA', cba.length ? `<ul class="gx-rep-l">${cba.map(x => `<li>${x}</li>`).join('')}</ul>` : '<p class="gx-sub">Nothing new.</p>')}
+${gl.length ? sec('🎯 Goals', `<ul class="gx-rep-l">${gl.join('')}</ul>`) : ''}</div>
+<div class="gx-row" style="justify-content:flex-end;margin-top:12px">${offers ? '<button class="gx-btn" type="button" data-act="dbx" data-go="home">See offers</button>' : ''}<button class="gx-btn pri" type="button" data-act="dbx">Got it</button></div>`);
+}
+document.head.insertAdjacentHTML('beforeend', `<style>
+#gx-deal .gx-db-big{font-size:26px;margin:2px 0 6px}
+.gx-rules{margin:16px 0;padding:14px;border-radius:14px;background:rgba(240,138,60,.08);border:2px solid rgba(240,138,60,.45)}
+.gx-rules h4{margin:0 0 10px;font:800 17px var(--sans)}
+.gx-rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.gx-rcard{display:flex;gap:10px;align-items:flex-start;background:rgba(0,0,0,.25);border-radius:12px;padding:10px 12px}
+.gx-ric{font-size:28px;line-height:1}.gx-rcard b{font:800 15px var(--sans);display:block}.gx-rcard p{margin:3px 0 0;font-size:13.5px;line-height:1.35;color:var(--text)}
+.gx-newc{font-style:normal;font-size:11px;background:#f08a3c;color:#111;border-radius:999px;padding:1px 7px;margin-left:4px;vertical-align:2px}
+.gx-rep{display:grid;grid-template-columns:1fr 1fr;gap:12px}.gx-rep-s{background:rgba(255,255,255,.04);border-radius:12px;padding:10px 12px}.gx-rep-s h4{margin:0 0 6px;font:800 15px var(--sans)}
+.gx-rep-s:nth-child(2){grid-column:1/-1}.gx-rep-g,.gx-rep-l{list-style:none;margin:0;padding:0}.gx-rep-g li,.gx-rep-l li{margin:4px 0;font-size:13.5px}
+.gx-rep-t{width:100%;border-collapse:collapse;font-size:13.5px}.gx-rep-t th,.gx-rep-t td{padding:3px 6px;text-align:right}.gx-rep-t th:first-child,.gx-rep-t td:first-child{text-align:left}.gx-rep-t th{color:var(--muted);font-weight:700}
+@media (max-width:700px){.gx-rep{grid-template-columns:1fr}}
+</style>`);
 
 // ---------- Free agents: the open market ----------
 function faList() {
@@ -1198,18 +1306,19 @@ function nextGameDate() {
   return d < DEADLINE ? d : DEADLINE;
 }
 async function advance(mode) {   // mode: 'game', 'week' or 'deadline'
-  if (busy) return; busy = true; boxOpen = ''; G.simFrom = G.events.length; document.querySelectorAll('#gm button').forEach(b => b.disabled = true);
+  if (busy) return; const snap = simSnap(); busy = true; boxOpen = ''; G.simFrom = G.events.length; document.querySelectorAll('#gm button').forEach(b => b.disabled = true);
   const msg = $('#gm-clock'), toDeadline = mode === 'deadline' || mode === true;
   do {
     const from = G.date, to = mode === 'game' ? nextGameDate() : [addDays(from, 7), DEADLINE].sort()[0];
     const offers = await leagueWeek(from, to, s => { if (msg) msg.textContent = `${fmtD(to)}: ${s}` });
     const g = playGames(from, to); applyGames(from, to, g); boxGames(from, to, g);
     const wk = wkIdx(to), still = o => o.wk === wk && Object.keys(o.st.sel).filter(k => k[0] === 'p').every(k => { const [tm, nm] = k.slice(2).split('~'); return E.findP(tm, nm) });
-    G.date = to; D.asof = to; offers.forEach(o => o.wk = wk); G.offers = toDeadline ? [] : (G.offers || []).filter(still).concat(offers).slice(0, 4); G.answer = '';
+    G.date = to; D.asof = to; offers.forEach(o => o.wk = wk); G.offers = toDeadline ? [] : (G.offers || []).filter(still).concat(offers).slice(0, 4); G.answer = ''; G.callO = null;
     G.events.push({ kind: 'week', date: to, from, g });
     save();
   } while (toDeadline && G.date < DEADLINE);
   busy = false; desk = desk ? Object.assign(desk, { date: G.date }) : null; tab = toDeadline ? 'home' : tab; render();
+  try { if (!G.done && mode !== true) simReport(snap) } catch (e) { console.warn('report', e) }
   if (mode === 'game') { const k = Object.keys(G.box || {}).filter(k => k.split('|')[0] === G.date).pop(); if (k) { const g = k.split('|'), sc = gameScore(g, G.results[k] === g[2]), home = g[2] === G.team, w = G.results[k] === G.team; toast(`${w ? 'W' : 'L'} ${home ? sc[1] + '-' + sc[0] : sc[0] + '-' + sc[1]} ${home ? 'vs' : 'at'} ${home ? g[1] : g[2]}`, w ? 'good' : '') } }
 }
 function toast(msg, kind) { let b = $('#gx-toast'); if (!b) { b = document.createElement('div'); b.id = 'gx-toast'; document.body.appendChild(b) } b.className = 'gx-toast ' + (kind || ''); b.textContent = msg; clearTimeout(toast.t); toast.t = setTimeout(() => { b.className = 'gx-toast' }, 4200) }
@@ -1281,7 +1390,7 @@ function onClick(ev) {
   if (act === 'askok' || act === 'askno') { const o = $('#gx-ask'); if (o) o.className = ''; const f = window.__ask; window.__ask = null; if (act === 'askok' && f) f(); return }
   if (act === 'quit') { askBox('Quit this run? It will be lost.', 'Quit', newRun); return }
   if (act === 'rotreset') { G.rot = {}; G.start = {}; save(); render(true); return }
-  if (act === 'dbx') { const o = $('#gx-deal'); if (o) o.className = ''; return }
+  if (act === 'dbx') { const o = $('#gx-deal'); if (o) o.className = ''; if (a.dataset.go) setTab(a.dataset.go); return }
   if (act === 'goalsq') { goalsQ = !goalsQ; render(true); return }
   if (act === 'goalshome') { goalsQ = false; setTab('home'); setTimeout(() => { const g = [...document.querySelectorAll('.gx-card h3')].find(h => h.textContent === 'Owner goals'); if (g) g.scrollIntoView({ block: 'start', behavior: 'smooth' }) }, 50); return }
   if (act === 'allin') { askAllIn(); return }
@@ -1298,7 +1407,10 @@ function onClick(ev) {
   if (act === 'oa') { const o = G.offers[+a.dataset.i]; G.offers.splice(+a.dataset.i, 1); commitTrade(o.st, `Accepted ${o.from}'s offer.`); toast('Deal done.', 'good'); return }
   if (act === 'ocshow') { const o = G.offers[+a.dataset.i]; o.showC = !o.showC; o._opts = null; render(true); return }
   if (act === 'oc') { doCounter(+a.dataset.i, +a.dataset.j); return }
-  if (act === 'answer' || act === 'ignore') { const r = $('#gx-ring'); if (r) r.className = ''; if (act === 'answer') { const o = (G.offers || [])[0]; if (o) { desk = Object.assign(blankSt(G.team, o.from), E.clone(o.st)); desk.cashTo = desk.cashTo || {}; desk.theirs = Object.keys(o.st.sel).sort().join('|'); G.answer = `<div class="gx-reply close gx-call"><div class="gx-callh">📞 <b>${esc(NM[o.from])} GM:</b> "We want ${esc(o.player)}. Here's our offer."</div><ul class="gx-notes2"><li>Propose it as is to accept</li><li>Change it to counter: close asks barely cost patience</li></ul></div>`; G.offers.splice(0, 1); save() } setTab('trade') } return }
+  if (act === 'cc') { if (G.callO) counterOn(G.callO, +a.dataset.j, () => { }); return }
+  if (act === 'ca') { const o = G.callO; if (!o) return; G.callO = null; G.answer = ''; commitTrade(o.st, `Accepted ${o.from}'s offer.`); toast('Deal done.', 'good'); return }
+  if (act === 'cdec') { G.callO = null; G.answer = ''; desk = null; save(); render(); toast('Offer declined.'); return }
+  if (act === 'answer' || act === 'ignore') { const r = $('#gx-ring'); if (r) r.className = ''; if (act === 'answer') { const o = (G.offers || [])[0]; if (o) { desk = Object.assign(blankSt(G.team, o.from), E.clone(o.st)); desk.cashTo = desk.cashTo || {}; desk.theirs = Object.keys(o.st.sel).sort().join('|'); G.offers.splice(0, 1); G.callO = o; o._opts = null; G.answer = callHtml(o); save() } setTab('trade') } return }
   if (act === 'share') { const t = a.dataset.s; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Copied. Send it to your friends.', 'good'), () => { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); toast('Copied. Send it to your friends.', 'good') } catch (e) { } ta.remove() }); return }
   if (act === 'od') { G.offers.splice(+a.dataset.i, 1); save(); render(true); return }
   if (act === 'oopen') { const o = G.offers[+a.dataset.i]; desk = Object.assign(blankSt(me, o.from), E.clone(o.st)); desk.cashTo = desk.cashTo || {}; desk.theirs = Object.keys(o.st.sel).sort().join('|'); G.answer = ''; setTab('trade'); return }
@@ -1309,11 +1421,11 @@ function onClick(ev) {
     ev.stopPropagation(); const p = E.findP(me, a.dataset.n), w = waiveInfo(p);
     applyWaive(me, p.name);
     G.events.push({ kind: 'waive', name: p.name, date: G.date, text: `Waived ${p.name} (${m1(p.sal)} stays on the cap).`, note: `${f1(w.dNet)} per 100 on paper. Value ${sm(w.sur)}: you still pay him and get nothing back.`, mine: { sur: w.sur, pkv: 0, mon: 0 } });
-    rosterOpen = null; save(); render(true); toast(`Waived ${p.name}.`); return;
+    rosterOpen = null; save(); render(true); waiveBox(p); return;
   }
   if (act === 'partner') { desk = blankSt(me, a.dataset.t); G.answer = ''; render(); window.scrollTo(0, 0); return }
   if (act === 'bid') { desk = blankSt(me, a.dataset.t); desk.sel[E.key('p', a.dataset.t + '~' + a.dataset.n)] = 1; G.answer = ''; setTab('trade'); return }
-  if (act === 'close') { desk = null; G.answer = ''; render(); return }
+  if (act === 'close') { desk = null; G.answer = ''; G.callO = null; render(); return }
   if (act === 'clear') { desk = blankSt(desk.teams[0], desk.teams[1]); G.answer = ''; render(true); return }
   if (act === 'rsort') { const k = a.dataset.s; if (RS.k === k) RS.d = -RS.d; else { RS.k = k; RS.d = k === 'name' ? 1 : -1 } render(true); return }
   if (act === 'asort') { aSort = a.dataset.s; render(true); return }
@@ -1373,13 +1485,13 @@ function doSign() {
   const me = G.team, T = D.teams[me], f = D.fa.find(x => x.name === signing.name), msg = $('#gm-smsg');
   if (signing.how !== 'min' && signing.salary < f.ask - 1e-9) { msg.innerHTML = `<p class="neg">${esc(f.name)} turns it down: he wants ${m1(f.ask)} a year.</p>`; return }
   if (signing.how === 'min' && f.ask > f.full + .01) { msg.innerHTML = `<p class="neg">${esc(f.name)} turns down the minimum: he wants ${m1(f.ask)} a year.</p>`; return }
-  const taxB = E.tax(T.pay - D.tax, false), ev = { kind: 'sign', name: f.name, how: signing.how, salary: signing.salary, years: signing.years, date: G.date };
+  const payB = T.pay, taxB = E.tax(T.pay - D.tax, false), ev = { kind: 'sign', name: f.name, how: signing.how, salary: signing.salary, years: signing.years, date: G.date };
   const mleType = (T.mle || {}).type, { p, c } = applySign(me, ev), taxA = E.tax(T.pay - D.tax, false);
   const via = { min: 'a minimum deal', mle: `the ${mleType}`, bae: 'the bi-annual exception', room: 'cap room' }[signing.how];
   ev.text = `Signed ${f.name} with ${via}: ${m1(signing.salary)} a year, ${signing.years} year${signing.years > 1 ? 's' : ''} (${m1(c.hit)} on this season's cap).`;
   ev.note = `${f1(f.imp * E.share(p))} per 100 on paper${taxA > taxB ? `, adds ${m1(taxA - taxB)} of luxury tax` : ''}${p.surplus < -0.05 ? `, paid ${sm(-p.surplus)} more than he asked` : ''}${c.hard && T.hard_cap === c.hard ? `. Hard capped at ${m1(c.hard)}` : ''}.`;
   ev.mine = { sur: p.surplus, pkv: 0, mon: taxB - taxA };
-  G.events.push(ev); signing = null; save(); render(true); toast(`Signed ${f.name}.`, 'good');
+  G.events.push(ev); signing = null; save(); render(true); signBox(ev, p, c, payB, taxB, taxA, via);
 }
 let signing = null;
 
