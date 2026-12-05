@@ -266,17 +266,23 @@ function runScore() {
   const dT = (a.title1 - i.title1) * 100, d6 = (a.top6_1 - i.top6_1) * 100;
   const parts = [['Title odds', g.title * dT, `${pc(i.title1)} → ${pc(a.title1)}`], ['Top 6 seed odds', g.top6 * d6, `${Math.round(i.top6_1 * 100)}% → ${Math.round(a.top6_1 * 100)}%`],
     ['Contracts (worth minus pay)', g.sur * sur / E.FIRST_M, sm(sur)], ['Draft picks', g.pick * pkv, fu(pkv) + ' of a first'], ['Money (tax and cash)', g.money * mon / E.FIRST_M, sm(mon)]];
-  const total = parts.reduce((x, y) => x + y[1], 0);
-  return { total, parts, grade: letter(total), wins0: i.m1, wins1: a.m1, league: (i.title1 - a.title0) * 100, start: a.title0 };
+  const total = parts.reduce((x, y) => x + y[1], 0), season = parts[0][1] + parts[1][1] + parts[4][1], long = parts[2][1] + parts[3][1];
+  const sc = { total, season, long, parts, wins0: i.m1, wins1: a.m1, league: (i.title1 - a.title0) * 100, start: a.title0 };
+  sc.grade = scoreLetter(scoreOf(sc).total); return sc;
 }
 // score out of 100: trade value sets the base (same cut points as the letter grade, so C = stood pat = 70, A+ = 96),
 // the best runs climb to 97, and each owner goal you finish adds 1. A perfect 100 = huge value AND all 3 goals
 const SX = [-2, -1, -.25, -.05, 0, .05, .15, .35, .6, 1, 1.5, 3], SY = [0, 20, 50, 65, 70, 73, 78, 83, 88, 93, 96, 97];
+// 12/4 Jacob: "it should be graded by plan". Two grades on the same 0 to 100 curve: this season (title odds, top 6 odds, money)
+// and long term (contract value over every future year, picks). Blended by plan: win now 70/30, stay flexible 50/50, build for later 20/80.
+// Each owner goal finished adds 5. 100 = a great run on both AND the goals
+const BLEND = { Buy: .7, Hold: .5, Sell: .2 }, GOAL_PTS = 5;
+const curve = v => { if (v <= SX[0]) return 0; if (v >= SX[SX.length - 1]) return 97; for (let i = 1; i < SX.length; i++) if (v <= SX[i]) return SY[i - 1] + (SY[i] - SY[i - 1]) * (v - SX[i - 1]) / (SX[i] - SX[i - 1]); return 97 };
+const scoreLetter = n => n >= 96 ? 'A+' : n >= 93 ? 'A' : n >= 88 ? 'A−' : n >= 83 ? 'B+' : n >= 78 ? 'B' : n >= 73 ? 'B−' : n >= 66 ? 'C' : n >= 50 ? 'D' : 'F';
 function scoreOf(sc) {
-  const v = sc.total; let b = v <= SX[0] ? 0 : v >= SX[SX.length - 1] ? 97 : 0;
-  for (let i = 1; i < SX.length; i++) if (v > SX[i - 1] && v <= SX[i]) { b = SY[i - 1] + (SY[i] - SY[i - 1]) * (v - SX[i - 1]) / (SX[i] - SX[i - 1]); break }
-  let gd = 0; try { ownerGoals(sc); gd = ownerGoals.done || 0 } catch (e) { }
-  return { base: Math.round(b), goals: gd, total: Math.min(100, Math.round(b) + gd) };
+  const w = BLEND[T0.stance] ?? .5, s = Math.round(curve(sc.season)), l = Math.round(curve(sc.long)), b = Math.round(w * s + (1 - w) * l);
+  let gd = 0; try { gd = G.events.some(e => !e.ai && (e.kind === 'trade' || e.kind === 'sign')) ? goalList(sc).filter(g => g[2] >= g[3]).length : 0 } catch (e) { }   // standing pat finishes "don't lose value" style goals: goals only pay once you've made a move
+  return { season: s, long: l, w, base: b, goals: gd, total: Math.min(100, b + GOAL_PTS * gd) };
 }
 function letter(v) { return v >= 1.5 ? 'A+' : v >= 1 ? 'A' : v >= .6 ? 'A−' : v >= .35 ? 'B+' : v >= .15 ? 'B' : v >= .05 ? 'B−' : v > -.05 ? 'C' : v >= -.25 ? 'D' : 'F' }
 const GOAL = { Buy: 'win now: title odds count most, and future value only matters as the price', Hold: 'stay flexible: title odds and future value both count', Sell: 'build for later: picks, good contracts and money count, title odds don\'t' };
@@ -836,6 +842,13 @@ function goalsQuick(sc) {
   if (!goalsQ) return ''; const gs = goalList(sc);
   return `<div class="gx-gq">${gs.map(([ic, t, v, tgt, now]) => `<span class="${v >= tgt ? 'ok' : ''}">${v >= tgt ? '✅' : ic} <b>${t}</b> <i>${now}</i></span>`).join('')}<button class="gx-btn sm ghost" type="button" data-act="goalshome">Details and help ▸</button></div>`;
 }
+// middle teams pick a direction (Jacob 12/4: "you can kind of choose if you're gonna reset or go for it, and be graded on your plan").
+// Open until your first sim or move, so you can't wait and pick whichever grades better
+const dirLocked = () => G.events.some(e => !e.ai);
+function dirPick() {
+  if (T0.stance !== 'Hold' || G.dir || dirLocked()) return '';
+  return `<li class="gx-dirp">🧭 <b>Your call: which way?</b> Pick before your first sim or move. You're graded on it.<div class="gx-row"><button class="gx-btn pri sm" type="button" data-act="dir" data-d="Buy">🏆 Go for it</button><button class="gx-btn sm" type="button" data-act="dir" data-d="Sell">🌱 Reset</button><button class="gx-btn ghost sm" type="button" data-act="dir" data-d="Hold">⚖️ Stay flexible</button></div><small class="gx-sub">Go for it: graded 70% this season, 30% long term, win now goals. Reset: 20/80, rebuild goals. Flexible: 50/50.</small></li>`;
+}
 function homeTab(sc) {
   const t = G.team, T = D.teams[t], S = sims().all, mine = G.events.filter(e => !e.ai && e.kind !== 'week');
   const weeks = G.events.filter(e => e.kind === 'week'), lw = weeks[weeks.length - 1];
@@ -854,7 +867,7 @@ ${o.reply ? `<p class="gx-gmsay">💬 ${esc(o.reply)}</p>` : ''}<ul class="gx-no
 <div class="gx-row"><button class="gx-btn pri" type="button" data-act="oa" data-i="${i}">Accept</button><button class="gx-btn" type="button" data-act="ocshow" data-i="${i}">↩️ Counter</button><button class="gx-btn" type="button" data-act="oopen" data-i="${i}">Open in Trade</button><button class="gx-btn ghost" type="button" data-act="od" data-i="${i}">Decline</button></div>${cp}</div>`) });
   if (lw) msgs.push(`<div class="gx-msg"><div class="gx-mfrom"><span class="gx-logo sm lg">NBA</span><b>Week recap · ${fmtD(lw.date)}</b></div><ul class="gx-notes2">${lastWeek ? `<li>🏀 Went <b>${lastWeek}</b> · now ${T.w}-${T.l}</li>` : ''}<li>${lgN ? `🚨 <b>${lgN} trade${lgN > 1 ? 's' : ''}</b> around the league` : '😴 No trades around the league'}</li></ul><div class="gx-row"><button class="gx-btn" type="button" data-tab="league">League news</button><button class="gx-btn" type="button" data-tab="sched">Schedule</button></div></div>`);
   msgs.push(`<div class="gx-msg owner"><div class="gx-mfrom"><span class="gx-logo sm own">GM</span><b>From the owner</b><span class="gx-tag">${fmtD(G.began)}</span></div>
-<ul class="gx-notes2"><li>🎯 Plan: <b>${GOAL_SHORT[T0.stance].toLowerCase()}</b></li><li>📅 Deadline: <b>${fmtD(DEADLINE)}</b></li><li>📉 Fix these: ${T0.needs.map(n => `<span class="gx-chip">${esc(n.need)} · ${n.rank}${ord(n.rank)}</span>`).join(' ')}</li><li>📞 Other teams will call with offers</li><li>⚠️ Every move is final</li></ul></div>`);
+<ul class="gx-notes2"><li>🎯 Plan: <b>${GOAL_SHORT[T0.stance].toLowerCase()}</b>${T0.hold ? ' (your call)' : ''}</li>${dirPick()}<li>📅 Deadline: <b>${fmtD(DEADLINE)}</b></li><li>📉 Fix these: ${T0.needs.map(n => `<span class="gx-chip">${esc(n.need)} · ${n.rank}${ord(n.rank)}</span>`).join(' ')}</li><li>📞 Other teams will call with offers</li><li>⚠️ Every move is final</li></ul></div>`);
   const fits = faList().filter(f => !f.f.signed).slice(0, 3), dl = days(G.date, DEADLINE);
   const news = G.events.slice(G.simFrom || 0).filter(e => e.ai && e.kind === 'trade').reverse();   // every league trade since your last sim (Jacob 12/4)
   const top = `${dl > 0 && dl <= 14 ? `<div class="gx-dlb${dl <= 7 ? ' hot' : ''}">⏰ <b>${dl} day${dl > 1 ? 's' : ''} to the deadline</b>${dl <= 7 ? ' · deadline week: teams are desperate, prices move' : ' · teams start making moves'}</div>` : ''}${news.length ? `<div class="gx-ticker"><b class="gx-tkh">🚨 ${news.length} trade${news.length > 1 ? 's' : ''} since your last sim</b>${news.map(e => `<span>${fmtD(e.date)} · ${esc(e.text.split('; ').join(' · '))}</span>`).join('')}</div>` : ''}`;
@@ -869,8 +882,9 @@ const ord = n => [11, 12, 13].includes(n % 100) ? 'th' : ['th', 'st', 'nd', 'rd'
 function gradeCard(sc) {
   if (!G.done) return card('Your grade', `<div class="gx-grade"><span class="gx-letter big">🔒</span><div><b>Revealed at the deadline</b><ul class="gx-notes2"><li>Graded on your plan: ${GOAL_SHORT[T0.stance].toLowerCase()}</li><li>Only your moves count</li><li>Score out of 100: beat your friends</li></ul></div></div>`);
   const names = { 'Title odds': 'Title odds', 'Top 6 seed odds': 'Top 6 seed odds', 'Contracts (worth minus pay)': 'Player value', 'Draft picks': 'Draft picks', 'Money (tax and cash)': 'Money' };
-  return card(G.done ? 'Final grade' : 'Your grade so far', `<div class="gx-grade"><span class="gx-letter big g-${sc.grade[0]}">${sc.grade}</span>${(n => `<span class="gx-score sm"><b>${n.total}</b><i>/100</i></span>`)(scoreOf(sc))}<div><b>${sc.total >= .05 ? 'Ahead' : sc.total > -.05 ? 'Even' : 'Behind'}: ${vm(sc.total)} in value</b><ul class="gx-notes2"><li>Graded on your plan: ${GOAL_SHORT[T0.stance].toLowerCase()}</li><li>Only your moves count</li><li>C = you stood pat</li></ul></div></div>
-<table class="gx-t"><tbody>${sc.parts.map(p => `<tr><td>${names[p[0]] || p[0]}</td><td class="r">${p[2]}</td><td class="r ${p[1] > .005 ? 'pos' : p[1] < -.005 ? 'neg' : ''}">${vm(p[1])}</td></tr>`).join('')}</tbody></table>
+  return card(G.done ? 'Final grade' : 'Your grade so far', `<div class="gx-grade"><span class="gx-letter big g-${sc.grade[0]}">${sc.grade}</span>${(n => `<span class="gx-score sm"><b>${n.total}</b><i>/100</i></span>`)(scoreOf(sc))}<div><b>${sc.total >= .05 ? 'Ahead' : sc.total > -.05 ? 'Even' : 'Behind'}: ${vm(sc.total)} in value</b><ul class="gx-notes2"><li>Graded on your plan: ${GOAL_SHORT[T0.stance].toLowerCase()} (${Math.round((BLEND[T0.stance] ?? .5) * 100)}% this season, ${Math.round((1 - (BLEND[T0.stance] ?? .5)) * 100)}% long term)</li><li>Only your moves count</li><li>C = you stood pat</li></ul></div></div>
+${(() => { const n = scoreOf(sc), row = p => `<tr><td>${names[p[0]] || p[0]}</td><td class="r">${p[2]}</td><td class="r ${p[1] > .005 ? 'pos' : p[1] < -.005 ? 'neg' : ''}">${vm(p[1])}</td></tr>`, hd = (t, v, w) => `<tr class="gx-th2"><td colspan="2"><b>${t}</b> · counts ${Math.round(w * 100)}%</td><td class="r"><b>${v} (${scoreLetter(v)})</b></td></tr>`;
+  return `<table class="gx-t"><tbody>${hd('📅 This season', n.season, n.w)}${[0, 1, 4].map(i => row(sc.parts[i])).join('')}${hd('🔭 Long term', n.long, 1 - n.w)}${[2, 3].map(i => row(sc.parts[i])).join('')}<tr class="gx-th2"><td colspan="2"><b>🎯 Owner goals</b> · ${n.goals} of 3</td><td class="r"><b>+${GOAL_PTS * n.goals}</b></td></tr></tbody></table>` })()}
 <details class="gx-math"><summary>How grading works</summary><ul class="gx-why"><li>Sims the season ${NSIM.toLocaleString()} times with and without your moves</li><li>Player value = production minus pay, over the contract</li><li>$20M ≈ one average 1st round pick</li></ul></details>`);
 }
 
@@ -1213,6 +1227,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .gx-rcard{display:flex;gap:10px;align-items:flex-start;background:rgba(0,0,0,.25);border-radius:12px;padding:10px 12px}
 .gx-ric{font-size:28px;line-height:1}.gx-rcard b{font:800 15px var(--sans);display:block}.gx-rcard p{margin:3px 0 0;font-size:13.5px;line-height:1.35;color:var(--text)}
 .gx-newc{font-style:normal;font-size:11px;background:#f08a3c;color:#111;border-radius:999px;padding:1px 7px;margin-left:4px;vertical-align:2px}
+.gx-th2 td{padding-top:10px;border-bottom:1px solid var(--l2)}.gx-dirp .gx-row{margin:6px 0 2px}
 .gx-rhead{display:flex;align-items:center;justify-content:space-between;gap:10px}.gx-rhead .gx-h4{margin-bottom:6px}
 .gx-rep{display:grid;grid-template-columns:1fr 1fr;gap:12px}.gx-rep-s{background:rgba(255,255,255,.04);border-radius:12px;padding:10px 12px}.gx-rep-s h4{margin:0 0 6px;font:800 15px var(--sans)}
 .gx-rep-s:nth-child(2){grid-column:1/-1}.gx-rep-g,.gx-rep-l{list-style:none;margin:0;padding:0}.gx-rep-g li,.gx-rep-l li{margin:4px 0;font-size:13.5px}
@@ -1382,7 +1397,7 @@ function finalScreen(sc) {
 ${(() => { const n = scoreOf(sc), pct = n.total / 100, C = 2 * Math.PI * 54, msg = n.total >= 100 ? 'PERFECT. Frame it.' : n.total >= 93 ? 'Elite front office work' : n.total >= 83 ? 'Strong run' : n.total >= 73 ? 'Solid, small wins' : n.total >= 65 ? 'Basically stood pat' : 'Rough deadline';
   const share = `I scored ${n.total}/100 (${sc.grade}) running the ${NM[G.team]} in War Room 🏀 Beat me: https://jacob-segal.github.io/war-room/`;
   return `<div class="gx-bigscore"><svg viewBox="0 0 120 120" width="170" height="170" aria-hidden="true"><circle cx="60" cy="60" r="54" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="10"/><circle class="gx-ring" cx="60" cy="60" r="54" fill="none" stroke="${n.total >= 93 ? '#5fd394' : n.total >= 73 ? '#f3cf6b' : n.total >= 65 ? '#79b8ff' : '#ff7b72'}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - pct)).toFixed(1)}" style="--c:${C.toFixed(1)}" transform="rotate(-90 60 60)"/></svg><div class="gx-bsn"><b data-to="${n.total}">${n.total}</b><i>/ 100</i></div></div>
-<p class="gx-bsm"><b>${msg}</b></p><ul class="gx-notes2 gx-bsl"><li>📈 Trades and signings: <b>${n.base}</b></li><li>🎯 Owner goals: <b>+${n.goals}</b> of 3</li><li>💯 100 = a huge haul AND all 3 goals</li></ul>
+<p class="gx-bsm"><b>${msg}</b></p><ul class="gx-notes2 gx-bsl"><li>📅 This season: <b>${n.season}</b> (${scoreLetter(n.season)}) · counts ${Math.round(n.w * 100)}%</li><li>🔭 Long term: <b>${n.long}</b> (${scoreLetter(n.long)}) · counts ${Math.round((1 - n.w) * 100)}%</li><li>🎯 Owner goals: <b>+${GOAL_PTS * n.goals}</b> (${n.goals} of 3 done, ${GOAL_PTS} each${G.events.some(e => !e.ai && (e.kind === 'trade' || e.kind === 'sign')) ? '' : ': goals count once you make a trade or signing'})</li><li>💯 100 = a great run on both AND all 3 goals</li></ul>
 <div class="gx-row" style="justify-content:center"><button class="gx-btn pri" type="button" data-act="share" data-s="${esc(share)}">📋 Copy my score</button></div>` })()}
 ${(() => { const got = Object.keys(G.cards || {}); return `<div class="gx-reveal">${got.length ? `<p>🃏 <b>${got.length} of ${CARDS.length} CBA cards</b> earned</p><div class="gx-cards fin">${CARDS.filter(c => got.includes(c[0])).map(c => `<div class="gx-cbac on"><span>${c[1]}</span> <b>${c[2]}</b></div>`).join('')}</div>` : '<p>🃏 No CBA cards this run. Make a trade or a signing to start collecting</p>'}</div>` })()}
 <div class="gx-two">${gradeCard(sc)}<div>${card('Your moves', mine.length ? `<div class="gx-feed">${mine.map(m => `<div class="gx-fi"><span>${fmtD(m.date)}</span><p>${esc(m.text)}<small>${esc(m.note || '')}</small></p></div>`).join('')}</div>` : '<p class="gx-sub">You stood pat.</p>')}</div></div>
@@ -1424,6 +1439,7 @@ function onClick(ev) {
   if (act === 'oa') { const o = G.offers[+a.dataset.i]; G.offers.splice(+a.dataset.i, 1); commitTrade(o.st, `Accepted ${o.from}'s offer.`); toast('Deal done.', 'good'); return }
   if (act === 'ocshow') { const o = G.offers[+a.dataset.i]; o.showC = !o.showC; o._opts = null; render(true); return }
   if (act === 'oc') { doCounter(+a.dataset.i, +a.dataset.j); return }
+  if (act === 'dir') { if (dirLocked() || G.dir) return; G.dir = a.dataset.d; save(); location.reload(); return }
   if (act === 'cc') { if (G.callO) counterOn(G.callO, +a.dataset.j, () => { }); return }
   if (act === 'ca') { const o = G.callO; if (!o) return; G.callO = null; G.answer = ''; commitTrade(o.st, `Accepted ${o.from}'s offer.`); toast('Deal done.', 'good'); return }
   if (act === 'cdec') { G.callO = null; G.answer = ''; desk = null; save(); render(); toast('Offer declined.'); return }
@@ -1522,6 +1538,7 @@ document.addEventListener('click', onClick); document.addEventListener('change',
 G = load();
 if (!G || !D.teams[G.team]) { try { localStorage.removeItem(SNAP) } catch (e) { } pickScreen(); return }
 T0 = JSON.parse(JSON.stringify(D.teams[G.team]));
+if (G.dir && G.dir !== T0.stance) { T0.hold = true; T0.stance = G.dir; D.teams[G.team].stance = G.dir }   // a middle team that picked a direction is graded (and trades) on it
 G.offers = G.offers || []; G.results = {}; G.answer = '';
 let ok = true;
 for (const ev of G.events) {
