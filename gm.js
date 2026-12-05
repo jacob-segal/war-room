@@ -56,7 +56,7 @@ function applyTrade(st, ai) {
   Object.keys(st.sel).forEach(k => {
     const [kind, id] = k.split(':'), to = destOf(k);
     if (kind === 'p') { const p = E.findP(id.split('~')[0], id.split('~')[1]), kk = E.kickOf(p); if (kk) { p.sal = +(p.sal + kk.now).toFixed(3); if (p.next > 0 && kk.yrs) p.next = +(p.next + kk.later).toFixed(3); p.kick = null }   // trade kicker paid once
-      p.team = to; p.agg = addDays(st.date, 60); return }
+      p.team = to; p.agg = addDays(st.date, 60); if (p.talk) { p.talk = 0; p.tc = Math.min(p.tc || 0, .1) } return }   // 12/5: the new team isn't shopping him
     const from = E.PK[id].owner, e = ent[k], q = D.picks[from].find(x => x.id === id);
     if (e.kind === 'swap') {   // the sender keeps its pick but may end up with the worse one; the receiver's own pick gets the upside
       const mt = D.picks[to].find(x => x.id === e.mate.id);
@@ -171,9 +171,11 @@ function tradeTarget(from, to, rnd) {
   return n;
 }
 // cornerstones almost never move: a team's 2 best players, anyone 88+, and young core (24 or under, 80+). Better players move less
-function coreOf(t) { const ps = (E.PL[t] || []).filter(p => !p.dead); const top = ps.slice().sort((a, b) => (b.value || 0) - (a.value || 0)).slice(0, 2).map(p => p.name); return new Set([...top, ...ps.filter(p => ov(p) >= 88 || ((p.age || 30) <= 24.5 && ov(p) >= 80)).map(p => p.name)]) }
-function untouchable(p) { const o = ov(p), ps = (E.PL[p.team] || []).filter(q => !q.dead), best = ps.slice().sort((a, b) => (b.value || 0) - (a.value || 0))[0]; return o >= 88 || ((p.age || 30) <= 24.5 && o >= 82) || (best && best.name === p.name && o >= 85) }
-function moveWeight(p, core) { if (core.has(p.name)) return 0.01 * (p.tc || .05); const o = ov(p); return (p.tc || .05) * (o >= 85 ? .25 : o >= 81 ? .55 : 1) }
+// 12/5 Jacob: players in real trade talks (data/trade_talks.json: AD, Zion, Trey Murphy, Herb Jones) are never core
+function coreOf(t) { const ps = (E.PL[t] || []).filter(p => !p.dead && !p.talk); const top = ps.slice().sort((a, b) => (b.value || 0) - (a.value || 0)).slice(0, 2).map(p => p.name); return new Set([...top, ...ps.filter(p => ov(p) >= 88 || ((p.age || 30) <= 24.5 && ov(p) >= 80)).map(p => p.name)]) }
+function untouchable(p) { if (p.talk) return false; const o = ov(p), ps = (E.PL[p.team] || []).filter(q => !q.dead), best = ps.slice().sort((a, b) => (b.value || 0) - (a.value || 0))[0]; return o >= 88 || ((p.age || 30) <= 24.5 && o >= 82) || (best && best.name === p.name && o >= 85) }
+function moveWeight(p, core) { if (p.talk) return 2;   // 12/5: shopped players get called about most weeks
+  if (core.has(p.name)) return 0.01 * (p.tc || .05); const o = ov(p); return (p.tc || .05) * (o >= 85 ? .25 : o >= 81 ? .55 : 1) }
 // position and fit (Jacob 12/4: "a contender should trade for a position and play style they need"; Myles Turner to a Miami
 // that already has Giannis and Bam). Game rule, not backtested. Groups: bigs (any C, or a forward who rebounds like a big:
 // top 30% on the defensive glass), guards (G), wings (everyone else). Rotation = top 8 by minutes after the trade.
@@ -223,11 +225,11 @@ function userBlock(st, res) {
   return out.map(([t, q, why]) => `<div class="gx-reply no"><b>${esc(NM[t])}: "${q}"</b><p class="gx-sub">${why}</p></div>`).join('');
 }
 function goodOffer(r, b) { return E.okFor(r, b) && r[G.team].gain.total >= -0.05 && saneOffer(r, b) }
-function buyersFor(p, rnd) {
+function buyersFor(p, rnd, n = 3) {   // 12/5: a player in trade talks gets calls from 10 teams, not 3
   rnd = rnd || Math.random;
   const want = new Set((D.want[p.name] || []).map(x => x.team));
   const w = t => (want.has(t) ? 3 : 1) * (D.teams[t].stance === 'Buy' ? 1.5 : 1) * (posCheck(t, [p], []).ok ? 1 : 0.15) * (0.4 + rnd());
-  return E.TEAMS.filter(t => t !== p.team && t !== G.team).map(t => [t, w(t)]).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]);
+  return E.TEAMS.filter(t => t !== p.team && t !== G.team).map(t => [t, w(t)]).sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]);
 }
 function describeTrade(st, res) {
   return st.teams.map(t => { const s = res[t].s, inn = s.inP.map(p => p.name).concat(s.pkIn.map(e => (e.kind === 'swap' ? e.label : e.label.split(' ·')[0]) + ((e.label.match(/ \(top \d+ protected\)/) || [''])[0]))).concat(s.pkOut.filter(e => e.kind === 'swap' && e.mate).map(e => `${e.mate.year} ${e.mate.rd === 1 ? '1st' : '2nd'} swap (other half)`)).concat(s.cashIn ? [m1(s.cashIn) + ' cash'] : []); return `${t} gets ${inn.join(', ') || 'nothing'}` }).join('; ');
@@ -264,7 +266,7 @@ async function leagueWeek(from, to, progress) {
     const p = cand.splice(i, 1)[0].p;
     if (p.dead || moved.has(p.name) || p.team === G.team) continue;
     progress(`around the league, calls about ${p.name}…`); await new Promise(r => setTimeout(r, 0));
-    const buyers = buyersFor(p, rnd);
+    const buyers = buyersFor(p, rnd, p.talk ? 10 : 3);
     for (const b of buyers) {
       const T = D.teams[b], seller = p.team;
       let ds; try { ds = E.findDeals(b, p, T.stance === 'Buy' && T.buy_level === 'firsts') } catch (e) { continue }
@@ -634,8 +636,14 @@ const SLOTS = ['PG', 'SG', 'SF', 'PF', 'C'];
 const posFit = (p, slot) => { const s = p.pos || '', g = s.includes('G'), f = s.includes('F'), c = s.includes('C');
   return slot === 'PG' || slot === 'SG' ? (s[0] === 'G' ? 2 : g ? 1 : 0) : slot === 'SF' ? (s[0] === 'F' && !c ? 2 : f ? 1 : 0) : slot === 'PF' ? (f ? (c ? 2 : 1.5) : 0) : (s[0] === 'C' ? 2 : c ? 1 : 0) };
 const liveRoster = t => (E.PL[t] || []).filter(p => !p.dead);
-function rotDefault(t) {   // whole minutes from his real minutes, adding to exactly 240
-  const ps = liveRoster(t), top = new Set(ps.slice().sort((a, b) => (b.mpg || 0) - (a.mpg || 0)).slice(0, 10).map(p => p.name)), m = split(240, ps.map(p => top.has(p.name) ? Math.min(40, p.mpg || 0) : 0)), o = {}; ps.forEach((p, i) => o[p.name] = m[i]); return o }   // a real rotation: top 10 by minutes, the rest sit
+// suggested minutes (Jacob 12/5: "mostly off of overall"): the 10 best players who are playing (overall order) split 240.
+// Each gets 70% from a minutes ladder by his overall rank (34 for the best down to 8 for the 10th) and 30% from his real minutes
+const ROT_LADDER = [34, 33, 32, 31, 30, 24, 20, 16, 12, 8];
+function rotDefault(t) {
+  const ps = liveRoster(t), play = ps.filter(p => (p.mpg || 0) > 0).sort((a, b) => ov(b) - ov(a) || (b.mpg || 0) - (a.mpg || 0)).slice(0, 10);
+  const realTot = play.reduce((a, p) => a + (p.mpg || 0), 0) || 1, rk = new Map(play.map((p, i) => [p.name, i]));
+  const w = ps.map(p => rk.has(p.name) ? Math.min(40, .7 * ROT_LADDER[rk.get(p.name)] + .3 * (p.mpg || 0) * 240 / realTot) : 0);
+  const m = split(240, w), o = {}; ps.forEach((p, i) => o[p.name] = Math.min(40, m[i])); return o }
 function rotCur() {   // what the sliders show: your minutes if you've set them, else normal minutes
   const ps = liveRoster(G.team); if (!G.rot || !Object.keys(G.rot).length) return rotDefault(G.team);
   const o = {}; ps.forEach(p => o[p.name] = G.rot[p.name] != null ? G.rot[p.name] : 0); return o }
@@ -665,7 +673,7 @@ function starters() {   // PG to C: your picks if still on the roster, else the 
 function rotMins(t) {   // minutes per player: your rotation (when it adds to 240), else his real minutes scaled to 240
   const ps = liveRoster(t), top = new Set(ps.slice().sort((a, b) => (b.mpg || 0) - (a.mpg || 0)).slice(0, 10).map(p => p.name)), def = ps.map(p => [p, top.has(p.name) ? (p.mpg || 0) : 0]);
   const scale = a => { const tot = a.reduce((x, [, m]) => x + m, 0) || 1; return a.map(([p, m]) => [p, Math.min(44, m * 240 / tot)]) };
-  if (t === G.team && rotOn()) { const c = rotCur(); return { now: ps.map(p => [p, c[p.name] || 0]), def: scale(def) } }
+  if (t === G.team) { const c = rotOn() ? rotCur() : rotDefault(t); return { now: ps.map(p => [p, c[p.name] || 0]), def: scale(def) } }
   return { now: scale(def), def: scale(def) };
 }
 function rotDelta() {   // points per 100 the rotation adds: sum of impact x (new minutes minus normal minutes) / 48
@@ -1341,7 +1349,7 @@ html.tm .gx-btn.pri:hover:not(:disabled){filter:brightness(1.1)}
 .gx-logo.sm.tcl{background:var(--tc);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.5);box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
 .gx-logo.sm.tcl.dk{color:#10141c;text-shadow:none}
 .gx-tchip{display:inline-block;justify-self:start;padding:2px 8px;border-radius:6px;background:var(--tc);color:#fff;font:800 11.5px/1.45 var(--sans);letter-spacing:.01em;white-space:nowrap;text-shadow:0 1px 1px rgba(0,0,0,.4);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
-.gx-tchip.dk{color:#10141c;text-shadow:none}.gx-trows .gx-tchip{min-width:94px;text-align:center}@media(max-width:600px){.gx-trows .gx-tchip{min-width:0}}
+.gx-tchip.dk{color:#10141c;text-shadow:none}.gx-talk{display:inline-block;font-style:normal;font-size:10.5px;font-weight:700;color:#9cc2ff;background:rgba(110,168,255,.14);border-radius:999px;padding:1px 7px;margin:2px 0 1px}.gx-trows .gx-tchip{min-width:94px;text-align:center}@media(max-width:600px){.gx-trows .gx-tchip{min-width:0}}
 .gx-trows{display:grid;grid-template-columns:max-content 1fr;gap:5px 8px;align-items:baseline;min-width:0}.gx-trows>span{min-width:0;overflow-wrap:anywhere}
 .gx-tk{display:grid;grid-template-columns:46px 1fr;gap:8px;align-items:baseline;padding:7px 0;border-top:1px solid var(--l2)}.gx-tk:first-of-type{border-top:0}
 .gx-news .gx-trows{margin-top:2px}
@@ -1453,15 +1461,15 @@ function statsTab() {
 }
 function leagueTab() {
   const lg = G.events.filter(e => e.ai).slice().reverse(), trades = lg.filter(e => e.kind === 'trade'), other = lg.filter(e => e.kind !== 'trade');
-  const block = D.players.filter(p => !p.dead && p.team !== G.team && (p.tc || 0) > 0 && !(p.elig && p.elig > G.date)).sort((a, b) => b.tc - a.tc).slice(0, 12);
+  const block = D.players.filter(p => !p.dead && p.team !== G.team && (p.tc || 0) > 0 && !(p.elig && p.elig > G.date)).sort((a, b) => (b.talk || 0) - (a.talk || 0) || b.tc - a.tc).slice(0, 12);
   const open = days(G.date, DEADLINE) > 0;
-  const blockRow = p => `<div class="gx-li">${badge(p)}<span><b>${esc(p.name)}${fire(p)}</b><small>${p.team} · ${m1(p.sal)} ${thru(p)} · ${Math.round(p.tc * 100)}% to move${(D.want[p.name] || []).length ? ` · fits ${(D.want[p.name] || []).slice(0, 3).map(x => x.team).join(', ')}` : ''}</small></span>${open ? `<button class="gx-btn sm" type="button" data-act="bid" data-t="${p.team}" data-n="${esc(p.name)}">Make an offer</button>` : ''}</div>`;
+  const blockRow = p => `<div class="gx-li">${badge(p)}<span><b>${esc(p.name)}${fire(p)}</b>${p.talk ? '<i class="gx-talk">📰&nbsp; in trade talks</i>' : ''}<small>${p.team} · ${m1(p.sal)} ${thru(p)} · ${Math.round(p.tc * 100)}% to move${(D.want[p.name] || []).length ? ` · fits ${(D.want[p.name] || []).slice(0, 3).map(x => x.team).join(', ')}` : ''}</small></span>${open ? `<button class="gx-btn sm" type="button" data-act="bid" data-t="${p.team}" data-n="${esc(p.name)}">Make an offer</button>` : ''}</div>`;
   // 12/4 polish: no league trades yet, so skip the empty news box and give the block list the full width
   if (!trades.length) return `${card('On the block', `<p class="gx-sub" style="margin-top:0">No league trades yet (most come close to the deadline). These players are the most likely to move, and who wants them.</p><div class="gx-list gx-cols2">${block.map(blockRow).join('')}</div>`)}
 ${other.length ? card('Signings and waivers', `<div class="gx-newsl">${other.slice(0, 30).map(newsItem).join('')}</div>`) : ''}
 <div class="gx-two">${card('East', standings('East'))}${card('West', standings('West'))}</div>`;
   return `<div class="gx-two">${card('Trade news', trades.length ? `<div class="gx-newsl">${trades.map(newsItem).join('')}</div>` : `<p class="gx-sub">No trades yet. Teams start dealing as the weeks go by, and most deals come close to the deadline.</p>`, `<span class="gx-sub">${trades.length} trade${trades.length === 1 ? '' : 's'}</span>`)}
-<div>${card('On the block', `<p class="gx-sub" style="margin-top:0">Players most likely to be traded by the deadline, and who wants them.</p><div class="gx-list">${block.map(p => `<div class="gx-li">${badge(p)}<span><b>${esc(p.name)}${fire(p)}</b><small>${p.team} · ${m1(p.sal)} ${thru(p)} · ${Math.round(p.tc * 100)}% to move${(D.want[p.name] || []).length ? ` · fits ${(D.want[p.name] || []).slice(0, 3).map(x => x.team).join(', ')}` : ''}</small></span>${open ? `<button class="gx-btn sm" type="button" data-act="bid" data-t="${p.team}" data-n="${esc(p.name)}">Make an offer</button>` : ''}</div>`).join('')}</div>`)}
+<div>${card('On the block', `<p class="gx-sub" style="margin-top:0">Players most likely to be traded by the deadline, and who wants them.</p><div class="gx-list">${block.map(blockRow).join('')}</div>`)}
 ${other.length ? card('Signings and waivers', `<div class="gx-newsl">${other.slice(0, 30).map(newsItem).join('')}</div>`) : ''}</div></div>
 <div class="gx-two">${card('East', standings('East'))}${card('West', standings('West'))}</div>`;
 }
@@ -1763,7 +1771,7 @@ const noOvr = true;   // overalls are display only, so every run shows the lates
 if (ok && (!SCHED.length || noOvr)) {   // a run started before the schedule or overalls existed: borrow them from today's data (display only)
   fetch('trade_data.js', { cache: 'no-store' }).then(r => r.text()).then(txt => {
     const F = JSON.parse(txt.slice(txt.indexOf('=') + 1).trim().replace(/;$/, ''));
-    if (noOvr) { const m = {}; (F.players || []).concat(F.fa || []).forEach(p => { if (p.ovr != null) m[p.name] = p }); D.players.concat(D.fa).forEach(p => { const q = m[p.name]; if (q) { p.ovr = q.ovr; p.box = q.box; if (q.pp) { p.pp = q.pp; p.px = q.px } } }) }
+    if (noOvr) { const m = {}; (F.players || []).concat(F.fa || []).forEach(p => { if (p.ovr != null) m[p.name] = p }); D.players.concat(D.fa).forEach(p => { const q = m[p.name]; if (q) { p.ovr = q.ovr; p.box = q.box; if (q.pp) { p.pp = q.pp; p.px = q.px } if (q.talk && q.team === p.team && !G.events.some(e => e.kind === 'trade' && e.text.includes(p.name))) { p.talk = 1; p.tc = q.tc } } }) }
     if (!SCHED.length) {
       if (!G.schedFrom) { G.schedFrom = G.date; save() }
       SCHED = (F.sched || []).filter(g => g[0] > G.schedFrom); D.sched = SCHED;
