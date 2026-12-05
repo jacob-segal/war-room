@@ -58,7 +58,7 @@ footer{max-width:900px;margin:56px auto 0;padding:18px 20px 40px;display:flex;fl
 <div class="hw-f">quality = BPM (pulled toward −2 by 400 minutes) + 0.3 × (points per game − 10) + 0.08 × (minutes per game − 15)</div>
 <ul>
 <li><b>Career first.</b> The baseline averages his past seasons, weighted 1, 0.6, 0.36, 0.22, 0.13, 0.08 going back, each scaled by minutes up to 2,000, and pulled toward −2 by 400 minutes. Then it's 85% that average and 15% his best full season of the last three.</li>
-<li><b>Then this season, a little.</b> This season moves the baseline by its share: minutes ÷ (minutes + 800 + 0.4 × career minutes, capped at 6,000). A rookie moves fast. A ten year vet barely moves in December.</li>
+<li><b>Then this season.</b> First its share by minutes: minutes ÷ (minutes + 800 + 0.4 × career minutes, capped at 6,000), so a rookie moves fast and a ten year vet barely moves. Then this season takes half of what's left. Tested 12/4: standing on Dec 3 of last season with only the games played by then, this predicted the rest of the season best (error 2.15 down to 1.87 across 322 players). It also catches role changes: a vet whose minutes collapsed drops, a young guy playing real minutes well rises.</li>
 <li><b>Rookies.</b> Draft slot sets a starting point (pick 1 = 80, pick 5 = 76, pick 14 = 72, pick 30 = 69, 2nd round about 67), which still counts some in years 2 and 3.</li>
 <li><b>Age.</b> Past 31 the baseline drops 0.15 × years past 31 + 0.02 × that squared, and this season counts more, so a slow year from a 34 year old is treated as real.</li>
 <li><b>Scale.</b> Everyone is ranked and mapped to a 2K like curve: 1st = 98, 10th = 92, 50th = 85, 100th = 81, 250th = 75, 450th = 69.</li>
