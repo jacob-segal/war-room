@@ -147,6 +147,22 @@ function tradeTarget(from, to, rnd) {
 function coreOf(t) { const ps = (E.PL[t] || []).filter(p => !p.dead); const top = ps.slice().sort((a, b) => (b.value || 0) - (a.value || 0)).slice(0, 2).map(p => p.name); return new Set([...top, ...ps.filter(p => ov(p) >= 88 || ((p.age || 30) <= 24.5 && ov(p) >= 80)).map(p => p.name)]) }
 function untouchable(p) { const o = ov(p), ps = (E.PL[p.team] || []).filter(q => !q.dead), best = ps.slice().sort((a, b) => (b.value || 0) - (a.value || 0))[0]; return o >= 88 || ((p.age || 30) <= 24.5 && o >= 82) || (best && best.name === p.name && o >= 85) }
 function moveWeight(p, core) { if (core.has(p.name)) return 0.01 * (p.tc || .05); const o = ov(p); return (p.tc || .05) * (o >= 85 ? .25 : o >= 81 ? .55 : 1) }
+// position and fit (Jacob 12/4: "a contender should trade for a position and play style they need"; Myles Turner to a Miami
+// that already has Giannis and Bam). Game rule, not backtested. Groups: bigs (any C, or a forward who rebounds like a big:
+// top 30% on the defensive glass), guards (G), wings (everyone else). Rotation = top 8 by minutes after the trade.
+const grpOf = p => { const s = p.pos || ''; return s.includes('C') || (s[0] === 'F' && ((p.skills || {})['Defensive rebounding'] ?? 0) >= .7) ? 'B' : s === 'G' ? 'G' : 'W' };
+const GRP_CAP = { B: 2, G: 3, W: 3 }, GRP_W = { B: 'big', G: 'guard', W: 'wing' };
+function posCheck(t, inP, outP) {   // { ok, why }: would a team that's trying to win actually want this player?
+  if (D.teams[t].stance === 'Sell' || !inP.length) return { ok: true };
+  const main = inP.slice().sort((a, b) => ov(b) - ov(a))[0]; if (ov(main) >= 84) return { ok: true, why: 'star' };
+  const out = new Set(outP.map(p => p.name)), g = grpOf(main);
+  const rot = liveRoster(t).filter(p => !out.has(p.name)).sort((a, b) => (b.mpg || 0) - (a.mpg || 0)).slice(0, 8), same = rot.filter(p => grpOf(p) === g).sort((a, b) => ov(b) - ov(a));
+  const fit = fitOf(main, t), cap = GRP_CAP[g];
+  if (same.length < cap) return { ok: true, why: `needs a ${GRP_W[g]}` };
+  if (ov(main) > ov(same[cap - 1])) return { ok: true, why: `upgrade at ${GRP_W[g]}` };
+  if (fit >= .65) return { ok: true, why: 'fixes a weak spot' };
+  return { ok: false, why: `already has ${same.slice(0, cap).map(p => p.name).join(' and ')} ahead of him at ${GRP_W[g]}, and he doesn't fix a weak spot` };
+}
 function realDeal(st, res, b, seller) {
   if (!E.okFor(res, b) || !E.okFor(res, seller)) return false;
   for (const t of st.teams) { const s = res[t].s; if (!s.inP.length && !s.pkIn.length && !(s.cashIn > 0)) return false;   // "GSW gets nothing" is not a trade
@@ -160,17 +176,18 @@ function realDeal(st, res, b, seller) {
     if (firstsOut >= 2 && best(s.inP) < 82) return false;                                                        // two 1sts only buy a real starter
     if (firstsOut >= 1 && best(s.inP) < 78) return false;                                                        // a 1st only buys a real rotation player
     if (firstsOut >= 1 && best(s.outP) > best(s.inP) + 2) return false;                                          // the team giving the best player doesn't also pay a 1st
-    if (res[t].gain.total > 0.6) return false; }                                                                 // nobody wins by more than about half a 1st
+    if (res[t].gain.total > 0.6) return false;
+    if (!posCheck(t, s.inP, s.outP).ok) return false; }                                                                 // nobody wins by more than about half a 1st
   return true;
 }
 // an offer worth your time: they like it, you come out about even or better, and you get something real back
 // an offer a real GM would actually make (12/4): no cornerstones, at most 3 pieces back, and not a steal for you (over 0.8 of a first)
-function saneOffer(r, b) { const me = G.team, s = r[me].s, n = s.inP.length + s.pkIn.length, core = coreOf(b); return n > 0 && n <= 3 && r[me].gain.total <= 0.8 && !s.inP.some(p => core.has(p.name)) }
+function saneOffer(r, b) { const me = G.team, s = r[me].s, n = s.inP.length + s.pkIn.length, core = coreOf(b); return n > 0 && n <= 3 && r[me].gain.total <= 0.8 && !s.inP.some(p => core.has(p.name)) && posCheck(b, r[b].s.inP, r[b].s.outP).ok }
 function goodOffer(r, b) { return E.okFor(r, b) && r[G.team].gain.total >= -0.05 && saneOffer(r, b) }
 function buyersFor(p, rnd) {
   rnd = rnd || Math.random;
   const want = new Set((D.want[p.name] || []).map(x => x.team));
-  const w = t => (want.has(t) ? 3 : 1) * (D.teams[t].stance === 'Buy' ? 1.5 : 1) * (0.4 + rnd());
+  const w = t => (want.has(t) ? 3 : 1) * (D.teams[t].stance === 'Buy' ? 1.5 : 1) * (posCheck(t, [p], []).ok ? 1 : 0.15) * (0.4 + rnd());
   return E.TEAMS.filter(t => t !== p.team && t !== G.team).map(t => [t, w(t)]).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]);
 }
 function describeTrade(st, res) {

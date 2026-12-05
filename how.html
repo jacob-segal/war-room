@@ -78,6 +78,7 @@ footer{max-width:900px;margin:56px auto 0;padding:18px 20px 40px;display:flex;fl
 <li><b>Options.</b> A team option is only ever positive (the team declines a bad one). A player option is only ever negative (he leaves if he's underpaid).</li>
 <li><b>Depth.</b> Only a team's top 10 by value play real minutes. A bargain outside that top 10 counts 40%. Five cheap bench guys can't outvalue a starter.</li>
 <li><b>Roster limit.</b> If a trade puts a team over 15, its lowest value players get waived. The team still pays them and loses their value, and that cost is part of the trade.</li>
+<li><b>Rookie floor.</b> A rookie with little NBA record is valued at least at what his draft slot is worth (2026 class fully, 2025 class at 60%), so a top 10 pick never reads as a salary dump.</li>
 <li><b>Picks.</b> Each pick is worth a share of an average first (1.00), from where the owner is projected to finish, how far out it is, and any protection. $20M of contract value or cash = one average first.</li>
 </ul>
 </section>
@@ -121,7 +122,8 @@ footer{max-width:900px;margin:56px auto 0;padding:18px 20px 40px;display:flex;fl
 <table class="hw-t"><thead><tr><th>Window</th><th>Trades</th></tr></thead><tbody>
 <tr><td>Normal weeks</td><td>1 to 2 a week</td></tr><tr><td>The week before deadline week</td><td>3 to 5</td></tr><tr><td>The 6 days before the deadline</td><td>5 to 10</td></tr><tr><td>Deadline day</td><td>4 to 7</td></tr></tbody></table>
 <p>Who gets shopped is a weighted draw by each player's trade chance (a model fit on real trades, from contract, age, team direction and role). Better players move less: 85+ at a quarter of the rate, 81+ at about half, cornerstones almost never. A league deal only happens if:</p>
-<ul><li>both teams' gain clears their own bar, and the buyer's yes chance is at least 30%</li><li>both teams get something back (no nothing for something)</li><li>neither side wins by more than 1.2 firsts</li><li>no plan clash, no core players leaving</li><li>it's legal under every cap rule</li></ul>
+<ul><li>both teams' gain clears their own bar, and the buyer's yes chance is at least 30%</li><li>both teams get something back (no nothing for something)</li><li>neither side wins by more than 1.2 firsts</li><li>no plan clash, no core players leaving</li><li>it's legal under every cap rule</li><li>each side gives at most 4 pieces and 3 players; a 1st only buys a 78+ player and two 1sts only an 82+</li><li><b>it fits the roster.</b> A team that isn't selling only adds a guard, wing or big if it has an open spot there in its top 8, the new guy is better than the one he passes, or he fixes one of its weak spots. Stars (84+) always fit. This is a game rule, not backtested.</li></ul>
+<p>Real trades that happen after the last BBRef update are added by hand so rosters match real life.</p>
 </section>
 
 <section id="games"><h2>Games and box scores</h2>
