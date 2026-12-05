@@ -112,11 +112,12 @@ function gainOf(t, r) {
   // prospect for a vet (12/4, Jacob OK'd: "the Raptors would never do that"; NOT backtested, the 177 real trades can't tell):
   // no team sends a recent first round pick (last 4 drafts, 24 and under) for a 31+ player unless a first comes back
   const pros = r.s.outP.filter(p => p.dpk), vet = r.s.inP.some(p => (p.age || 27) >= 31), firstIn = r.s.pkIn.some(e => e.p && e.p.rd === 1 && e.kind === 'pick');
-  if (pros.length && vet && !firstIn && tot > -0.6) { parts.push(['Prospect for a vet', -0.6 - tot, 'keeps its young pick']); tot = -0.6 }
+  const prosVet = pros.length && vet && !firstIn;
+  if (prosVet && tot > -0.6) { parts.push(['Prospect for a vet', -0.6 - tot, 'keeps its young pick']); tot = -0.6 }
   // similar players (game rule from Jacob 12/4, NOT backtested): a straight swap of main pieces within 3 overall on similar pay, no picks,
   // is never a flat no. Front offices disagree about players this close, so the side that loses on our numbers still says yes about 1 in 10
   const ovOf = p => p.ovr ?? 75;
-  if (bi && bo && Math.abs(ovOf(bi) - ovOf(bo)) <= 3 && bi.sal / Math.max(bo.sal, .5) >= .7 && bi.sal / Math.max(bo.sal, .5) <= 1.43 && Math.abs(r.pkv) <= 0.15 && tot < -0.3 && !parts.some(x => x[0] === 'Prospect for a vet')) { parts.push(['Similar players', -0.3 - tot, 'close call']); tot = -0.3 }
+  if (bi && bo && Math.abs(ovOf(bi) - ovOf(bo)) <= 3 && bi.sal / Math.max(bo.sal, .5) >= .7 && bi.sal / Math.max(bo.sal, .5) <= 1.43 && Math.abs(r.pkv) <= 0.15 && tot < -0.3 && !prosVet) { parts.push(['Similar players', -0.3 - tot, 'close call']); tot = -0.3 }
   return { total: tot, parts, g, stance: T.stance || 'Hold', clash: parts.some(x => x[0] === 'Plan clash'), similar: parts.some(x => x[0] === 'Similar players') };
 }
 function dealCheck(res) {

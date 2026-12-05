@@ -41,6 +41,21 @@ footer a{color:var(--accent)!important}
 .hw-toc a{font:600 12.5px var(--sans);color:var(--muted);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:5px 12px;background:rgba(255,255,255,.03)}
 .hw-toc a:hover{color:var(--fg)}
 .hw section{padding-top:34px;scroll-margin-top:70px}
+.hw section.hw-s{padding-top:10px}
+.hw-d{border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.02);padding:0 18px}
+.hw-d>summary{list-style:none;cursor:pointer;padding:14px 0;display:flex;align-items:center;justify-content:space-between}
+.hw-d>summary::-webkit-details-marker{display:none}
+.hw-d>summary h2{margin:0;font-size:20px}
+.hw-d>summary::after{content:"+";font:700 22px var(--sans);color:var(--muted);transition:transform .2s}
+.hw-d[open]>summary::after{transform:rotate(45deg)}
+.hw-d[open]{padding-bottom:16px}
+.hw-d>summary:hover h2{color:var(--accent)}
+.hw-d table{max-width:100%}
+@media(max-width:600px){.hw-d table{font-size:12px}.hw-d th,.hw-d td{padding:6px 5px!important}.hw-d th{letter-spacing:0!important}.hw-d{padding:0 12px}}
+.hw-all{font:600 12.5px var(--sans);color:var(--accent);border:1px solid var(--accent);border-radius:999px;padding:5px 12px;background:transparent;cursor:pointer}
+.hw-cba{padding-left:18px}.hw-cba li{margin:6px 0}
+.hw section h3{font:700 16px var(--sans);margin:18px 0 6px}
+.hw-kick{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}.hw-kick span{font-size:12.5px;border:1px solid var(--line);border-radius:999px;padding:3px 10px;background:rgba(255,255,255,.03)}
 .hw h2{font:800 24px var(--disp);margin:0 0 12px;display:flex;align-items:center;gap:12px}
 .hw h2::before{content:"";width:22px;height:3px;border-radius:2px;background:var(--accent)}
 .hw p,.hw li{color:#c9d2e3} .hw b{color:var(--fg)} .hw ul{padding-left:20px} .hw li{margin:6px 0}
@@ -59,27 +74,67 @@ footer{max-width:900px;margin:56px auto 0;padding:18px 20px 40px;display:flex;fl
 <li>🎯&nbsp; Your score blends this season and the long term by your plan, plus 3 owner goals. 100 is rare.</li>
 <li>📊&nbsp; Overall is for show. Trades run on impact (RAPM) and contracts.</li>
 </ul></div>
-<nav class="hw-toc" aria-label="On this page"><a href="#ovr">Overall</a><a href="#imp">Impact</a><a href="#value">Player value</a><a href="#fit">Team fit</a><a href="#trade">Trade answers</a><a href="#rules">Special rules</a><a href="#talks">Patience and calls</a><a href="#league">League trades</a><a href="#games">Games and box scores</a><a href="#rot">Rotation</a><a href="#grade">Grade and score</a><a href="#cap">Cap rules</a><a href="#tests">Backtests</a></nav></section>
+<nav class="hw-toc" aria-label="On this page"><a href="#cba">📜&nbsp; CBA guide</a><a href="#ovr">Overall</a><a href="#imp">Impact</a><a href="#value">Player value</a><a href="#fit">Team fit</a><a href="#trade">Trade answers</a><a href="#rules">Special rules</a><a href="#talks">Patience and calls</a><a href="#league">League trades</a><a href="#games">Games and box scores</a><a href="#rot">Rotation</a><a href="#grade">Grade and score</a><a href="#tests">Backtests</a><button type="button" class="hw-all" id="hw-all">Open all</button></nav></section>
 
-<section id="ovr"><h2>Overall rating</h2>
-<p>The overall is a 2K style number for how good a player is, built from Basketball Reference box scores. It's for display and sorting. Trade answers don't use it (they use impact and contracts, below).</p>
+<section id="cba" class="hw-s"><details class="hw-d"><summary><h2>CBA guide</h2></summary>
+<p>Every rule of the NBA's collective bargaining agreement that can come up between Dec 4 and the Feb 4 deadline is in the game. Run into one and you earn its card. 2026-27 numbers.</p>
+<h3>💵 The money lines</h3>
+<ul class="hw-cba">
+<li><b>Salary cap: $165.0M.</b> Under it, you can sign or trade for players with cap room.</li>
+<li><b>Luxury tax: $200.4M.</b> Every $1 over costs $1.50 or more in tax, and repeat taxpayers pay more.</li>
+<li><b>1st apron: $209.0M.</b> Over it: trades can't take back more salary than they send, no sign and trades, smaller mid-level.</li>
+<li><b>2nd apron: $221.7M.</b> Over it: no combining salaries, no cash in trades, and the 1st round pick 7 years out can't be traded.</li>
+<li><b>Salary floor: $148.5M.</b> Teams below it pay the gap to their players at season end.</li>
+</ul>
+<h3>🤝 Trades</h3>
+<ul class="hw-cba">
+<li><b>Salary matching.</b> Over the cap, you send salary to take salary back. Under the 1st apron you can take back up to 125% (plus $250K, more for small salaries). Over it, only 100%.</li>
+<li><b>Hard caps.</b> Taking back more salary than you send hard caps you at the 1st apron for the rest of the season. Combining salaries hard caps you at the 2nd.</li>
+<li><b>Aggregation and the 60 day rule.</b> Combining 2 or more salaries to take back a bigger one is banned over the 2nd apron. A player you just traded for can't be combined with other salary for 60 days.</li>
+<li><b>Trade exceptions.</b> Send out more salary than you take back and you get a credit for the difference, good for a year. Use it to take in a player without sending salary back.</li>
+<li><b>Cash.</b> Up to $8.5M a season can go in trades. Not allowed over the 2nd apron.</li>
+<li><b>Picks.</b> Picks can be traded up to 7 drafts out. The Stepien rule: you can't leave yourself without a 1st in back to back years. Picks can be protected (they stay home if they land in the protected range) or swapped (the other team gets the better of two picks).</li>
+<li><b>Newly signed players.</b> Players who signed this offseason can't be traded until Dec 15. Players signed during the season wait 3 months.</li>
+<li><b>Trade kickers.</b> Some players get a bonus when traded: a percent of what's left on their deal (option years left out), at most 15%. The team trading him pays it, his salary goes up for the team getting him, and that team has to match the bigger number. Max salary players' kickers don't count this season. Kickers show as 💰 in trade lists. This season's:
+<div class="hw-kick"><span>Nickeil Alexander-Walker 7.5%</span><span>OG Anunoby 15%</span><span>Bradley Beal 15%</span><span>Devin Booker 10%</span><span>Mikal Bridges 5.69%</span><span>Jalen Brunson 15%</span><span>Clint Capela 5%</span><span>Tari Eason 10%</span><span>Anthony Edwards 15%</span><span>Shai Gilgeous-Alexander 15%</span><span>Rudy Gobert 7.5%</span><span>Aaron Gordon 3%</span><span>Draymond Green 15%</span><span>Tyrese Haliburton 15%</span><span>James Harden 15%</span><span>Isaiah Hartenstein 15%</span><span>Al Horford 15%</span><span>Kyrie Irving 15%</span><span>LeBron James 15%</span><span>Ty Jerome 15%</span><span>Derrick Jones Jr. 5%</span><span>Walker Kessler 15%</span><span>Naji Marshall 5%</span><span>CJ McCollum 7.5%</span><span>Jordan Miller 3%</span><span>Klay Thompson 15%</span><span>Myles Turner 15%</span><span>Peyton Watson 7.5%</span><span>Derrick White 15%</span></div><small>Source: Hoops Rumors' 2026-27 trade kicker list.</small></li>
+</ul>
+<h3>✍️ Signings</h3>
+<ul class="hw-cba">
+<li><b>Minimum contract.</b> Any team can sign a player for the minimum, even way over the aprons.</li>
+<li><b>Mid-level exception.</b> Lets a team over the cap sign a real free agent. The non-taxpayer version is bigger but hard caps you at the 1st apron; the taxpayer version is smaller and stops at the 2nd.</li>
+<li><b>Bi-annual exception.</b> A smaller exception for teams under the 1st apron. Using it hard caps you there.</li>
+<li><b>Cap room and the room exception.</b> Under the cap, you can sign a player into your room. Doing that costs you the mid-level and bi-annual: you get the smaller room exception (about $9.4M, no hard cap) instead.</li>
+<li><b>Proration.</b> Signing mid-season, only the part of the season that's left counts on this year's cap.</li>
+</ul>
+<h3>👥 Roster</h3>
+<ul class="hw-cba">
+<li><b>Roster size.</b> 14 to 15 standard contracts. Five teams start above 15 from hardship signings. That's legal, but they can't sign anyone new until they're back under 15.</li>
+<li><b>Dead money.</b> Waive a player and you still pay him. His salary stays on your cap.</li>
+<li><b>Buyouts.</b> A player gives back part of what he's owed so he can pick his next team. The rest is dead money. Teams over the 1st apron can't sign a bought out player who made more than the non-taxpayer mid-level, and you can't bring back a player you bought out. How much he gives back is a game rule (older, bench and expiring players give back more, up to 20%).</li>
+</ul>
+<h3>🚫 Not in the game</h3>
+<p>Offseason and multi-season rules: Bird rights, re-signing your own free agents, extensions, two-way contracts, the draft and summer free agency. The game ends at the deadline, so they never come up.</p>
+</details></section>
+
+<section id="ovr" class="hw-s"><details class="hw-d"><summary><h2>Overall rating</h2></summary>
+<p>The overall is a 0 to 99 number for how good a player is, built from Basketball Reference box scores. It's for display and sorting. Trade answers don't use it (they use impact and contracts, below).</p>
 <div class="hw-f">quality = BPM (pulled toward −2 by 400 minutes) + 0.3 × (points per game − 10) + 0.08 × (minutes per game − 15)</div>
 <ul>
 <li><b>Career first.</b> The baseline averages his past seasons, weighted 1, 0.6, 0.36, 0.22, 0.13, 0.08 going back, each scaled by minutes up to 2,000, and pulled toward −2 by 400 minutes. Then it's 85% that average and 15% his best full season of the last three.</li>
 <li><b>Then this season.</b> First its share by minutes: minutes ÷ (minutes + 800 + 0.4 × career minutes, capped at 6,000), so a rookie moves fast and a ten year vet barely moves. Then this season takes half of what's left, once he's played 12 games (less before that: after 1 game it's a twelfth of the half, so one game back from an injury can't sink a player). Scaling by games beat scaling by minutes in the same test. Tested 12/4: standing on Dec 3 of last season with only the games played by then, this predicted the rest of the season best (error 2.15 down to 1.87 across 322 players). It also catches role changes: a vet whose minutes collapsed drops, a young guy playing real minutes well rises.</li>
 <li><b>Rookies.</b> Draft slot sets a starting point (pick 1 = 80, pick 5 = 76, pick 14 = 72, pick 30 = 69, 2nd round about 67), which still counts some in years 2 and 3.</li>
 <li><b>Age.</b> Past 31 the baseline drops 0.15 × years past 31 + 0.02 × that squared, and this season counts more, so a slow year from a 34 year old is treated as real.</li>
-<li><b>Scale.</b> Everyone is ranked and mapped to a 2K like curve: 1st = 98, 10th = 92, 50th = 85, 100th = 81, 250th = 75, 450th = 69.</li>
+<li><b>Scale.</b> Everyone is ranked and mapped to a curve: 1st = 98, 10th = 92, 50th = 85, 100th = 81, 250th = 75, 450th = 69.</li>
 </ul>
 <p class="hw-n"><b>Tested 12/4:</b> should impact (RAPM) be blended into the overall? Adding it made the overall no better at predicting next season's production (it won 26% of 300 resamples), so it stays out. It would help predict next season's impact, which is why trade answers already use impact directly. This is why a player like Hugo González sits at 69 on 15 minutes a night even with a strong impact number.</p>
-</section>
+</details></section>
 
-<section id="imp"><h2>Impact</h2>
+<section id="imp" class="hw-s"><details class="hw-d"><summary><h2>Impact</h2></summary>
 <p>Impact is my own RAPM model: a ridge regression on every possession of last season, solving for how many points per 100 possessions each player adds with the other nine players on the floor held fixed. It's shrunk by playing time: impact × min(possessions, 4,000) ÷ 4,000, so a 600 possession sample counts for 15%.</p>
 <p>When players move in a trade, the team's rating changes by the sum of impact × expected share of minutes for players in, minus the same for players out. That change is "on paper, per 100".</p>
-</section>
+</details></section>
 
-<section id="value"><h2>Player value and contracts</h2>
+<section id="value" class="hw-s"><details class="hw-d"><summary><h2>Player value and contracts</h2></summary>
 <ul>
 <li><b>Worth a year.</b> Production is ranked among veterans and priced like the market pays it: what a player like him usually gets on a veteran deal. A player with under 300 possessions of NBA track record is valued near the minimum.</li>
 <li><b>Contract value</b> (surplus) = worth minus pay, for the rest of this season plus every future year. Future years age the worth: 7% a year from 30 to 33, then 15% a year after 33.</li>
@@ -90,9 +145,9 @@ footer{max-width:900px;margin:56px auto 0;padding:18px 20px 40px;display:flex;fl
 <li><b>Older players.</b> Players 34 and up are valued by the role they have now: full value at 20 minutes a game, less below that. Their past seasons can't carry them.</li>
 <li><b>Picks.</b> Each pick is worth a share of an average first (1.00), from where the owner is projected to finish, how far out it is, and any protection. $20M of contract value or cash = one average first.</li>
 </ul>
-</section>
+</details></section>
 
-<section id="fit"><h2>Team fit</h2>
+<section id="fit" class="hw-s"><details class="hw-d"><summary><h2>Team fit</h2></summary>
 <ul>
 <li>Every team has 3 weak spots from its stats this season (like getting to the line, turnovers or shot quality allowed). Fit says how well a player covers them, 0 to 100, with the weakest spot counting most.</li>
 <li>Each skill is half his own box score rate (free throws per possession, turnovers, steals and so on) and half what his team actually does on that stat with him on the floor (RAPM for that one stat, from last season's possessions, adjusting for the other nine players).</li>
@@ -100,8 +155,8 @@ footer{max-width:900px;margin:56px auto 0;padding:18px 20px 40px;display:flex;fl
 <li><b>Plays</b> (in the roster detail): his three most common play types this season from NBA stats (pick and roll, isolation, spot up and so on), the share of his plays, and how well he scores on them next to other players. Updated daily. For show, not used in trade answers.</li>
 <li><b>Teammates' looks</b>: how much better (or worse) the shots his teammates get are with him on the floor, with his own shots left out, in expected points per 100 shots. From every shot last season, adjusting for who's shooting and who's defending. It holds up well year to year (same player, 0.73 correlation), but it barely predicts a lineup's shot quality on its own, so it's shown, not used in fit or trades. Creators like Brunson, Cunningham and Dončić lead it; bigs who don't space the floor sit at the bottom.</li>
 </ul>
-</section>
-<section id="trade"><h2>How a team answers a trade</h2>
+</details></section>
+<section id="trade" class="hw-s"><details class="hw-d"><summary><h2>How a team answers a trade</h2></summary>
 <p>Each team scores a deal by its own goal. The total is its gain, in firsts:</p>
 <div class="hw-f">gain = w<sub>title</sub> × Δ title odds + w<sub>top6</sub> × Δ top 6 odds + w<sub>sur</sub> × Δ contract value ÷ 20 + w<sub>pick</sub> × Δ picks + w<sub>money</sub> × (tax saved + cash) ÷ 20</div>
 <table class="hw-t"><thead><tr><th>Goal</th><th>Title</th><th>Top 6</th><th>Contracts</th><th>Picks</th><th>Money</th></tr></thead><tbody>
@@ -116,42 +171,42 @@ footer{max-width:900px;margin:56px auto 0;padding:18px 20px 40px;display:flex;fl
 <tr><td>🟢 likely</td><td>yes chance 75% or more</td></tr><tr><td>🟢 close</td><td>60% to 75%</td></tr><tr><td>🟡 maybe</td><td>40% to 60%</td></tr><tr><td>🔴 long shot</td><td>under 40%</td></tr>
 <tr><td>🚫 insulting</td><td>gain under −2.5, or under −0.5 while they'd get back less than 30% of what they give</td></tr></tbody></table>
 <p>Whether a team actually says yes is a weighted coin flip at that chance, seeded so the same offer on the same day gets the same answer. When a deal is far off, the GM counters with up to two changes: one of your players, one of your picks, or taking back their bad salary.</p>
-</section>
+</details></section>
 
-<section id="rules"><h2>Special rules</h2>
+<section id="rules" class="hw-s"><details class="hw-d"><summary><h2>Special rules</h2></summary>
 <ul>
 <li><b>Plan clash</b> (game rule, not backtested). A rebuilding team trading its young main piece (25 or under) for a 30+ main piece, with no picks coming back, says yes about 1 time in 10. Real rebuilders do take older players about as often as anyone (15% vs 14%), but almost always with picks attached.</li>
 <li><b>Prospect for a vet</b> (game rule, not backtested). No team trades a first round pick from the last four drafts (24 or under) for a player 31 or older unless a first round pick comes back.</li>
 <li><b>Similar players</b> (game rule, not backtested). A straight 1 for 1 within 3 overall, pay within 30%, no picks, is never below about 10% yes for either side. Front offices disagree about players that close.</li>
 <li><b>Cornerstones.</b> A team's two most valuable players, anyone 88+, and young core (24 or under, 80+) never move in league trades, and your offers can't pry them loose either: the team says they're part of its core. Your offers also follow the other league rules: every team gets something back, at most 3 players and 4 pieces a side, no deal where you come out more than 1.2 firsts ahead, and no deal that leaves a team short at a position. In the Trade Finder, anyone 88+, young and 82+, or a team's best player at 85+ returns "No trades found".</li>
 </ul>
-</section>
+</details></section>
 
-<section id="talks"><h2>Patience and surprise calls</h2>
+<section id="talks" class="hw-s"><details class="hw-d"><summary><h2>Patience and surprise calls</h2></summary>
 <ul>
 <li>Each team has 3 patience a week. A long shot costs 1, a maybe 0.5, a close offer 0.25, a likely offer nothing. At 0 they hang up until next week.</li>
 <li>An insulting offer ends talks on the spot for the week.</li>
 <li>Every time you change screens there's a 12% chance a GM calls with an offer, at most once a week, only for deals that work for both sides. Offers come from teams weighted by who's targeting the player and who's buying, so they don't all come from one team.</li>
 <li>Offers stay open until the week ends, as long as everyone in them is still on the same team.</li>
 </ul>
-</section>
+</details></section>
 
-<section id="report"><h2>After every move and every sim</h2>
+<section id="report" class="hw-s"><details class="hw-d"><summary><h2>After every move and every sim</h2></summary>
 <ul><li><b>Every trade, signing and waiver</b> opens a box with the CBA rules it used, in plain words: salary matching, cap room, hard caps, the 60 day rule, tax and apron lines crossed, pick rules, roster size. Each rule you hit earns its CBA card.</li>
 <li><b>Every sim</b> (a game, a week or to the deadline) opens a report: your games, your players' averages over that stretch against their season, every league trade, CBA changes (players becoming tradable, new cards) and where your goals stand.</li>
 <li><b>Answering a call</b> lets you accept, decline, or counter by asking for one more thing, same as offers in your inbox.</li></ul>
-</section>
+</details></section>
 
-<section id="league"><h2>League trades</h2>
+<section id="league" class="hw-s"><details class="hw-d"><summary><h2>League trades</h2></summary>
 <p>The other 29 teams trade with each other on a real deadline calendar:</p>
 <table class="hw-t"><thead><tr><th>Window</th><th>Trades</th></tr></thead><tbody>
 <tr><td>Normal weeks</td><td>1 to 2 a week</td></tr><tr><td>The week before deadline week</td><td>3 to 5</td></tr><tr><td>The 6 days before the deadline</td><td>5 to 10</td></tr><tr><td>Deadline day</td><td>4 to 7</td></tr></tbody></table>
 <p>Who gets shopped is a weighted draw by each player's trade chance (a model fit on real trades, from contract, age, team direction and role). Better players move less: 85+ at a quarter of the rate, 81+ at about half, cornerstones almost never. A league deal only happens if:</p>
 <ul><li>both teams' gain clears their own bar, and the buyer's yes chance is at least 30%</li><li>both teams get something back (no nothing for something)</li><li>neither side wins by more than 1.2 firsts</li><li>no plan clash, no core players leaving</li><li>it's legal under every cap rule</li><li>each side gives at most 4 pieces and 3 players; a 1st only buys a 78+ player and two 1sts only an 82+</li><li><b>it fits the roster.</b> A team that isn't selling only adds a guard, wing or big if it has an open spot there in its top 8, the new guy is better than the one he passes, or he fixes one of its weak spots. Stars (84+) always fit. This is a game rule, not backtested.</li></ul>
 <p>Real trades that happen after the last BBRef update are added by hand so rosters match real life.</p>
-</section>
+</details></section>
 
-<section id="games"><h2>Games and box scores</h2>
+<section id="games" class="hw-s"><details class="hw-d"><summary><h2>Games and box scores</h2></summary>
 <ul>
 <li>The real 2026-27 schedule. Each team's rating is its projected net rating per 100, plus every trade's on paper change, plus your rotation.</li>
 <li>Home win chance = 0.5 + 0.0261 × (home rating − away rating) + 0.06 home court, kept between 5% and 95%.</li>
@@ -160,15 +215,15 @@ footer{max-width:900px;margin:56px auto 0;padding:18px 20px 40px;display:flex;fl
 <li>🔥 marks a player whose last 5 games are at least 20% and 4 points, rebounds and assists above his season (or last 10 at 15% and 3), playing 15+ minutes. It's for show: in the same test about a fifth of a hot stretch carried forward, and the last 10 games weight already counts that. They're saved when the game is played, so a later trade doesn't rewrite history.</li>
 <li>Sim 1 game plays to your next game. Sim a week plays 7 days. Sim to the deadline plays it all out, and the league keeps dealing the whole way.</li>
 </ul>
-</section>
+</details></section>
 
-<section id="rot"><h2>Rotation</h2>
+<section id="rot" class="hw-s"><details class="hw-d"><summary><h2>Rotation</h2></summary>
 <p>Set anyone's minutes on the Roster page. Minutes get scaled to 240, nobody plays over 44.</p>
 <div class="hw-f">rotation effect = Σ impact × (your minutes − normal minutes) ÷ 48, capped at ±3 per 100</div>
 <p>Playing a +2.5 impact player 10 more minutes in place of a −1 player adds about (2.5 + 1) × 10 ÷ 48 ≈ +0.7 per 100, or about 2% a game. It changes your games, not your grade odds. Overalls don't change with minutes: overall rates how good a player is per minute, and minutes decide how much of that you get.</p>
-</section>
+</details></section>
 
-<section id="grade"><h2>Grade and score</h2>
+<section id="grade" class="hw-s"><details class="hw-d"><summary><h2>Grade and score</h2></summary>
 <ul>
 <li>Your grade compares two versions of the season, each simulated 4,000 times: the league with your moves, and the league with only the AI's moves. Only what you did counts.</li>
 <li>It uses the same goal weights as trade answers. Contenders are judged on title odds, rebuilders on picks and contracts.</li>
@@ -180,19 +235,11 @@ footer{max-width:900px;margin:56px auto 0;padding:18px 20px 40px;display:flex;fl
 <li><b>100 is supposed to be rare.</b> All three goals add 9, so a perfect score needs a blended 91 or better: an A on the plan's main grade and a strong showing on the other. The target is about 3 to 5% of good runs on every plan.</li>
 <li><b>Middle teams pick a direction.</b> A stay flexible team chooses before its first sim or move: go for it (graded and given goals like a win now team), reset (like a rebuilder), or stay flexible. It locks once you start, so you can't wait and pick whichever grades better. Your own trade meters follow the choice too.</li>
 </ul>
-</section>
+</details></section>
 
-<section id="cap"><h2>Cap rules</h2>
-<p>2026-27 numbers: cap $165.0M, tax $200.4M, first apron $209.0M, second apron $221.7M. Salary matching follows the CBA's tiers, teams over the first apron can't take back more salary, teams over the second can't combine salaries or send cash, hard capped teams can't go over their apron, the Stepien rule, the 7 years out pick rule, trade exceptions, the mid-level and bi-annual, minimum deals and newly signed player dates (Dec 15 and the 60 day rule).</p>
-<ul>
-<li><b>Trade kickers.</b> 29 players have one this season (list from Hoops Rumors' 2026-27 tracker). The bonus is a percent of what's left on the deal, option years left out, up to 15%. The team trading him pays it, his salary goes up for the team getting him, and that team has to match the bigger number. Max salary players' kickers are void this season.</li>
-<li><b>Buyouts.</b> You can buy out any player on your roster. He gives back part of what he's owed (older, bench and expiring players give back more, up to 20%; a game rule, not backtested), the rest stays on your cap as dead money, and he becomes a free agent. You can't bring him back this season, and teams over the first apron can't sign a bought out player who made more than the non-taxpayer mid-level.</li>
-<li><b>Room exception.</b> Sign a player with cap room and you give up the mid-level and bi-annual for the smaller room exception (about $9.4M, no hard cap).</li>
-<li><b>Roster spots.</b> Teams carry 14 to 15 standard contracts. Five teams start above 15 from hardship signings; that's legal, but you can't sign anyone new until you're back under 15.</li>
-</ul>
-</section>
 
-<section id="tests"><h2>Backtests</h2>
+
+<section id="tests" class="hw-s"><details class="hw-d"><summary><h2>Backtests</h2></summary>
 <p>Most rules were tested on real trades from past seasons: for each real trade, does the model rate it better than fake trades built from the same teams? And do picks flow toward the team giving up more value?</p>
 <table class="hw-t"><thead><tr><th>Test</th><th>Result</th><th>Kept?</th></tr></thead><tbody>
 <tr><td>Player value: salary only vs impact only vs box score vs blends</td><td>Blends of impact and box score beat either alone at spotting real trades</td><td>Blend kept</td></tr>
@@ -203,6 +250,18 @@ footer{max-width:900px;margin:56px auto 0;padding:18px 20px 40px;display:flex;fl
 <tr><td>This season only discount</td><td>Hurt</td><td>No</td></tr>
 <tr><td>Impact blended into overall</td><td>No better at predicting next season's production (won 26% of resamples)</td><td>No</td></tr>
 </tbody></table>
-</section>
+</details></section>
 </main>
+<script>
+// 12/4 Jacob: each section is a drop-down; the links at the top open the one they point to
+(function () {
+  const openTo = id => { const sec = document.getElementById(id); if (!sec) return; const d = sec.querySelector('details'); if (d) d.open = true; const h = document.querySelector('header.top'), off = h && getComputedStyle(h).position === 'sticky' ? h.offsetHeight + 12 : 12; window.scrollTo({ top: sec.getBoundingClientRect().top + scrollY - off, behavior: 'smooth' }) };
+  document.querySelectorAll('.hw-toc a').forEach(a => a.addEventListener('click', e => { e.preventDefault(); const id = a.getAttribute('href').slice(1); history.replaceState(null, '', '#' + id); openTo(id) }));
+  const all = document.getElementById('hw-all'), ds = [...document.querySelectorAll('details.hw-d')];
+  const sync = () => { all.textContent = ds.every(d => d.open) ? 'Close all' : 'Open all' };
+  all.addEventListener('click', () => { const o = !ds.every(d => d.open); ds.forEach(d => d.open = o); sync() });
+  ds.forEach(d => d.addEventListener('toggle', sync));
+  if (location.hash) setTimeout(() => openTo(location.hash.slice(1)), 50);
+})();
+</script>
 <footer><span>Sources: NBA play by play and box scores through Dec 3, 2026 · Basketball Reference transactions and contracts · Spotrac cap details · free agent list from the NBA.com tracker via <a href="https://databallr.com">databallr</a>. Player impact is my own RAPM model.</span><span>A personal, non-commercial project. Not affiliated with the NBA, its teams or the NBPA. Cap figures, prorating and dead money are approximate.</span></footer></body></html>
