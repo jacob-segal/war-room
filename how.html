@@ -72,7 +72,7 @@ footer{max-width:900px;margin:56px auto 0;padding:18px 20px 40px;display:flex;fl
 <li>🔁&nbsp; Trade, sign, waive and set minutes. Every team answers by its own plan and says why.</li>
 <li>📅&nbsp; Sim to the Feb 4 deadline. The other 29 teams trade too, and some will call you.</li>
 <li>🎯&nbsp; Your score blends this season and the long term by your plan, plus 3 owner goals. 100 is rare.</li>
-<li>📊&nbsp; Overall is for show. Trades run on impact (RAPM) and contracts.</li>
+<li>📊&nbsp; Overall's box score counts for team strength (half, with impact). Trade answers run on impact and contracts.</li>
 </ul></div>
 <nav class="hw-toc" aria-label="On this page"><a href="#cba">📜&nbsp; CBA guide</a><a href="#ovr">Overall</a><a href="#imp">Impact</a><a href="#value">Player value</a><a href="#fit">Team fit</a><a href="#trade">Trade answers</a><a href="#rules">Special rules</a><a href="#talks">Patience and calls</a><a href="#league">League trades</a><a href="#games">Games and box scores</a><a href="#rot">Rotation</a><a href="#grade">Grade and score</a><a href="#tests">Backtests</a><button type="button" class="hw-all" id="hw-all">Open all</button></nav></section>
 
@@ -117,7 +117,7 @@ footer{max-width:900px;margin:56px auto 0;padding:18px 20px 40px;display:flex;fl
 </details></section>
 
 <section id="ovr" class="hw-s"><details class="hw-d"><summary><h2>Overall rating</h2></summary>
-<p>The overall is a 0 to 99 number for how good a player is, built from Basketball Reference box scores. It's for display and sorting. Trade answers don't use it (they use impact and contracts, below).</p>
+<p>The overall is a 0 to 99 number for how good a player is, built from Basketball Reference box scores. It's for display and sorting, and its box score quality is half of team strength (title odds and wins, see Impact). Trade answers don't use it (they use impact and contracts, below).</p>
 <div class="hw-f">quality = BPM (pulled toward −2 by 400 minutes) + 0.3 × (points per game − 10) + 0.08 × (minutes per game − 15)</div>
 <ul>
 <li><b>Career first.</b> The baseline averages his past seasons, weighted 1, 0.6, 0.36, 0.22, 0.13, 0.08 going back, each scaled by minutes up to 2,000, and pulled toward −2 by 400 minutes. Then it's 85% that average and 15% his best full season of the last three.</li>
@@ -132,7 +132,9 @@ footer{max-width:900px;margin:56px auto 0;padding:18px 20px 40px;display:flex;fl
 
 <section id="imp" class="hw-s"><details class="hw-d"><summary><h2>Impact</h2></summary>
 <p>Impact is my own RAPM model: a ridge regression on every possession of last season, solving for how many points per 100 possessions each player adds with the other nine players on the floor held fixed. It's shrunk by playing time: impact × min(possessions, 4,000) ÷ 4,000, so a 600 possession sample counts for 15%.</p>
-<p>When players move in a trade, the team's rating changes by the sum of impact × expected share of minutes for players in, minus the same for players out. That change is "on paper, per 100".</p>
+<p>When players move in a trade, the team's rating changes by the sum of team strength × expected share of minutes for players in, minus the same for players out. That change is "on paper, per 100".</p>
+<p><b>Team strength</b> is half impact and half box score quality (the number behind the overall), both ranked against rotation players and put on the impact scale. So star power counts: Anthony Davis is about 0 by impact but +2.2 by team strength.</p>
+<p class="hw-n"><b>Tested 12/5:</b> for 120 team seasons (2021-22 to 2024-25), I predicted each team's net rating from the season before's player numbers, weighted by the minutes they really played, scoring each season with a model fit on the others. Typical miss: impact only 3.34 points per 100, box score only 3.25, half and half 3.04. Half and half won 3 of 4 seasons and 99.75% of 4,000 resamples.</p>
 </details></section>
 
 <section id="value" class="hw-s"><details class="hw-d"><summary><h2>Player value and contracts</h2></summary>
@@ -223,8 +225,8 @@ footer{max-width:900px;margin:56px auto 0;padding:18px 20px 40px;display:flex;fl
 <p>Set anyone's minutes on the Roster page. Minutes get scaled to 240, nobody plays over 44.</p>
 <p><b>Suggested minutes and starters.</b> The best players start: the five who fit PG to C with the highest overalls. Suggested minutes go to the 10 best players who are playing, mostly by overall: 70% from a ladder by overall rank (34 minutes for the best, then 33, 32, 31, 30, 24, 20, 16, 12, 8) and 30% from his real minutes this season. Your games use these until you set your own.</p>
 <p><b>Positions.</b> Every player has one main position (PG, SG, SF, PF or C), from Basketball Reference's current listing with a few fixes. He can start one spot up or one spot down from it: a small forward can play shooting guard or power forward, not center. A few players break the rule (LeBron can run the point). Start someone further away and the Roster page flags him as out of position.</p>
-<div class="hw-f">rotation effect = Σ impact × (your minutes − normal minutes) ÷ 48, capped at ±3 per 100</div>
-<p>Playing a +2.5 impact player 10 more minutes in place of a −1 player adds about (2.5 + 1) × 10 ÷ 48 ≈ +0.7 per 100, or about 2% a game. It changes your games, not your grade odds. Overalls don't change with minutes: overall rates how good a player is per minute, and minutes decide how much of that you get.</p>
+<div class="hw-f">rotation effect = Σ team strength × (your minutes − normal minutes) ÷ 48, capped at ±3 per 100</div>
+<p>Playing a +2.5 team strength player 10 more minutes in place of a −1 player adds about (2.5 + 1) × 10 ÷ 48 ≈ +0.7 per 100, or about 2% a game. It changes your games, not your grade odds. Overalls don't change with minutes: overall rates how good a player is per minute, and minutes decide how much of that you get.</p>
 </details></section>
 
 <section id="grade" class="hw-s"><details class="hw-d"><summary><h2>Grade and score</h2></summary>
@@ -252,6 +254,7 @@ footer{max-width:900px;margin:56px auto 0;padding:18px 20px 40px;display:flex;fl
 <tr><td>Displacement (a new player pushes someone's minutes down)</td><td>Hurt</td><td>No</td></tr>
 <tr><td>Rebuilders discount older players</td><td>Hurt. Real rebuilders take older players at about the same rate (15% vs 14%)</td><td>No</td></tr>
 <tr><td>This season only discount</td><td>Hurt</td><td>No</td></tr>
+<tr><td>Team strength: impact only vs box score only vs half and half</td><td>Half and half predicted team net rating best (3.04 vs 3.34 typical miss, won 99.75% of resamples)</td><td>Half and half</td></tr>
 <tr><td>Impact blended into overall</td><td>No better at predicting next season's production (won 26% of resamples)</td><td>No</td></tr>
 </tbody></table>
 </details></section>

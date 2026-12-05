@@ -70,6 +70,8 @@ const clone = st => JSON.parse(JSON.stringify(st));
 function tax(over, rep) { if (over <= 0) return 0; const r = rep ? [2.5, 2.75, 3.5, 4.25] : [1.5, 1.75, 2.5, 3.25]; let t = 0, i = 0; while (over > 1e-9) { const rate = i < 4 ? r[i] : r[3] + 0.5 * (i - 3), c = Math.min(D.tax_step, over); t += c * rate; over -= c; i++ } return t }
 function status(p) { return p >= D.a2 ? 'Over 2nd apron' : p >= D.a1 ? 'Over 1st apron' : p >= D.tax ? 'Over tax' : p >= D.cap ? 'Over cap' : 'Under cap' }
 function share(p) { return Math.min(p.mpg || 0, 34) / 48 }
+// 12/5: team strength per player = 50% impact + 50% box score quality (gm_tools str, backtest/star_power_test.py). Falls back to impact
+function sv(p) { return p.str != null ? p.str : (p.imp || 0) }
 function sig(z) { return 1 / (1 + Math.exp(-z)) }
 function pickEntry(k, st) {
   const p = PK[k.slice(2)], R = destOf(k, st), sw = st.swap[k], pr = st.prot[k] || 0;
@@ -201,7 +203,7 @@ function evaluate(st) {
     const firstsOut = s.pkOut.filter(e => e.p.rd === 1 && e.kind === 'pick');
     if (firstsOut.length && T.stance === 'Buy' && T.buy_level !== 'firsts') add('warn', `Plan says buy cheap: one good player adds only ${(T.d_title * 100).toFixed(1)} points of title odds here (firsts OK at ${Math.round(D.cuts.title_first * 100)}+).`, 'plan');
     if (firstsOut.length && T.stance === 'Hold') add('warn', 'Plan says hold: keep the firsts until the tripwires pick a direction.', 'plan');
-    const dNet = s.inP.reduce((a, p) => a + p.imp * share(p), 0) - s.outP.reduce((a, p) => a + p.imp * share(p), 0);
+    const dNet = s.inP.reduce((a, p) => a + sv(p) * share(p), 0) - s.outP.reduce((a, p) => a + sv(p) * share(p), 0);
     // depth: only a team's top 10 by value play real minutes. A bargain outside that rotation counts 40% (he can be re-traded,
     // but he isn't helping). Stops five cheap bench guys from outvaluing a starter plus firsts. Backtest 12/4 (depth_test.py): neutral on real trades
     const rotOf = pool => new Set(pool.filter(p => !p.dead).sort((a, b) => (b.value ?? 0) - (a.value ?? 0)).slice(0, DEPTH_K).map(p => p.name));
@@ -519,7 +521,7 @@ ${line('Cost of the trade', z => per(z, (z, t) => sm(z.r[t].after - z.r[t].befor
   };
 }
 // engine for GM mode (gm.js): same rules, same "would they do it", same simulation
-window.TE = { kickOf, PROT, mate, ev, swapGain, D, PL, PK, TEAMS, reindex, evaluate, dealCheck, okFor, gainOf, simulate, findDeals, findP, key, clone, share, tax, status, pickEntry, CLOSE, FIRST_M, GW, DEPTH_K, DEPTH_LAM };
+window.TE = { kickOf, PROT, mate, ev, swapGain, D, PL, PK, TEAMS, reindex, evaluate, dealCheck, okFor, gainOf, simulate, findDeals, findP, key, clone, share, sv, tax, status, pickEntry, CLOSE, FIRST_M, GW, DEPTH_K, DEPTH_LAM };
 if (document.getElementById('tm-controls')) {
 readHash(); controls(); go(true); finder(); savedUI();
 window.addEventListener('hashchange', () => { readHash(); controls(); go(true) });

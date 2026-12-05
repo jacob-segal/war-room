@@ -81,7 +81,7 @@ function applyTrade(st, ai) {
 }
 function waiveInfo(p) {
   const fut = (p.next > 0 ? p.next : p.sal) * Math.max(0, (p.years || 1) - 1), pay = D.left_frac * p.sal + fut;
-  return { dNet: -p.imp * E.share(p), sur: -(p.surplus + pay) };
+  return { dNet: -E.sv(p) * E.share(p), sur: -(p.surplus + pay) };
 }
 function applyWaive(t, name, ai) {
   const p = E.findP(t, name); if (!p) throw new Error('no player');
@@ -108,7 +108,7 @@ function applyBuyout(t, name, ai) {
   const T = D.teams[t], b = buyoutInfo(p), pre = p.sal, ref = D.fa.find(x => x.yos != null && x.yos === p.exp) || D.fa.find(x => x.yos >= 10) || D.fa[0];
   p.sal = +(p.sal - b.capCut).toFixed(3); if (p.next > 0) p.next = +(p.next - b.nextCut).toFixed(3); p.dead = true; T.roster -= 1; T.dead = (T.dead || 0) + p.sal; T.pay = +(T.pay - b.capCut).toFixed(3); T.status = E.status(T.pay);
   bumpAll(t, b.dNet, !!ai);
-  D.fa.push({ name: p.name, age: Math.floor(p.age || 0) || null, yos: p.exp, pid: p.pid, imp: p.imp, rated: true, sal: ref.sal, full: ref.full, prev_poss: p.prev_poss, skills: p.skills || {}, ask: ref.full, ovr: p.ovr, box: p.box, bought: { from: t, pre } });
+  D.fa.push({ name: p.name, age: Math.floor(p.age || 0) || null, yos: p.exp, pid: p.pid, imp: p.imp, str: p.str, rated: true, sal: ref.sal, full: ref.full, prev_poss: p.prev_poss, skills: p.skills || {}, ask: ref.full, ovr: p.ovr, box: p.box, bought: { from: t, pre } });
   E.reindex(); return b;
 }
 
@@ -141,7 +141,7 @@ function applySign(t, ev, ai) {
   const f = D.fa.find(x => x.name === ev.name), T = D.teams[t]; if (!f || f.signed) throw new Error('no free agent');
   const c = signCheck(t, f, ev.how, ev.salary); if (c.R.length) throw new Error('not allowed');
   if (ev.salary < f.ask - 1e-9 && ev.how !== 'min') throw new Error('below ask');
-  const p = { name: f.name, team: t, pid: f.pid, sal: c.hit, next: ev.years > 1 ? +(ev.salary * 1.05).toFixed(2) : 0, years: ev.years, opt: '', expiring: ev.years > 1 ? 0 : 1, age: f.age, imp: f.imp, rapm: null, prev_poss: f.prev_poss, mpg: SIGN_MPG, gp: 0, pos: '', exp: f.yos, tc: null, skills: f.skills || {},
+  const p = { name: f.name, team: t, pid: f.pid, sal: c.hit, next: ev.years > 1 ? +(ev.salary * 1.05).toFixed(2) : 0, years: ev.years, opt: '', expiring: ev.years > 1 ? 0 : 1, age: f.age, imp: f.imp, str: f.str, rapm: null, prev_poss: f.prev_poss, mpg: SIGN_MPG, gp: 0, pos: '', exp: f.yos, tc: null, skills: f.skills || {},
     elig: [addDays(ev.date, 90), '2026-12-15'].sort().pop(), agg: null, dead: false, value: f.ask, surplus: 0 };
   p.surplus = +((f.ask - ev.salary) * (D.left_frac + Math.max(0, ev.years - 1))).toFixed(2);
   D.players.push(p); f.signed = t;
@@ -150,7 +150,7 @@ function applySign(t, ev, ai) {
   // room exception (12/4): a team that signs with cap room gives up its mid-level and bi-annual and gets the smaller room exception instead
   if (ev.how === 'room' && !(T.mle && T.mle.type === 'Room')) { T.mle = { type: 'Room', available: +(D.cap * 0.05678).toFixed(2) }; T.bae = 0; T.usedRoom = true }
   if (c.hard && (!T.hard_cap || c.hard < T.hard_cap)) { T.hard_cap = c.hard; T.hard_which = c.hard === D.a1 ? 'first' : 'second' }
-  T.pay = c.after; T.roster += 1; T.status = E.status(T.pay); bumpAll(t, f.imp * E.share(p), !!ai); E.reindex();
+  T.pay = c.after; T.roster += 1; T.status = E.status(T.pay); bumpAll(t, E.sv(p) * E.share(p), !!ai); E.reindex();
   return { p, c };
 }
 
@@ -263,12 +263,12 @@ function aiFixRoster(t, date) {
   const T = D.teams[t];
   for (let i = 0; i < 6 && T.roster > Math.max(15, T.ros_max || 15); i++) {
     const ps = (E.PL[t] || []).filter(p => !p.dead), cheap = ps.filter(p => p.sal <= 5), pool = cheap.length ? cheap : ps;
-    const p = pool.slice().sort((a, b) => (a.imp || 0) - (b.imp || 0))[0]; if (!p) break;
+    const p = pool.slice().sort((a, b) => E.sv(a) - E.sv(b))[0]; if (!p) break;
     applyWaive(t, p.name, true);
     G.events.push({ kind: 'waive', ai: true, team: t, name: p.name, date, text: `${t} waives ${p.name} to get back to 15` });
   }
   for (let i = 0; i < 6 && T.roster < 14; i++) {
-    const f = D.fa.filter(x => !x.signed && !signCheck(t, x, 'min', x.full).R.length).sort((a, b) => b.imp - a.imp)[0]; if (!f) break;
+    const f = D.fa.filter(x => !x.signed && !signCheck(t, x, 'min', x.full).R.length).sort((a, b) => E.sv(b) - E.sv(a))[0]; if (!f) break;
     const ev = { kind: 'sign', ai: true, team: t, name: f.name, how: 'min', salary: f.full, years: 1, date };
     applySign(t, ev, true);
     G.events.push(Object.assign(ev, { text: `${t} signs ${f.name} to a minimum deal to get back to 14` }));
@@ -698,10 +698,10 @@ function rotMins(t) {   // minutes per player: your rotation (when it adds to 24
   if (t === G.team) { const c = rotOn() ? rotCur() : rotDefault(t); return { now: ps.map(p => [p, c[p.name] || 0]), def: scale(def) } }
   return { now: scale(def), def: scale(def) };
 }
-function rotDelta() {   // points per 100 the rotation adds: sum of impact x (new minutes minus normal minutes) / 48
+function rotDelta() {   // points per 100 the rotation adds: sum of team strength (impact + box) x (new minutes minus normal minutes) / 48
   if (!G || !G.rot || !Object.keys(G.rot).length) return 0;
   const { now, def } = rotMins(G.team), dm = new Map(def.map(([p, m]) => [p.name, m]));
-  const d = now.reduce((a, [p, m]) => a + (p.imp || 0) * (m - (dm.get(p.name) || 0)) / 48, 0);
+  const d = now.reduce((a, [p, m]) => a + E.sv(p) * (m - (dm.get(p.name) || 0)) / 48, 0);
   return Math.max(-3, Math.min(3, d));
 }
 const rating = t => D.teams[t].base.fwd + ((DA[t] || [0])[0] || 0) + (t === G.team ? rotDelta() : 0);
@@ -1748,7 +1748,7 @@ function doSign() {
   const mleType = (T.mle || {}).type, { p, c } = applySign(me, ev), taxA = E.tax(T.pay - D.tax, false);
   const via = { min: 'a minimum deal', mle: `the ${mleType}`, bae: 'the bi-annual exception', room: 'cap room' }[signing.how];
   ev.text = `Signed ${f.name} with ${via}: ${m1(signing.salary)} a year, ${signing.years} year${signing.years > 1 ? 's' : ''} (${m1(c.hit)} on this season's cap).`;
-  ev.note = `${f1(f.imp * E.share(p))} per 100 on paper${taxA > taxB ? `, adds ${m1(taxA - taxB)} of luxury tax` : ''}${p.surplus < -0.05 ? `, paid ${sm(-p.surplus)} more than he asked` : ''}${c.hard && T.hard_cap === c.hard ? `. Hard capped at ${m1(c.hard)}` : ''}.`;
+  ev.note = `${f1(E.sv(f) * E.share(p))} per 100 on paper${taxA > taxB ? `, adds ${m1(taxA - taxB)} of luxury tax` : ''}${p.surplus < -0.05 ? `, paid ${sm(-p.surplus)} more than he asked` : ''}${c.hard && T.hard_cap === c.hard ? `. Hard capped at ${m1(c.hard)}` : ''}.`;
   ev.mine = { sur: p.surplus, pkv: 0, mon: taxB - taxA };
   G.events.push(ev); signing = null; save(); render(true); signBox(ev, p, c, payB, taxB, taxA, via);
 }
@@ -1796,6 +1796,12 @@ const noOvr = true;   // overalls are display only, so every run shows the lates
 if (ok && (!SCHED.length || noOvr)) {   // a run started before the schedule or overalls existed: borrow them from today's data (display only)
   fetch('trade_data.js', { cache: 'no-store' }).then(r => r.text()).then(txt => {
     const F = JSON.parse(txt.slice(txt.indexOf('=') + 1).trim().replace(/;$/, ''));
+    // 12/5: team strength switched to impact + box (str). A run locked before that has no str, and strength is built during the
+    // replay, so add str to the saved data once and reload: the replay then rebuilds title odds on the new numbers
+    if (!D.strPatched && !D.players.some(p => p.str != null) && (F.players || []).some(p => p.str != null)) { try {
+      const S = JSON.parse(localStorage.getItem(SNAP)), sm = {}; (F.players || []).concat(F.fa || []).forEach(p => { if (p.str != null) sm[p.name] = p.str });
+      (S.players || []).concat(S.fa || []).forEach(p => { if (sm[p.name] != null) p.str = sm[p.name] }); S.strPatched = true;
+      localStorage.setItem(SNAP, JSON.stringify(S)); location.reload(); return } catch (e) { } }
     if (noOvr) { const m = {}; (F.players || []).concat(F.fa || []).forEach(p => { if (p.ovr != null) m[p.name] = p }); D.players.concat(D.fa).forEach(p => { const q = m[p.name]; if (q) { p.ovr = q.ovr; p.box = q.box; if (q.pp) { p.pp = q.pp; p.px = q.px } if (q.talk && q.team === p.team && !G.events.some(e => e.kind === 'trade' && e.text.includes(p.name))) { p.talk = 1; p.tc = q.tc } } }) }
     if (!SCHED.length) {
       if (!G.schedFrom) { G.schedFrom = G.date; save() }
