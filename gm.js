@@ -19,7 +19,7 @@ function rngf(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 |
 const hashStr = s => { let h = 7; for (const c of s) h = Math.imul(h, 31) + c.charCodeAt(0) | 0; return h };
 
 // ---------- run state: events are the save; the world is rebuilt by replaying them on the locked data ----------
-let G = null, T0 = null, desk = null, DA = {}, DI = {}, simCache = {};
+let REPLAY = false, G = null, T0 = null, desk = null, DA = {}, DI = {}, simCache = {};
 const START_DATE = D.asof, DEADLINE = D.deadline;
 function save() { try { localStorage.setItem(SKEY, JSON.stringify(G, (k, v) => k === '_opts' ? undefined : v)) } catch (e) { } }
 function load() { try { return JSON.parse(localStorage.getItem(SKEY) || 'null') } catch (e) { return null } }
@@ -33,8 +33,14 @@ function extraRules(st, res) {
   st.teams.forEach(t => { const c = st.cash[t] || 0; if (c > 0 && cashUsed(t) + c > D.cash_limit + 1e-9) out.push([t, `has already sent ${m1(cashUsed(t))} in cash this season; the limit is ${m1(D.cash_limit)}.`]) });
   if (st.teams.length > 2) st.teams.forEach(t => { if ((st.cash[t] || 0) > 0 && !(st.cashTo || {})[t]) out.push([t, 'pick who gets the cash.']) });
   if (st.date > DEADLINE) out.push(['', `the trade deadline (${fmtD(DEADLINE)}) has passed.`]);
+  // 12/5 Jacob got stuck at 12 players, hard capped with no room for a minimum deal. A hard cap holds even for minimums,
+  // so block a trade of yours that leaves you short of 14 without room under the hard cap to sign back up
+  if (!REPLAY && G && st.teams.includes(G.team) && res[G.team]) { const t = G.team, r = res[t], T = D.teams[t];
+    const cap = Math.min(T.hard_cap || Infinity, r.R.some(x => x.tag === 'hard1') ? D.a1 : Infinity, r.R.some(x => x.tag === 'hard2') ? D.a2 : Infinity), need = Math.max(0, 14 - r.ros);
+    if (need && cap < Infinity && r.after + need * minHit() > cap + 1e-9) out.push([t, `leaves you at ${r.ros} players, hard capped at ${m1(cap)}. Payroll after is ${m1(r.after)}, and ${need} minimum deal${need > 1 ? 's' : ''} to get back to 14 would take it to ${m1(r.after + need * minHit())}. A hard cap holds even for minimum deals, so you'd be stuck. Send out more salary or take back more players.`]) }
   return out;
 }
+const minHit = () => Math.min(...D.fa.filter(f => !f.signed && f.ask <= f.full + .01).map(f => f.sal), 2);
 const legalAll = (st, res) => Object.values(res).every(r => r.legal) && !extraRules(st, res).length;
 
 // ---------- applying moves to the world (D), shared by live play and replay ----------
@@ -1393,6 +1399,9 @@ function faList() {
   return D.fa.filter(f => faShowSigned || !f.signed).map(f => { let a = 0, b = 0; nd.forEach((n, i) => { if (f.skills && f.skills[n.need] != null) { a += w[i] * f.skills[n.need]; b += w[i] } }); const st = strengths(f.skills); return { f, fit: b ? a / b : 0, good: st.good, bad: st.bad } })
     .sort((x, y) => (!!x.f.signed - !!y.f.signed)).filter(() => true).sort((x, y) => { const a = FGET[FS.k](x), b = FGET[FS.k](y); return (!!x.f.signed - !!y.f.signed) || (typeof a === 'string' ? a.localeCompare(b) * FS.d : (a - b) * FS.d) });
 }
+// 12/5: explain a hard capped roster you can't fill, and the way out
+function stuckHtml(T) { if (T.roster >= 14 || !T.hard_cap) return ''; const need = 14 - T.roster, gap = T.pay + need * minHit() - T.hard_cap; if (gap <= 1e-9) return '';
+  return `<div class="gx-reply no"><b>🔒 You can't get back to 14 players right now</b><p class="gx-sub">You're hard capped at ${m1(T.hard_cap)} and payroll is ${m1(T.pay)}. You need ${need} more player${need > 1 ? 's' : ''} to reach 14, and minimum deals count about ${m1(minHit())} each, so that would put you ${m1(gap)} over. A hard cap holds even for minimum deals. The way out is a trade: send out at least ${m1(gap)} more salary than you take back, and you can then fill the spots with minimum deals. Waiving doesn't help, since his salary stays on your cap.</p></div>` }
 function faTab() {
   const me = G.team, T = D.teams[me], L = faList();
   let form = '';
@@ -1406,7 +1415,7 @@ function faTab() {
 ${c.R.length ? `<ul class="gx-bad">${c.R.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<div class="gx-row"><button class="gx-btn pri" type="button" data-act="sgo"${c.R.length ? ' disabled' : ''}>Make the offer</button><button class="gx-btn ghost" type="button" data-act="sx">Cancel</button></div><div id="gm-smsg"></div></div>`;
   }
   return card('Free agency', `<p class="gx-sub" style="margin-top:0">Most December free agents take the minimum. Fit = how well he covers your weak spots (${T0.needs.map(n => esc(n.need).toLowerCase()).join(', ')}).</p>
-<div class="gx-row"><label class="gx-sub"><input type="checkbox" data-act="fasigned"${faShowSigned ? ' checked' : ''}> Show players who signed</label><span class="gx-sub">Roster ${rosTxt(T)}</span></div>${form}
+${stuckHtml(T)}<div class="gx-row"><label class="gx-sub"><input type="checkbox" data-act="fasigned"${faShowSigned ? ' checked' : ''}> Show players who signed</label><span class="gx-sub">Roster ${rosTxt(T)}</span></div>${form}
 <div class="gx-tw"><table class="gx-t"><thead><tr>${thS(FS, 'ovr', 'Ovr', 'fasort')}${thS(FS, 'name', 'Player', 'fasort', 'l')}${thS(FS, 'age', 'Age', 'fasort', 'r')}${thS(FS, 'ask', 'Asks', 'fasort', 'r')}${thS(FS, 'fit', 'Fit', 'fasort', 'r')}<th class="l hide-s">Good at</th><th></th></tr></thead><tbody>
 ${L.map(x => { const f = x.f; return `<tr class="${f.signed ? 'gone' : ''}"><td>${badge(f)}</td><td class="l"><b>${esc(f.name)}${f.bought ? ` <span class="gx-chip">✂️ bought out by ${f.bought.from}</span>` : ''}</b>${needTags(Object.assign({ team: 'FA' }, f))}<small>${f.box ? statLine(f) + ` (${f.box.season - 1}-${String(f.box.season).slice(2)})` : `${f.yos || 0} yrs in the league`}</small></td><td class="r">${f.age ?? ''}</td><td class="r">${f.ask > f.full + .01 ? m1(f.ask) : 'min'}</td><td class="r"><span class="gx-fit" style="--w:${Math.round(x.fit * 100)}%">${Math.round(x.fit * 100)}</span></td><td class="l hide-s gx-sm">${x.good.slice(0, 2).map(esc).join(', ')}</td><td class="r">${f.signed ? `<span class="gx-tag">signed, ${f.signed}</span>` : `<button class="gx-btn sm" type="button" data-act="sopen" data-n="${esc(f.name)}"${T.roster >= 15 ? ' disabled title="Roster is full: waive someone first"' : ''}>Offer</button>`}</td></tr>` }).join('')}</tbody></table></div>
 <p class="gx-sub">Asking price: the minimum plus about $4M a year per point of impact above +0.25. New signings play ${SIGN_MPG} minutes a night and can't be traded for 90 days. Waived players stay on your cap.</p>`, `<span class="gx-sub">${D.fa.filter(f => !f.signed).length} unsigned</span>`);
@@ -1772,7 +1781,7 @@ if (!G || !D.teams[G.team]) { try { localStorage.removeItem(SNAP) } catch (e) { 
 T0 = JSON.parse(JSON.stringify(D.teams[G.team]));
 if (G.dir && G.dir !== T0.stance) { T0.hold = true; T0.stance = G.dir; D.teams[G.team].stance = G.dir }   // a middle team that picked a direction is graded (and trades) on it
 G.offers = G.offers || []; G.results = {}; G.answer = '';
-let ok = true;
+let ok = true; REPLAY = true;
 for (const ev of G.events) {
   try {
     if (ev.kind === 'week') { if (ev.g != null && ev.from) applyGames(ev.from, ev.date, ev.g); D.asof = ev.date; continue }
@@ -1782,7 +1791,7 @@ for (const ev of G.events) {
     else if (ev.kind === 'sign') applySign(ev.team || G.team, ev, !!ev.ai);
   } catch (e) { ok = false; break }
 }
-D.asof = G.date;
+REPLAY = false; D.asof = G.date;
 const noOvr = true;   // overalls are display only, so every run shows the latest ones
 if (ok && (!SCHED.length || noOvr)) {   // a run started before the schedule or overalls existed: borrow them from today's data (display only)
   fetch('trade_data.js', { cache: 'no-store' }).then(r => r.text()).then(txt => {
