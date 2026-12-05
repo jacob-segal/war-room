@@ -72,6 +72,20 @@ function status(p) { return p >= D.a2 ? 'Over 2nd apron' : p >= D.a1 ? 'Over 1st
 function share(p) { return Math.min(p.mpg || 0, 34) / 48 }
 // 12/5: team strength per player = 50% impact + 50% box score quality (gm_tools str, backtest/star_power_test.py). Falls back to impact
 function sv(p) { return p.str != null ? p.str : (p.imp || 0) }
+// 12/5 Jacob: a trade used to count each player at his OLD team's minutes, so minutes weren't conserved (send out 148 a night, take back
+// 110, and the missing 38 counted as nothing). Now a team's strength is its full 240 minute rotation, built the way the Roster page
+// suggests minutes: top 10 players who play, by overall; each gets 70% from a ladder (34 for the best down to 8 for the 10th) and
+// 30% from his real minutes, scaled to 240, max 40. A move's on paper change = strength after minus strength before
+const ROT_LADDER = [34, 33, 32, 31, 30, 24, 20, 16, 12, 8];
+function rotStr(ps) {
+  const play = ps.filter(p => !p.dead && (p.mpg || 0) > 0).sort((a, b) => (b.ovr || 0) - (a.ovr || 0) || (b.mpg || 0) - (a.mpg || 0)).slice(0, 10);
+  if (!play.length) return 0;
+  const realTot = play.reduce((a, p) => a + (p.mpg || 0), 0) || 1, w = play.map((p, i) => .7 * ROT_LADDER[i] + .3 * (p.mpg || 0) * 240 / realTot);
+  const k = 240 / w.reduce((a, b) => a + b, 0); return play.reduce((a, p, i) => a + sv(p) * Math.min(40, w[i] * k) / 48, 0);
+}
+// change in a team's strength when players leave and join it
+function rotDelta(t, inP, outP) { const out = new Set(outP.map(p => p.name)), cur = (PL[t] || []).filter(p => !p.dead);
+  return rotStr([...cur.filter(p => !out.has(p.name)), ...inP]) - rotStr(cur) }
 function sig(z) { return 1 / (1 + Math.exp(-z)) }
 function pickEntry(k, st) {
   const p = PK[k.slice(2)], R = destOf(k, st), sw = st.swap[k], pr = st.prot[k] || 0;
@@ -203,7 +217,7 @@ function evaluate(st) {
     const firstsOut = s.pkOut.filter(e => e.p.rd === 1 && e.kind === 'pick');
     if (firstsOut.length && T.stance === 'Buy' && T.buy_level !== 'firsts') add('warn', `Plan says buy cheap: one good player adds only ${(T.d_title * 100).toFixed(1)} points of title odds here (firsts OK at ${Math.round(D.cuts.title_first * 100)}+).`, 'plan');
     if (firstsOut.length && T.stance === 'Hold') add('warn', 'Plan says hold: keep the firsts until the tripwires pick a direction.', 'plan');
-    const dNet = s.inP.reduce((a, p) => a + sv(p) * share(p), 0) - s.outP.reduce((a, p) => a + sv(p) * share(p), 0);
+    const dNet = rotDelta(t, s.inP, s.outP);
     // depth: only a team's top 10 by value play real minutes. A bargain outside that rotation counts 40% (he can be re-traded,
     // but he isn't helping). Stops five cheap bench guys from outvaluing a starter plus firsts. Backtest 12/4 (depth_test.py): neutral on real trades
     const rotOf = pool => new Set(pool.filter(p => !p.dead).sort((a, b) => (b.value ?? 0) - (a.value ?? 0)).slice(0, DEPTH_K).map(p => p.name));
@@ -521,7 +535,7 @@ ${line('Cost of the trade', z => per(z, (z, t) => sm(z.r[t].after - z.r[t].befor
   };
 }
 // engine for GM mode (gm.js): same rules, same "would they do it", same simulation
-window.TE = { kickOf, PROT, mate, ev, swapGain, D, PL, PK, TEAMS, reindex, evaluate, dealCheck, okFor, gainOf, simulate, findDeals, findP, key, clone, share, sv, tax, status, pickEntry, CLOSE, FIRST_M, GW, DEPTH_K, DEPTH_LAM };
+window.TE = { kickOf, PROT, mate, ev, swapGain, D, PL, PK, TEAMS, reindex, evaluate, dealCheck, okFor, gainOf, simulate, findDeals, findP, key, clone, share, sv, rotStr, rotDelta, tax, status, pickEntry, CLOSE, FIRST_M, GW, DEPTH_K, DEPTH_LAM };
 if (document.getElementById('tm-controls')) {
 readHash(); controls(); go(true); finder(); savedUI();
 window.addEventListener('hashchange', () => { readHash(); controls(); go(true) });
