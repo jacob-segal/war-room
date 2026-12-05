@@ -228,13 +228,15 @@ function realDeal(st, res, b, seller) {
 function saneOffer(r, b) { const me = G.team, s = r[me].s, n = s.inP.length + s.pkIn.length, core = coreOf(b); return n > 0 && n <= 3 && r[me].gain.total <= 0.8 && !s.inP.some(p => core.has(p.name)) && posCheck(b, r[b].s.inP, r[b].s.outP).ok }
 // 12/4 Jacob "make it harder": your offers now face the rules AI to AI deals do. Before this, a team would hand you its core young
 // player if the value math said yes (bot playtest: 100 on all three plans). Returns a reply to show, or '' if the deal can be considered
+const POS_PAY = 0.5;
 function userBlock(st, res) {
   const me = G.team, out = [];
   for (const t of st.teams) { if (t === me) continue; const s = res[t].s, core = coreOf(t), c = s.outP.filter(p => core.has(p.name));
     if (!s.inP.length && !s.pkIn.length && !(s.cashIn > 0)) out.push([t, 'We get nothing back here.', 'Every team in a trade has to get something: a player, a pick or cash.']);
     else if (s.outP.length > 3 || s.outP.length + s.pkOut.length > 4) out.push([t, 'That\'s too many pieces from us.', 'Real deals send at most 3 players and 4 pieces a side.']);
     else if (res[me].gain.total > 1.2) out.push([t, 'Our analytics staff flagged this one. No.', 'You come out more than a 1st ahead by your own goals. Teams don\'t take deals that lopsided, even when the price looks fair to them.']);
-    else if (!posCheck(t, s.inP, s.outP).ok) out.push([t, 'That leaves us without enough bodies at a position.', 'A team won\'t trade into a roster it can\'t play.']) }
+    else { const pc = posCheck(t, s.inP, s.outP), main = s.inP.slice().sort((a, b) => ov(b) - ov(a))[0];   // 12/5 Jacob: a clear overpay (half a 1st+) gets them to take a player they don't need
+      if (!pc.ok && res[t].gain.total < POS_PAY) out.push([t, `We don't need ${esc(main.name)}.`, `They ${esc(pc.why)}. Teams take a player they don't need only when they're paid for it: you'd have to beat their price by about half a 1st (you're at ${res[t].gain.total >= 0 ? '+' : ''}${res[t].gain.total.toFixed(1)}).`]) } }
   return out.map(([t, q, why]) => `<div class="gx-reply no"><b>${esc(NM[t])}: "${q}"</b><p class="gx-sub">${why}</p></div>`).join('');
 }
 function goodOffer(r, b) { return E.okFor(r, b) && r[G.team].gain.total >= -0.05 && saneOffer(r, b) }
