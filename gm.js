@@ -596,11 +596,28 @@ function rotCur() {   // what the sliders show: your minutes if you've set them,
   const o = {}; ps.forEach(p => o[p.name] = G.rot[p.name] != null ? G.rot[p.name] : 0); return o }
 const rotTotal = o => Object.values(o).reduce((a, b) => a + b, 0);
 const rotOn = () => G.rot && Object.keys(G.rot).length && rotTotal(rotCur()) === 240;   // only used once it adds to exactly 240
-function starters() {   // PG to C: your picks if still on the roster, else the best fit among your top minutes
-  const ps = liveRoster(G.team), names = new Set(ps.map(p => p.name)), cur = rotCur(), out = {}, used = new Set();
-  SLOTS.forEach(sl => { const n = (G.start || {})[sl]; if (n && names.has(n) && !used.has(n)) { out[sl] = n; used.add(n) } });
-  const pool = ps.slice().sort((a, b) => (cur[b.name] || 0) - (cur[a.name] || 0)).slice(0, 7);
-  SLOTS.filter(sl => !out[sl]).forEach(sl => { const c = pool.filter(p => !used.has(p.name)).sort((a, b) => posFit(b, sl) * 100 + (cur[b.name] || 0) - (posFit(a, sl) * 100 + (cur[a.name] || 0)))[0] || ps.find(p => !used.has(p.name)); if (c) { out[sl] = c.name; used.add(c.name) } });
+// position awareness (Jacob 12/4: Jaquez and Pritchard were landing at center). Each player gets a spot from 1 (PG) to 5 (C):
+// half his listed position, half his stats (rebounds per 36 push bigger, assists per 36 push smaller). He can start at a slot within 1.25 of it
+const POSB = { G: 1.5, 'G-F': 2.5, 'F-G': 3, F: 3.5, 'F-C': 4.25, 'C-F': 4.5, C: 5 };
+function posNum(p) {
+  const b = POSB[p.pos] ?? 3, x = p.box || {}, m = x.mpg || p.mpg || 0; if (!m) return b;
+  const r36 = (x.rpg || 0) / m * 36, a36 = (x.apg || 0) / m * 36, cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  return cl(.5 * b + .5 * cl(1 + (r36 - 3) * .45 - (a36 - 3) * .2, 1, 5), 1, 5);   // half listed position, half what his stats say (listed G/F/C is coarse: Jaquez is listed G)
+}
+const slotOk = (p, sl) => Math.abs(posNum(p) - (SLOTS.indexOf(sl) + 1)) <= 1.25;
+const fitsLabel = p => SLOTS.filter(sl => Math.abs(posNum(p) - (SLOTS.indexOf(sl) + 1)) <= 1).join('/') || SLOTS[Math.round(posNum(p)) - 1];
+function starters() {   // PG to C: your picks if still on the roster and at a sensible spot, else the best five that fit (most minutes, closest to their spot)
+  const ps = liveRoster(G.team), cur = rotCur(), out = {}, used = new Set(), byN = Object.fromEntries(ps.map(p => [p.name, p]));
+  SLOTS.forEach(sl => { const n = (G.start || {})[sl], p = byN[n]; if (p && !used.has(n) && slotOk(p, sl)) { out[sl] = n; used.add(n) } });
+  const open = SLOTS.filter(sl => !out[sl]); if (!open.length) return out;
+  const pool = ps.filter(p => !used.has(p.name)).sort((a, b) => (cur[b.name] || 0) - (cur[a.name] || 0)).slice(0, 9);
+  let best = null;
+  const go = (i, picked, sc) => {
+    if (i === open.length) { if (!best || sc > best.sc) best = { sc, picked: picked.slice() }; return }
+    const sn = SLOTS.indexOf(open[i]) + 1;
+    pool.forEach(p => { if (picked.includes(p)) return; const d = Math.abs(posNum(p) - sn), pen = d <= 1.25 ? 12 * d : 200 + 40 * d; picked.push(p); go(i + 1, picked, sc + (cur[p.name] || 0) - pen); picked.pop() });
+  };
+  go(0, [], 0); if (best) open.forEach((sl, i) => { out[sl] = best.picked[i].name });
   return out;
 }
 function rotMins(t) {   // minutes per player: your rotation (when it adds to 240), else his real minutes scaled to 240
@@ -880,16 +897,15 @@ function rosterTab() {
 function rotationCard() {
   const me = G.team, ps = liveRoster(me), cur = rotCur(), tot = rotTotal(cur), st = starters(), inStart = new Set(Object.values(st)), on = rotOn();
   const d = rotDelta(), wp = d * D.wpp * 100, P = n => ps.find(p => p.name === n);
-  const row = (p, lab, sel) => `<div class="gx-rr${inStart.has(p.name) ? ' st' : ''}"><span class="gx-rs">${lab}</span><span class="gx-rn">${sel || `<b>${esc(p.name)}</b>`}<small>${ov(p)} ovr · ${esc(p.pos || '?')} · usually ${Math.round(p.mpg || 0)} min</small></span><input type="range" class="gx-sl" min="0" max="48" step="1" value="${cur[p.name] || 0}" data-rot="${esc(p.name)}" aria-label="Minutes for ${esc(p.name)}"><b class="gx-rm" data-rm="${esc(p.name)}">${cur[p.name] || 0}</b></div>`;
-  const selFor = sl => `<select class="gx-in gx-ssel" data-start="${sl}" aria-label="${sl} starter">${ps.map(p => `<option value="${esc(p.name)}"${st[sl] === p.name ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>`;
+  const row = (p, lab, sel) => `<div class="gx-rr${inStart.has(p.name) ? ' st' : ''}"><span class="gx-rs">${lab}</span><span class="gx-rn">${sel || `<b>${esc(p.name)}</b>`}<small>${ov(p)} ovr · plays ${fitsLabel(p)} · usually ${Math.round(p.mpg || 0)} min</small></span><input type="range" class="gx-sl" min="0" max="48" step="1" value="${cur[p.name] || 0}" data-rot="${esc(p.name)}" aria-label="Minutes for ${esc(p.name)}"><b class="gx-rm" data-rm="${esc(p.name)}">${cur[p.name] || 0}</b></div>`;
+  const selFor = sl => `<select class="gx-in gx-ssel" data-start="${sl}" aria-label="${sl} starter">${ps.filter(p => st[sl] === p.name || slotOk(p, sl)).sort((a, b) => (cur[b.name] || 0) - (cur[a.name] || 0)).map(p => `<option value="${esc(p.name)}"${st[sl] === p.name ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>`;
   const bench = ps.filter(p => !inStart.has(p.name)).sort((a, b) => (cur[b.name] || 0) - (cur[a.name] || 0) || ov(b) - ov(a));
   const left = 240 - tot;
   return card('Rotation', `<p class="gx-sub" style="margin-top:0">Pick your starting five and drag each player's minutes. Minutes have to add up to exactly 240, a full game. Your games are played with these minutes: each player's impact counts in proportion to his time on the floor.</p>
-<div class="gx-rtot ${left === 0 ? 'ok' : 'off'}" id="gm-rtot"><b>${tot} of 240 minutes</b><span>${left === 0 ? (on ? '✓ In use for your games' : '✓ Adds up') : left > 0 ? `${left} left to hand out. Until it's exactly 240 your games use normal minutes.` : ''}</span><i style="--w:${Math.min(100, tot / 2.4)}%"></i></div>
-<h4 class="gx-h4">Starters</h4>${SLOTS.map(sl => P(st[sl]) ? row(P(st[sl]), sl, selFor(sl)) : '').join('')}
-<h4 class="gx-h4">Bench</h4>${bench.map(p => row(p, esc((p.pos || '').split('-')[0] || '·'))).join('')}
+<div class="gx-rtot ${left === 0 ? 'ok' : 'off'}" id="gm-rtot"><b>${tot} of 240 minutes</b><span>${left === 0 ? (on ? '✓ In use for your games' : '✓ Adds up') : left > 0 ? `${left} left to hand out. Until it's exactly 240 your games use the suggested minutes.` : ''}</span><i style="--w:${Math.min(100, tot / 2.4)}%"></i></div>
+<div class="gx-rhead"><h4 class="gx-h4">Starters</h4><button class="gx-btn sm" type="button" data-act="rotreset">↺ Suggested minutes</button></div>${SLOTS.map(sl => P(st[sl]) ? row(P(st[sl]), sl, selFor(sl)) : '').join('')}
+<h4 class="gx-h4">Bench</h4>${bench.map(p => row(p, SLOTS[Math.round(posNum(p)) - 1])).join('')}
 <div class="gx-kv"><span>Effect on your team</span><b class="${d > .05 ? 'pos' : d < -.05 ? 'neg' : ''}">${d >= 0 ? '+' : ''}${d.toFixed(1)} pts per 100 · ${wp >= 0 ? '+' : ''}${wp.toFixed(1)}% a game</b></div>
-<div class="gx-row"><button class="gx-btn ghost sm" type="button" data-act="rotreset">Back to normal minutes</button></div>
 <p class="gx-sub">Overalls don't move with minutes. Overall rates how good a player is per minute; minutes decide how much of that your team gets. Capped at ±3 points per 100. Nobody plays more than 48.</p>`);
 }
 function capTab() {
@@ -1197,6 +1213,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .gx-rcard{display:flex;gap:10px;align-items:flex-start;background:rgba(0,0,0,.25);border-radius:12px;padding:10px 12px}
 .gx-ric{font-size:28px;line-height:1}.gx-rcard b{font:800 15px var(--sans);display:block}.gx-rcard p{margin:3px 0 0;font-size:13.5px;line-height:1.35;color:var(--text)}
 .gx-newc{font-style:normal;font-size:11px;background:#f08a3c;color:#111;border-radius:999px;padding:1px 7px;margin-left:4px;vertical-align:2px}
+.gx-rhead{display:flex;align-items:center;justify-content:space-between;gap:10px}.gx-rhead .gx-h4{margin-bottom:6px}
 .gx-rep{display:grid;grid-template-columns:1fr 1fr;gap:12px}.gx-rep-s{background:rgba(255,255,255,.04);border-radius:12px;padding:10px 12px}.gx-rep-s h4{margin:0 0 6px;font:800 15px var(--sans)}
 .gx-rep-s:nth-child(2){grid-column:1/-1}.gx-rep-g,.gx-rep-l{list-style:none;margin:0;padding:0}.gx-rep-g li,.gx-rep-l li{margin:4px 0;font-size:13.5px}
 .gx-rep-t{width:100%;border-collapse:collapse;font-size:13.5px}.gx-rep-t th,.gx-rep-t td{padding:3px 6px;text-align:right}.gx-rep-t th:first-child,.gx-rep-t td:first-child{text-align:left}.gx-rep-t th{color:var(--muted);font-weight:700}
@@ -1500,7 +1517,7 @@ document.addEventListener('input', ev => { const e = ev.target; if (!e.dataset |
   const all = [...document.querySelectorAll('input[data-rot]')], others = all.filter(x => x !== e).reduce((a, x) => a + (+x.value), 0);
   if (+e.value + others > 240) e.value = 240 - others;
   const m = document.querySelector(`[data-rm="${CSS.escape(e.dataset.rot)}"]`); if (m) m.textContent = e.value;
-  const tot = others + (+e.value), box = $('#gm-rtot'); if (box) { box.className = 'gx-rtot ' + (tot === 240 ? 'ok' : 'off'); box.querySelector('b').textContent = `${tot} of 240 minutes`; box.querySelector('span').textContent = tot === 240 ? '✓ Adds up' : `${240 - tot} left to hand out. Until it's exactly 240 your games use normal minutes.`; box.querySelector('i').style.setProperty('--w', Math.min(100, tot / 2.4) + '%') } });
+  const tot = others + (+e.value), box = $('#gm-rtot'); if (box) { box.className = 'gx-rtot ' + (tot === 240 ? 'ok' : 'off'); box.querySelector('b').textContent = `${tot} of 240 minutes`; box.querySelector('span').textContent = tot === 240 ? '✓ Adds up' : `${240 - tot} left to hand out. Until it's exactly 240 your games use the suggested minutes.`; box.querySelector('i').style.setProperty('--w', Math.min(100, tot / 2.4) + '%') } });
 document.addEventListener('click', onClick); document.addEventListener('change', onChange); document.addEventListener('toggle', onToggle, true);
 G = load();
 if (!G || !D.teams[G.team]) { try { localStorage.removeItem(SNAP) } catch (e) { } pickScreen(); return }
