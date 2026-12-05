@@ -1168,8 +1168,9 @@ const PAT = 3, PCOST = { long: 1, maybe: .5, close: .25, likely: 0 };
 // Asking for a 1st on top of a real offer is a long shot, not an insult
 const sideWorth = r => { const s = r.s, pv = a => a.reduce((x, p) => x + Math.max(0, p.surplus), 0) / E.FIRST_M, kv = a => a.reduce((x, e) => x + Math.max(0, e.v), 0);
   return { get: pv(s.inP) + kv(s.pkIn) + Math.max(0, (r.taxB - r.taxA) + r.cash) / E.FIRST_M, give: pv(s.outP) + kv(s.pkOut) } };
-const tierOf = r => { const g = r.gain.total, w = sideWorth(r);
-  if (g < -2.5 || (g < -0.5 && w.get < 0.3 * w.give)) return 'insult';
+// the core player premium makes a deal harder, never insulting: a fair offer for a cornerstone is a long shot, not an insult
+const tierOf = r => { const g = r.gain.total, gx = g + (r.gain.core || 0), w = sideWorth(r);
+  if (gx < -2.5 || (gx < -0.5 && w.get < 0.3 * w.give)) return 'insult';
   const y = chance(g); return y < .4 ? 'long' : y < .6 ? 'maybe' : y < .75 ? 'close' : 'likely' };
 const TIERW = { insult: '🚫 insulting', long: '🔴 long shot', maybe: '🟡 maybe', close: '🟢 close', likely: '🟢 likely' };
 const wkIdx = d => Math.floor(days(G.began, d || G.date) / 7);   // patience, hang ups and calls reset each week of the run
