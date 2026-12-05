@@ -1,6 +1,8 @@
 // Trade machine v2 (11/29). Data: window.TD (trade_data.js, rebuilt every morning by gm_tools.py), window.NAMES.
 (function () {
 const D = window.TD, NM = window.NAMES, $ = s => document.querySelector(s);
+// 12/5 Jacob: title odds are never 0. Even a long shot has a chance, so they show at least 0.1%
+const TITLE_MIN = .001; Object.values(D.teams || {}).forEach(T => { if (T.title != null) T.title = Math.max(TITLE_MIN, T.title) });
 const TEAMS = Object.keys(D.teams).sort();
 const PL = {}, PK = {};
 function reindex() {   // rebuild the roster and pick lookups from D (GM mode calls this after it moves players and picks)
@@ -305,7 +307,7 @@ function simulate(delta, n) {
     rb = rngf(7919 * i + 1); out[bracket(W0, R0)].c0++; rb = rngf(7919 * i + 1); out[bracket(W1, R1)].c1++;
   }
   const med = a => { const b = [...a].sort((x, y) => x - y); return b[Math.floor(b.length / 2)] };
-  TEAMS.forEach(t => { const o = out[t]; o.m0 = med(o.w0); o.m1 = med(o.w1); o.top6_0 = o.s0[0] / n; o.top6_1 = o.s1[0] / n; o.top10_0 = o.s0[1] / n; o.top10_1 = o.s1[1] / n; o.better /= n; o.title0 = o.c0 / n; o.title1 = o.c1 / n; delete o.w0; delete o.w1 });
+  TEAMS.forEach(t => { const o = out[t]; o.m0 = med(o.w0); o.m1 = med(o.w1); o.top6_0 = o.s0[0] / n; o.top6_1 = o.s1[0] / n; o.top10_0 = o.s0[1] / n; o.top10_1 = o.s1[1] / n; o.better /= n; o.title0 = Math.max(TITLE_MIN, o.c0 / n); o.title1 = Math.max(TITLE_MIN, o.c1 / n); delete o.w0; delete o.w1 });
   return out;
 }
 
