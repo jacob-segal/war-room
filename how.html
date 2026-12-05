@@ -51,7 +51,7 @@ footer{max-width:900px;margin:56px auto 0;padding:18px 20px 40px;display:flex;fl
 </style></head><body><header class="top"><div class="wr-bar"><a class="wr-logo" href="index.html"><svg class="wr-ball" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#ff8a3d"/><g stroke="#1b0e04" stroke-width="1.3" fill="none"><path d="M1.5 12h21M12 1.5v21"/><path d="M4.6 4.6c3.2 3.6 3.2 11.2 0 14.8M19.4 4.6c-3.2 3.6-3.2 11.2 0 14.8"/></g></svg><span>War <b>Room</b></span></a><span class="wr-sub">2026-27 · data through games of Dec 3</span>
 <nav class="wr-nav" aria-label="Pages"><a href="index.html">Home</a><a href="play.html">Play</a><a href="how.html" class=on aria-current=page>How it works</a></nav></div></header><main class="hw">
 <section class="hw-hero"><h1>How it works</h1><p>Every number in War Room comes from a model, and every model is written out here. Where a rule was tested against real NBA history, the test and the result are listed. Where a rule is a game design choice and not a tested one, it says so.</p>
-<nav class="hw-toc" aria-label="On this page"><a href="#ovr">Overall</a><a href="#imp">Impact</a><a href="#value">Player value</a><a href="#trade">Trade answers</a><a href="#rules">Special rules</a><a href="#talks">Patience and calls</a><a href="#league">League trades</a><a href="#games">Games and box scores</a><a href="#rot">Rotation</a><a href="#grade">Grade and score</a><a href="#cap">Cap rules</a><a href="#tests">Backtests</a></nav></section>
+<nav class="hw-toc" aria-label="On this page"><a href="#ovr">Overall</a><a href="#imp">Impact</a><a href="#value">Player value</a><a href="#fit">Team fit</a><a href="#trade">Trade answers</a><a href="#rules">Special rules</a><a href="#talks">Patience and calls</a><a href="#league">League trades</a><a href="#games">Games and box scores</a><a href="#rot">Rotation</a><a href="#grade">Grade and score</a><a href="#cap">Cap rules</a><a href="#tests">Backtests</a></nav></section>
 
 <section id="ovr"><h2>Overall rating</h2>
 <p>The overall is a 2K style number for how good a player is, built from Basketball Reference box scores. It's for display and sorting. Trade answers don't use it (they use impact and contracts, below).</p>
@@ -83,6 +83,13 @@ footer{max-width:900px;margin:56px auto 0;padding:18px 20px 40px;display:flex;fl
 </ul>
 </section>
 
+<section id="fit"><h2>Team fit</h2>
+<ul>
+<li>Every team has 3 weak spots from its stats this season (like getting to the line, turnovers or shot quality allowed). Fit says how well a player covers them, 0 to 100, with the weakest spot counting most.</li>
+<li>Each skill is half his own box score rate (free throws per possession, turnovers, steals and so on) and half what his team actually does on that stat with him on the floor (RAPM for that one stat, from last season's possessions, adjusting for the other nine players).</li>
+<li>Why both: a player can rarely turn it over himself but still have his team turn it over more around him, or draw few fouls himself while his team gets to the line more. Tested on four seasons (fit on one, predict the next for every 5 man unit), the blend beat box score rates alone on 33 of 36 checks. The biggest gain was turnovers.</li>
+</ul>
+</section>
 <section id="trade"><h2>How a team answers a trade</h2>
 <p>Each team scores a deal by its own goal. The total is its gain, in firsts:</p>
 <div class="hw-f">gain = w<sub>title</sub> × Δ title odds + w<sub>top6</sub> × Δ top 6 odds + w<sub>sur</sub> × Δ contract value ÷ 20 + w<sub>pick</sub> × Δ picks + w<sub>money</sub> × (tax saved + cash) ÷ 20</div>
