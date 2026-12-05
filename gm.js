@@ -614,7 +614,7 @@ const slotOk = (p, sl) => Math.abs(posNum(p) - (SLOTS.indexOf(sl) + 1)) <= 1.25;
 const fitsLabel = p => SLOTS.filter(sl => Math.abs(posNum(p) - (SLOTS.indexOf(sl) + 1)) <= 1).join('/') || SLOTS[Math.round(posNum(p)) - 1];
 function starters() {   // PG to C: your picks if still on the roster and at a sensible spot, else the best five that fit (most minutes, closest to their spot)
   const ps = liveRoster(G.team), cur = rotCur(), out = {}, used = new Set(), byN = Object.fromEntries(ps.map(p => [p.name, p]));
-  SLOTS.forEach(sl => { const n = (G.start || {})[sl], p = byN[n]; if (p && !used.has(n) && slotOk(p, sl)) { out[sl] = n; used.add(n) } });
+  SLOTS.forEach(sl => { const n = (G.start || {})[sl], p = byN[n]; if (p && !used.has(n)) { out[sl] = n; used.add(n) } });
   const open = SLOTS.filter(sl => !out[sl]); if (!open.length) return out;
   const pool = ps.filter(p => !used.has(p.name)).sort((a, b) => (cur[b.name] || 0) - (cur[a.name] || 0)).slice(0, 9);
   let best = null;
@@ -912,10 +912,10 @@ function rotationCard() {
   const me = G.team, ps = liveRoster(me), cur = rotCur(), tot = rotTotal(cur), st = starters(), inStart = new Set(Object.values(st)), on = rotOn();
   const d = rotDelta(), wp = d * D.wpp * 100, P = n => ps.find(p => p.name === n);
   const row = (p, lab, sel) => `<div class="gx-rr${inStart.has(p.name) ? ' st' : ''}"><span class="gx-rs">${lab}</span><span class="gx-rn">${sel || `<b>${esc(p.name)}</b>`}<small>${ov(p)} ovr · plays ${fitsLabel(p)} · usually ${Math.round(p.mpg || 0)} min</small></span><input type="range" class="gx-sl" min="0" max="48" step="1" value="${cur[p.name] || 0}" data-rot="${esc(p.name)}" aria-label="Minutes for ${esc(p.name)}"><b class="gx-rm" data-rm="${esc(p.name)}">${cur[p.name] || 0}</b></div>`;
-  const selFor = sl => `<select class="gx-in gx-ssel" data-start="${sl}" aria-label="${sl} starter">${ps.filter(p => st[sl] === p.name || slotOk(p, sl)).sort((a, b) => (cur[b.name] || 0) - (cur[a.name] || 0)).map(p => `<option value="${esc(p.name)}"${st[sl] === p.name ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>`;
+  const selFor = sl => `<select class="gx-in gx-ssel" data-start="${sl}" aria-label="${sl} starter">${ps.slice().sort((a, b) => (slotOk(b, sl) - slotOk(a, sl)) || (cur[b.name] || 0) - (cur[a.name] || 0)).map(p => `<option value="${esc(p.name)}"${st[sl] === p.name ? ' selected' : ''}>${esc(p.name)}${slotOk(p, sl) ? '' : ' (out of position)'}</option>`).join('')}</select>`;
   const bench = ps.filter(p => !inStart.has(p.name)).sort((a, b) => (cur[b.name] || 0) - (cur[a.name] || 0) || ov(b) - ov(a));
   const left = 240 - tot;
-  return card('Rotation', `<p class="gx-sub" style="margin-top:0">Pick your starting five and drag each player's minutes. Minutes have to add up to exactly 240, a full game. Your games are played with these minutes: each player's impact counts in proportion to his time on the floor.</p>
+  return card('Rotation', `<p class="gx-sub" style="margin-top:0">Pick your starting five (anyone can start anywhere; the suggested five fits positions) and drag each player's minutes. Minutes have to add up to exactly 240, a full game. Your games are played with these minutes: each player's impact counts in proportion to his time on the floor.</p>
 <div class="gx-rtot ${left === 0 ? 'ok' : 'off'}" id="gm-rtot"><b>${tot} of 240 minutes</b><span>${left === 0 ? (on ? '✓ In use for your games' : '✓ Adds up') : left > 0 ? `${left} left to hand out. Until it's exactly 240 your games use the suggested minutes.` : ''}</span><i style="--w:${Math.min(100, tot / 2.4)}%"></i></div>
 <div class="gx-rhead"><h4 class="gx-h4">Starters</h4><button class="gx-btn sm" type="button" data-act="rotreset">↺ Suggested minutes</button></div>${SLOTS.map(sl => P(st[sl]) ? row(P(st[sl]), sl, selFor(sl)) : '').join('')}
 <h4 class="gx-h4">Bench</h4>${bench.map(p => row(p, SLOTS[Math.round(posNum(p)) - 1])).join('')}
