@@ -1432,7 +1432,7 @@ function render(keepScroll) {
   $('#gm').innerHTML = `<div class="gx">${topBar(sc)}<div class="gx-body">${body(sc)}</div><div class="gx-foot"><button class="gx-btn ghost sm" type="button" data-act="quit">Quit and start over</button><span class="gx-sub">Run started ${fmtD(G.began)}, with data through the games of ${fmtD(addDays(G.began, -1))}, locked in${G.locked ? '' : ' (this browser could not save a copy, so a refresh may change it)'}.</span></div></div>`;
   document.querySelectorAll('#gm [data-keep]').forEach(e => { if (keep[e.dataset.keep] != null) e.scrollTop = keep[e.dataset.keep] });
   try { balanceCols() } catch (e) { }
-  if (keepScroll) window.scrollTo(0, y);
+  if (keepScroll !== false) window.scrollTo(0, y);   // 12/4 Jacob: changing minutes (or anything) must not jump you to the top. Only tab switches do (they scroll up themselves)
 }
 // report card (Jacob 12/4): everything on the final page, summed up on one card you can copy or share
 function reportCard() {
