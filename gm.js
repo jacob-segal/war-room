@@ -1228,7 +1228,7 @@ function render(keepScroll) {
   const sc = runScore();
   if (G.done) { finalScreen(sc); return }
   const body = { home: homeTab, roster: rosterTab, trade: tradeTab, fa: faTab, cap: capTab, sched: schedTab, league: leagueTab, stats: statsTab }[tab] || homeTab;
-  $('#gm').innerHTML = `<div class="gx">${topBar(sc)}<div class="gx-body">${body(sc)}</div><div class="gx-foot"><button class="gx-btn ghost sm" type="button" data-act="quit">Quit and start over</button><span class="gx-sub">Data locked as of ${fmtD(G.began)}${G.locked ? '' : ' (this browser could not save a copy, so a refresh may change it)'}.</span></div></div>`;
+  $('#gm').innerHTML = `<div class="gx">${topBar(sc)}<div class="gx-body">${body(sc)}</div><div class="gx-foot"><button class="gx-btn ghost sm" type="button" data-act="quit">Quit and start over</button><span class="gx-sub">Run started ${fmtD(G.began)}, with data through the games of ${fmtD(addDays(G.began, -1))}, locked in${G.locked ? '' : ' (this browser could not save a copy, so a refresh may change it)'}.</span></div></div>`;
   document.querySelectorAll('#gm [data-keep]').forEach(e => { if (keep[e.dataset.keep] != null) e.scrollTop = keep[e.dataset.keep] });
   try { balanceCols() } catch (e) { }
   if (keepScroll) window.scrollTo(0, y);
