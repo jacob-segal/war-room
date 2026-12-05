@@ -183,6 +183,18 @@ function realDeal(st, res, b, seller) {
 // an offer worth your time: they like it, you come out about even or better, and you get something real back
 // an offer a real GM would actually make (12/4): no cornerstones, at most 3 pieces back, and not a steal for you (over 0.8 of a first)
 function saneOffer(r, b) { const me = G.team, s = r[me].s, n = s.inP.length + s.pkIn.length, core = coreOf(b); return n > 0 && n <= 3 && r[me].gain.total <= 0.8 && !s.inP.some(p => core.has(p.name)) && posCheck(b, r[b].s.inP, r[b].s.outP).ok }
+// 12/4 Jacob "make it harder": your offers now face the rules AI to AI deals do. Before this, a team would hand you its core young
+// player if the value math said yes (bot playtest: 100 on all three plans). Returns a reply to show, or '' if the deal can be considered
+function userBlock(st, res) {
+  const me = G.team, out = [];
+  for (const t of st.teams) { if (t === me) continue; const s = res[t].s, core = coreOf(t), c = s.outP.filter(p => core.has(p.name));
+    if (c.length) out.push([t, `${c.map(p => esc(p.name)).join(' and ')} ${c.length > 1 ? 'are' : 'is'} part of our core. Not available.`, 'Cornerstones (a team\'s 2 best players, anyone 88+, and young core 24 or under at 80+) almost never move. Ask about someone else.']);
+    else if (!s.inP.length && !s.pkIn.length && !(s.cashIn > 0)) out.push([t, 'We get nothing back here.', 'Every team in a trade has to get something: a player, a pick or cash.']);
+    else if (s.outP.length > 3 || s.outP.length + s.pkOut.length > 4) out.push([t, 'That\'s too many pieces from us.', 'Real deals send at most 3 players and 4 pieces a side.']);
+    else if (res[me].gain.total > 1.2) out.push([t, 'Our analytics staff flagged this one. No.', 'You come out more than a 1st ahead by your own goals. Teams don\'t take deals that lopsided, even when the price looks fair to them.']);
+    else if (!posCheck(t, s.inP, s.outP).ok) out.push([t, 'That leaves us without enough bodies at a position.', 'A team won\'t trade into a roster it can\'t play.']) }
+  return out.map(([t, q, why]) => `<div class="gx-reply no"><b>${esc(NM[t])}: "${q}"</b><p class="gx-sub">${why}</p></div>`).join('');
+}
 function goodOffer(r, b) { return E.okFor(r, b) && r[G.team].gain.total >= -0.05 && saneOffer(r, b) }
 function buyersFor(p, rnd) {
   rnd = rnd || Math.random;
@@ -272,11 +284,11 @@ function runScore() {
 }
 // score out of 100: trade value sets the base (same cut points as the letter grade, so C = stood pat = 70, A+ = 96),
 // the best runs climb to 97, and each owner goal you finish adds 1. A perfect 100 = huge value AND all 3 goals
-const SX = [-2, -1, -.25, -.05, 0, .05, .15, .35, .6, 1, 1.5, 3], SY = [0, 20, 50, 65, 70, 73, 78, 83, 88, 93, 96, 97];
+const SX = [-2, -1, -.25, -.05, 0, .05, .15, .35, .6, 1.2, 2, 4], SY = [0, 20, 50, 65, 70, 73, 78, 83, 88, 93, 96, 97];
 // 12/4 Jacob: "it should be graded by plan". Two grades on the same 0 to 100 curve: this season (title odds, top 6 odds, money)
 // and long term (contract value over every future year, picks). Blended by plan: win now 70/30, stay flexible 50/50, build for later 20/80.
 // Each owner goal finished adds 5. 100 = a great run on both AND the goals
-const BLEND = { Buy: .7, Hold: .5, Sell: .2 }, GOAL_PTS = 5;
+const BLEND = { Buy: .7, Hold: .5, Sell: .2 }, GOAL_PTS = 3;   // 12/4 harder: was 5, so 85 + three goals hit 100. Now the base must be 91+
 const curve = v => { if (v <= SX[0]) return 0; if (v >= SX[SX.length - 1]) return 97; for (let i = 1; i < SX.length; i++) if (v <= SX[i]) return SY[i - 1] + (SY[i] - SY[i - 1]) * (v - SX[i - 1]) / (SX[i] - SX[i - 1]); return 97 };
 const scoreLetter = n => n >= 96 ? 'A+' : n >= 93 ? 'A' : n >= 88 ? 'A−' : n >= 83 ? 'B+' : n >= 78 ? 'B' : n >= 73 ? 'B−' : n >= 66 ? 'C' : n >= 50 ? 'D' : 'F';
 function scoreOf(sc) {
@@ -284,7 +296,7 @@ function scoreOf(sc) {
   let gd = 0; try { gd = G.events.some(e => !e.ai && (e.kind === 'trade' || e.kind === 'sign')) ? goalList(sc).filter(g => g[2] >= g[3]).length : 0 } catch (e) { }   // standing pat finishes "don't lose value" style goals: goals only pay once you've made a move
   return { season: s, long: l, w, base: b, goals: gd, total: Math.min(100, b + GOAL_PTS * gd) };
 }
-function letter(v) { return v >= 1.5 ? 'A+' : v >= 1 ? 'A' : v >= .6 ? 'A−' : v >= .35 ? 'B+' : v >= .15 ? 'B' : v >= .05 ? 'B−' : v > -.05 ? 'C' : v >= -.25 ? 'D' : 'F' }
+function letter(v) { return v >= 2 ? 'A+' : v >= 1.2 ? 'A' : v >= .6 ? 'A−' : v >= .35 ? 'B+' : v >= .15 ? 'B' : v >= .05 ? 'B−' : v > -.05 ? 'C' : v >= -.25 ? 'D' : 'F' }
 const GOAL = { Buy: 'win now: title odds count most, and future value only matters as the price', Hold: 'stay flexible: title odds and future value both count', Sell: 'build for later: picks, good contracts and money count, title odds don\'t' };
 const mineOf = r => ({ sur: r.sur, pkv: r.pkv, mon: (r.taxB - r.taxA) + r.cash });
 
@@ -1030,7 +1042,7 @@ function fixIdeas(res) {
 function findTeamDeals(t) {
   const me = G.team, out = [];
   const ps = (E.PL[t] || []).filter(p => !p.dead && !(p.elig && p.elig > G.date)).sort((a, b) => (fitOf(b, me) * 40 + ov(b)) - (fitOf(a, me) * 40 + ov(a))).slice(0, 5);
-  ps.forEach(p => { let ds = []; try { ds = E.findDeals(me, p, false).filter(d => d.st.date <= G.date && legalAll(d.st, d.r)) } catch (e) { }
+  ps.forEach(p => { let ds = []; try { ds = E.findDeals(me, p, false).filter(d => d.st.date <= G.date && legalAll(d.st, d.r) && !userBlock(d.st, d.r)) } catch (e) { }
     if (ds.length) { ds.sort((a, b) => b.r[me].gain.total - a.r[me].gain.total); out.push({ p, st: ds[0].st, r: ds[0].r }) } });
   return out.sort((a, b) => b.r[me].gain.total - a.r[me].gain.total);
 }
@@ -1099,6 +1111,7 @@ function offer(st) {
   const dk = JSON.stringify([Object.keys(st.sel).sort(), st.prot, st.swap, st.cash, st.tpe, st.dest, G.date]);
   const mad = others.filter(madAt); if (mad.length) { G.answer = mad.map(t => hangHtml(t, false).replace('hung up.', 'isn\'t taking your calls.')).join(''); render(true); return }
   if (st.theirs && st.theirs === Object.keys(st.sel).sort().join('|')) { G.answer = ''; commitTrade(st, `Accepted ${others.join(' and ')}'s offer.`); toast(`Deal done: ${describeTrade(st, res)}`, 'good'); return }   // their own offer, as is
+  const blk = userBlock(st, res); if (blk) { G.answer = blk; render(true); return }   // 12/4 "make it harder": the same realism rules AI deals follow
   const no = others.filter(t => rngf(hashStr(G.seed + t + dk))() >= chance(res[t].gain.total));   // same deal, same day: same answer
   const hung = no.filter(t => usePat(t, tierOf(res[t])));
   if (hung.length) { G.answer = hung.map(t => hangHtml(t, tierOf(res[t]) === 'insult')).join(''); save(); render(true); return }
@@ -1549,7 +1562,7 @@ function findPackages() {
   if (untouchable(tgt)) { out.innerHTML = `<div class="gx-none"><b>No trades found</b><p class="gx-sub">${esc(NM[tgt.team])} won't discuss ${esc(tgt.name)}. He's a cornerstone, and no package moves him.</p></div>`; return }
   out.innerHTML = '<p class="gx-sub">Building packages…</p>';
   setTimeout(() => {
-    const ds = E.findDeals(me, tgt, firsts).filter(d => d.st.date <= G.date && legalAll(d.st, d.r));
+    const ds = E.findDeals(me, tgt, firsts).filter(d => d.st.date <= G.date && legalAll(d.st, d.r) && !userBlock(d.st, d.r));
     if (!ds.length) { out.innerHTML = `<div class="gx-none"><b>No trades found</b></div><p class="gx-sub">No legal package gets ${tgt.team} to a yes${firsts ? '' : ' without your firsts (try allowing them)'}. ${tgt.elig && tgt.elig > G.date ? `He can't be traded until ${fmtD(tgt.elig)}. ` : ''}You can still build one by hand: pick ${esc(NM[tgt.team])} below.</p>`; return }
     window.__pk = ds;
     out.innerHTML = '<div class="gx-offers">' + ds.map((d, i) => { const s = d.r[me].s; const send = s.outP.map(p => `${p.name} (${ov(p)})`).concat(s.pkOut.map(e => shortPick(e.label))).join(' + ') || 'nothing (into your trade exception)';
