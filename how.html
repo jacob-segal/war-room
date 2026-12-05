@@ -144,6 +144,8 @@ footer{max-width:900px;margin:56px auto 0;padding:18px 20px 40px;display:flex;fl
 <ul>
 <li>Your grade compares two versions of the season, each simulated 4,000 times: the league with your moves, and the league with only the AI's moves. Only what you did counts.</li>
 <li>It uses the same goal weights as trade answers. Contenders are judged on title odds, rebuilders on picks and contracts.</li>
+<li>Cap goals: if you're over your line, the goal lists who you could move, taking no salary back, to get under: the cheapest to give up first (least value over his contract), and which teams have cap room or a trade exception big enough to absorb him.</li>
+<li>Going all in: a contender can ask the owner to go over its cap line. The owner says yes if your title odds are at least 4% (win now teams) or 5% (middle teams), and never for a rebuilder. A yes swaps the cap goal for a tougher one: raise title odds 4 points (3 for middle teams). A no means ask again next week.</li>
 <li>The grade stays locked until the deadline. Owner goals update as you go, except the two that depend on the grade.</li>
 <li>Score out of 100: your total gain maps onto a curve (−2 firsts = 0, −1 = 20, −0.25 = 50, even = 70, +0.15 = 78, +0.35 = 83, +0.6 = 88, +1 = 93, +1.5 = 96, +3 = 97), plus a point for each owner goal you hit, capped at 100. Standing pat scores about 70.</li>
 </ul>
