@@ -286,9 +286,9 @@ function runScore() {
 // the best runs climb to 97, and each owner goal you finish adds 1. A perfect 100 = huge value AND all 3 goals
 const SX = [-2, -1, -.25, -.05, 0, .05, .15, .35, .6, 1.2, 2, 4], SY = [0, 20, 50, 65, 70, 73, 78, 83, 88, 93, 96, 97];
 // 12/4 Jacob: "it should be graded by plan". Two grades on the same 0 to 100 curve: this season (title odds, top 6 odds, money)
-// and long term (contract value over every future year, picks). Blended by plan: win now 70/30, stay flexible 50/50, build for later 20/80.
+// and long term (contract value over every future year, picks). Blended by plan: win now 80/20, stay flexible 50/50, build for later 20/80.
 // Each owner goal finished adds 5. 100 = a great run on both AND the goals
-const BLEND = { Buy: .7, Hold: .5, Sell: .2 }, GOAL_PTS = 3;   // 12/4 harder: was 5, so 85 + three goals hit 100. Now the base must be 91+
+const BLEND = { Buy: .8, Hold: .5, Sell: .2 }, GOAL_PTS = 3;   // 12/4 harder: was 5, so 85 + three goals hit 100. Now the base must be 91+. Win now .7 -> .8 (12/4 Jacob: each plan 3 to 5%; win now was about 2%)
 const curve = v => { if (v <= SX[0]) return 0; if (v >= SX[SX.length - 1]) return 97; for (let i = 1; i < SX.length; i++) if (v <= SX[i]) return SY[i - 1] + (SY[i] - SY[i - 1]) * (v - SX[i - 1]) / (SX[i] - SX[i - 1]); return 97 };
 const scoreLetter = n => n >= 96 ? 'A+' : n >= 93 ? 'A' : n >= 88 ? 'A−' : n >= 83 ? 'B+' : n >= 78 ? 'B' : n >= 73 ? 'B−' : n >= 66 ? 'C' : n >= 50 ? 'D' : 'F';
 function scoreOf(sc) {
