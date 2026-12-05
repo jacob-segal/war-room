@@ -205,6 +205,10 @@ const GRP_CAP = { B: 2, G: 3, W: 3 }, GRP_W = { B: 'big', G: 'guard', W: 'wing' 
 function posCheck(t, inP, outP) {   // { ok, why }: would a team that's trying to win actually want this player?
   if (D.teams[t].stance === 'Sell' || !inP.length) return { ok: true };
   const main = inP.slice().sort((a, b) => ov(b) - ov(a))[0]; if (ov(main) >= 84) return { ok: true, why: 'star' };
+  // 12/5 Jacob (Cam Johnson for PJ Washington): a like for like swap always fits. If a rotation player going out plays within one
+  // spot of the incoming player's position and is no more than 5 overall better, the new guy just takes his minutes
+  const swap = outP.find(o => (o.mpg || 0) >= 10 && Math.abs(posNum(o) - posNum(main)) <= 1 && ov(main) >= ov(o) - 5);
+  if (swap) return { ok: true, why: `takes ${swap.name}'s spot` };
   const out = new Set(outP.map(p => p.name)), g = grpOf(main);
   const rot = liveRoster(t).filter(p => !out.has(p.name)).sort((a, b) => (b.mpg || 0) - (a.mpg || 0)).slice(0, 8), same = rot.filter(p => grpOf(p) === g).sort((a, b) => ov(b) - ov(a));
   const fit = fitOf(main, t), cap = GRP_CAP[g];
