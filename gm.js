@@ -648,16 +648,16 @@ const primary = p => p.pp || PP_FALL[p.pos] || 'SF';
 const posNum = p => SLOTS.indexOf(primary(p)) + 1;
 const slotOk = (p, sl) => Math.abs(posNum(p) - (SLOTS.indexOf(sl) + 1)) <= 1 || (p.px || []).includes(sl);
 const slotDist = (p, sn) => (p.px || []).includes(SLOTS[sn - 1]) ? 1 : Math.abs(posNum(p) - sn);
-function starters() {   // PG to C: your picks if still on the roster and at a sensible spot, else the best five that fit (most minutes, closest to their spot)
+function starters() {   // PG to C: your picks if still on the roster, else the best five that fit. 12/5 Jacob: best players start (Kawhi over Walter), minutes only break ties, nobody out of the rotation
   const ps = liveRoster(G.team), cur = rotCur(), out = {}, used = new Set(), byN = Object.fromEntries(ps.map(p => [p.name, p]));
   SLOTS.forEach(sl => { const n = (G.start || {})[sl], p = byN[n]; if (p && !used.has(n)) { out[sl] = n; used.add(n) } });
   const open = SLOTS.filter(sl => !out[sl]); if (!open.length) return out;
-  const pool = ps.filter(p => !used.has(p.name)).sort((a, b) => (cur[b.name] || 0) - (cur[a.name] || 0)).slice(0, 9);
+  const pool = ps.filter(p => !used.has(p.name) && (cur[p.name] || 0) > 0).sort((a, b) => (cur[b.name] || 0) - (cur[a.name] || 0)).slice(0, 10);
   let best = null;
   const go = (i, picked, sc) => {
     if (i === open.length) { if (!best || sc > best.sc) best = { sc, picked: picked.slice() }; return }
     const sn = SLOTS.indexOf(open[i]) + 1;
-    pool.forEach(p => { if (picked.includes(p)) return; const d = slotDist(p, sn), pen = d <= 1 ? 12 * d : 200 + 40 * d; picked.push(p); go(i + 1, picked, sc + (cur[p.name] || 0) - pen); picked.pop() });
+    pool.forEach(p => { if (picked.includes(p)) return; const d = slotDist(p, sn), pen = d <= 1 ? 12 * d : 200 + 40 * d; picked.push(p); go(i + 1, picked, sc + 2 * ov(p) + .5 * (cur[p.name] || 0) - pen); picked.pop() });
   };
   go(0, [], 0); if (best) open.forEach((sl, i) => { out[sl] = best.picked[i].name });
   return out;
