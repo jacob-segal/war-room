@@ -174,7 +174,7 @@ function evaluate(st) {
     s.pkOut.filter(e => e.kind === 'pick' && st.prot[e.k] > 0).forEach(e => add('info', `${esc(e.label)}: conveys ${pc(e.conv)} of the time. If it lands in the top ${st.prot[e.k]}, ${t} keeps it (real deals usually roll the protection to the next year; not modeled).`));
     s.pkOut.filter(e => e.kind === 'swap').forEach(e => add('info', `Swap: ${t} keeps a ${e.p.year} ${e.p.rd === 1 ? '1st' : '2nd'} either way; it just might end up with the worse of the two. Swaps don't count against the Stepien rule.`));
     const ros = T.roster - s.outP.length + s.inP.length;
-    if (ros > 15) add('warn', `Roster goes to ${ros} standard contracts: must waive ${ros - 15} first.`, 'ros+');
+    const MX = Math.max(15, T.ros_max || 15); if (ros > MX) add('warn', `Roster goes to ${ros} standard contracts: must waive ${ros - MX} first.`, 'ros+');   // 12/4: a team that started over 15 (hardship spots) keeps that count as its limit
     if (ros < 14) add('warn', `Roster drops to ${ros}: must sign back to 14 within two weeks (a minimum deal works).`, 'ros-');
     if (after < D.min_team) add('info', `Below the salary floor (${m1(D.min_team)}): pays the gap to its players at season end.`);
     if (!T.verified) add('info', 'Exceptions and hard cap not verified for this team.');
@@ -192,7 +192,7 @@ function evaluate(st) {
     // over 15 after the trade: the lowest value players must be waived. A waived player still gets paid but gives you nothing,
     // so the team loses his production value (surplus + the pay it still owes). Real CBA roster limit, not a guess
     const cut = [];
-    if (T.roster - s.outP.length + s.inP.length > 15) { const n = T.roster - s.outP.length + s.inP.length - 15;
+    if (T.roster - s.outP.length + s.inP.length > Math.max(15, T.ros_max || 15)) { const n = T.roster - s.outP.length + s.inP.length - Math.max(15, T.ros_max || 15);
       [...mine.filter(p => !outN.has(p.name)), ...s.inP].sort((a, b) => (a.value ?? 0) - (b.value ?? 0)).slice(0, n).forEach(p => { const pay = p.sal * ((D.left_frac ?? .5) + Math.max(0, (p.years || 1) - 1)); cut.push({ name: p.name, cost: Math.max(0, eff(p, rA) + pay) }) }) }
     const sur2 = sur - cut.reduce((a, c) => a + c.cost, 0);
     const pkv = s.pkIn.reduce((a, e) => a + e.v, 0) - s.pkOut.reduce((a, e) => a + e.v, 0);
