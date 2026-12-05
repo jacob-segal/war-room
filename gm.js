@@ -641,19 +641,13 @@ function rotCur() {   // what the sliders show: your minutes if you've set them,
   const o = {}; ps.forEach(p => o[p.name] = G.rot[p.name] != null ? G.rot[p.name] : 0); return o }
 const rotTotal = o => Object.values(o).reduce((a, b) => a + b, 0);
 const rotOn = () => G.rot && Object.keys(G.rot).length && rotTotal(rotCur()) === 240;   // only used once it adds to exactly 240
-// position awareness (Jacob 12/4: Jaquez and Pritchard were landing at center). Each player gets a spot from 1 (PG) to 5 (C):
-// half his listed position, half his stats (rebounds per 36 push bigger, assists per 36 push smaller). He can start at a slot within 1.25 of it
-const POSB = { G: 1.5, 'G-F': 2.5, 'F-G': 3.25, F: 3.5, 'F-C': 4.25, 'C-F': 4.5, C: 5 };
-function posNum(p) {
-  const b = POSB[p.pos] ?? 3, x = p.box || {}, m = x.mpg || p.mpg || 0; if (!m) return b;
-  const r36 = (x.rpg || 0) / m * 36, a36 = (x.apg || 0) / m * 36, cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-  // 12/4 v3: lean on the listed position (rebound heavy stats made Tatum and George look like guards); stats nudge it,
-  // and a listed guard who rarely passes but rebounds is really a wing (Jaquez)
-  const g = b <= 1.5 ? cl((4.5 - a36) * .25, 0, .75) + cl((r36 - 4.5) * .15, 0, .5) : 0;
-  return cl(b + g + cl((r36 - 7) * .15, -.6, .8) - cl((a36 - 4) * .1, -.3, .5), 1, 5);
-}
-const slotOk = (p, sl) => Math.abs(posNum(p) - (SLOTS.indexOf(sl) + 1)) <= 1.5;   // 12/4: 1.25 called Tatum and George out of position at PF
-const fitsLabel = p => SLOTS.filter(sl => Math.abs(posNum(p) - (SLOTS.indexOf(sl) + 1)) <= 1).join('/') || SLOTS[Math.round(posNum(p)) - 1];
+// positions (Jacob 12/5): every player has one primary position (PG, SG, SF, PF or C; Basketball Reference's current listing with
+// Jacob's fixes in data/positions.json). He can play one spot up or one down from it, plus listed exceptions (LeBron at PG). Only the primary is shown.
+const PP_FALL = { G: 'PG', 'G-F': 'SG', 'F-G': 'SF', F: 'SF', 'F-C': 'PF', 'C-F': 'C', C: 'C' };
+const primary = p => p.pp || PP_FALL[p.pos] || 'SF';
+const posNum = p => SLOTS.indexOf(primary(p)) + 1;
+const slotOk = (p, sl) => Math.abs(posNum(p) - (SLOTS.indexOf(sl) + 1)) <= 1 || (p.px || []).includes(sl);
+const slotDist = (p, sn) => (p.px || []).includes(SLOTS[sn - 1]) ? 1 : Math.abs(posNum(p) - sn);
 function starters() {   // PG to C: your picks if still on the roster and at a sensible spot, else the best five that fit (most minutes, closest to their spot)
   const ps = liveRoster(G.team), cur = rotCur(), out = {}, used = new Set(), byN = Object.fromEntries(ps.map(p => [p.name, p]));
   SLOTS.forEach(sl => { const n = (G.start || {})[sl], p = byN[n]; if (p && !used.has(n)) { out[sl] = n; used.add(n) } });
@@ -663,7 +657,7 @@ function starters() {   // PG to C: your picks if still on the roster and at a s
   const go = (i, picked, sc) => {
     if (i === open.length) { if (!best || sc > best.sc) best = { sc, picked: picked.slice() }; return }
     const sn = SLOTS.indexOf(open[i]) + 1;
-    pool.forEach(p => { if (picked.includes(p)) return; const d = Math.abs(posNum(p) - sn), pen = d <= 1.5 ? 12 * d : 200 + 40 * d; picked.push(p); go(i + 1, picked, sc + (cur[p.name] || 0) - pen); picked.pop() });
+    pool.forEach(p => { if (picked.includes(p)) return; const d = slotDist(p, sn), pen = d <= 1 ? 12 * d : 200 + 40 * d; picked.push(p); go(i + 1, picked, sc + (cur[p.name] || 0) - pen); picked.pop() });
   };
   go(0, [], 0); if (best) open.forEach((sl, i) => { out[sl] = best.picked[i].name });
   return out;
@@ -977,7 +971,7 @@ function rosterTab() {
   const me = G.team, T = D.teams[me], ps = sortS((E.PL[me] || []).filter(p => !p.dead), RS, RGET), open = days(G.date, DEADLINE) > 0;
   const rows = ps.map(p => {
     const k = p.name, on = rosterOpen === k, st = strengths(p.skills), lock = p.elig && p.elig > G.date;
-    return `<tr class="gx-pr${on ? ' on' : ''}" data-act="ropen" data-n="${esc(k)}"><td>${badge(p)}</td><td class="l"><b>${esc(p.name)}</b>${fire(p)}<small>${[p.pos, p.age ? Math.floor(p.age) + ' yrs' : ''].filter(Boolean).join(' · ')}</small></td><td class="r hide-s">${p.mpg ? Math.round(p.mpg) : ''}</td><td class="r">${p.box ? p.box.ppg : '—'}</td><td class="r hide-xs">${p.box ? p.box.rpg : '—'}</td><td class="r hide-xs">${p.box ? p.box.apg : '—'}</td><td class="r hide-s">${p.box && p.box.ts ? Math.round(p.box.ts * 100) : '—'}</td><td class="r">${m1(p.sal)}<small>${thru(p)}</small></td><td class="l hide-xs gx-sm">${contractWord(p).replace(/^an? /, '').replace(' contract', '')}</td></tr>` +
+    return `<tr class="gx-pr${on ? ' on' : ''}" data-act="ropen" data-n="${esc(k)}"><td>${badge(p)}</td><td class="l"><b>${esc(p.name)}</b>${fire(p)}<small>${[primary(p), p.age ? Math.floor(p.age) + ' yrs' : ''].filter(Boolean).join(' · ')}</small></td><td class="r hide-s">${p.mpg ? Math.round(p.mpg) : ''}</td><td class="r">${p.box ? p.box.ppg : '—'}</td><td class="r hide-xs">${p.box ? p.box.rpg : '—'}</td><td class="r hide-xs">${p.box ? p.box.apg : '—'}</td><td class="r hide-s">${p.box && p.box.ts ? Math.round(p.box.ts * 100) : '—'}</td><td class="r">${m1(p.sal)}<small>${thru(p)}</small></td><td class="l hide-xs gx-sm">${contractWord(p).replace(/^an? /, '').replace(' contract', '')}</td></tr>` +
       (on ? `<tr class="gx-pd"><td colspan="10"><div class="gx-pdin"><div><p><b>Good at:</b> ${st.good.map(esc).join(', ') || 'nothing stands out'}<br><b>Weak at:</b> ${st.bad.map(esc).join(', ') || 'nothing stands out'}${styleLines(p)}</p>
 <div class="gx-statbox"><span><i>Overall</i><b>${ov(p)}</b></span><span><i>Minutes</i><b>${p.mpg}</b></span><span><i>Impact</i><b class="${p.imp >= 0 ? 'pos' : 'neg'}">${f1(p.imp)}</b></span><span><i>Value ÷ $</i><b class="${xCost(p) >= 1.5 ? 'pos' : xCost(p) < .8 ? 'neg' : ''}">${xCost(p).toFixed(1)}x</b></span><span><i>Contract</i><b>${contractWord(p).replace(/^an? /, '').replace(' contract', '')}</b></span><span><i>Trade chance</i><b>${p.tc != null ? Math.round(p.tc * 100) + '%' : '—'}</b></span></div>
 <p class="gx-sub"><b>Overall</b> is how good he is, from his production. <b>Impact</b> is different: how many points per 100 possessions better his team plays with him on the floor (plus/minus with teammates and opponents adjusted for). Teams trade on impact and contract, so a player can be worth more in a trade than his overall says. <b>Contract</b> compares his pay to what players like him get. ${impactWord(p.imp)[0].toUpperCase() + impactWord(p.imp).slice(1)}.${lock ? ` Can't be traded until ${fmtD(p.elig)}.` : ''}</p></div>
@@ -990,13 +984,13 @@ function rosterTab() {
 function rotationCard() {
   const me = G.team, ps = liveRoster(me), cur = rotCur(), tot = rotTotal(cur), st = starters(), inStart = new Set(Object.values(st)), on = rotOn();
   const d = rotDelta(), wp = d * D.wpp * 100, P = n => ps.find(p => p.name === n);
-  const row = (p, lab, slot) => `<div class="gx-rr${inStart.has(p.name) ? ' st' : ''}" data-row="${esc(p.name)}"><span class="gx-rs">${lab}</span><span class="gx-rn"><b class="gx-drag" data-drag="${esc(p.name)}" title="Drag onto another player to swap">⠿ ${esc(p.name)}${fire(p)}${slot && !slotOk(p, slot) ? ' <i class="gx-oop">out of position</i>' : ''}</b><small>${ov(p)} ovr · plays ${fitsLabel(p)} · usually ${Math.round(p.mpg || 0)} min</small></span><div class="gx-rsl"><input type="range" class="gx-sl" min="0" max="48" step="1" value="${cur[p.name] || 0}" data-rot="${esc(p.name)}" aria-label="Minutes for ${esc(p.name)}"><div class="gx-pm"><button type="button" class="gx-pmb" data-act="rotm" data-n="${esc(p.name)}" aria-label="One less minute for ${esc(p.name)}">−</button><b class="gx-rm" data-rm="${esc(p.name)}">${cur[p.name] || 0}</b><button type="button" class="gx-pmb" data-act="rotp" data-n="${esc(p.name)}" aria-label="One more minute for ${esc(p.name)}">+</button></div></div></div>`;
+  const row = (p, lab, slot) => `<div class="gx-rr${inStart.has(p.name) ? ' st' : ''}" data-row="${esc(p.name)}"><span class="gx-rs">${lab}</span><span class="gx-rn"><b class="gx-drag" data-drag="${esc(p.name)}" title="Drag onto another player to swap">⠿ ${esc(p.name)}${fire(p)}</b><small>${slot && !slotOk(p, slot) ? '<i class="gx-oop">out of position</i> ' : ''}${primary(p)} · ${ov(p)} ovr · usually ${Math.round(p.mpg || 0)} min</small></span><div class="gx-rsl"><input type="range" class="gx-sl" min="0" max="48" step="1" value="${cur[p.name] || 0}" data-rot="${esc(p.name)}" aria-label="Minutes for ${esc(p.name)}"><div class="gx-pm"><button type="button" class="gx-pmb" data-act="rotm" data-n="${esc(p.name)}" aria-label="One less minute for ${esc(p.name)}">−</button><b class="gx-rm" data-rm="${esc(p.name)}">${cur[p.name] || 0}</b><button type="button" class="gx-pmb" data-act="rotp" data-n="${esc(p.name)}" aria-label="One more minute for ${esc(p.name)}">+</button></div></div></div>`;
   const bench = ps.filter(p => !inStart.has(p.name)).sort((a, b) => (cur[b.name] || 0) - (cur[a.name] || 0) || ov(b) - ov(a));
   const left = 240 - tot;
   return card('Rotation', `<p class="gx-sub" style="margin-top:0">Drag a name onto another to swap them. Minutes must add up to 240. More minutes = more of that player's impact.</p>
 <div class="gx-rtot ${left === 0 ? 'ok' : 'off'}" id="gm-rtot"><b>${tot} of 240 minutes</b><span>${left === 0 ? (on ? '✓ In use for your games' : '✓ Adds up') : left > 0 ? `${left} left to hand out. Until it's exactly 240 your games use the suggested minutes.` : ''}</span><i style="--w:${Math.min(100, tot / 2.4)}%"></i></div>
 <div class="gx-rhead"><h4 class="gx-h4">Starters</h4><button class="gx-btn sm" type="button" data-act="rotreset">↺ Suggested minutes</button></div>${SLOTS.map(sl => P(st[sl]) ? row(P(st[sl]), sl, sl) : '').join('')}
-<h4 class="gx-h4">Bench</h4>${bench.map(p => row(p, SLOTS[Math.round(posNum(p)) - 1])).join('')}
+<h4 class="gx-h4">Bench</h4>${bench.map(p => row(p, primary(p))).join('')}
 <div class="gx-kv"><span>Effect on your team</span><b class="${d > .05 ? 'pos' : d < -.05 ? 'neg' : ''}">${d >= 0 ? '+' : ''}${d.toFixed(1)} pts per 100 · ${wp >= 0 ? '+' : ''}${wp.toFixed(1)}% a game</b></div>
 <p class="gx-sub">Overalls don't move with minutes. Overall rates how good a player is per minute; minutes decide how much of that your team gets. Capped at ±3 points per 100. Nobody plays more than 48.</p>`);
 }
@@ -1328,7 +1322,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .gx-ric{font-size:28px;line-height:1}.gx-rcard b{font:800 15px var(--sans);display:block}.gx-rcard p{margin:3px 0 0;font-size:13.5px;line-height:1.35;color:var(--text)}
 .gx-newc{font-style:normal;font-size:11px;background:#f08a3c;color:#111;border-radius:999px;padding:1px 7px;margin-left:4px;vertical-align:2px}
 .gx-th2 td{padding-top:10px;border-bottom:1px solid var(--l2)}.gx-dirp .gx-row{margin:6px 0 2px}
-.gx-drag{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}.gx-drag:hover{color:#ffb070}.gx-oop{font-style:normal;font-size:10.5px;color:#ffb070;background:rgba(240,138,60,.14);border-radius:999px;padding:0 6px;margin-left:4px;font-weight:700}
+.gx-drag{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}.gx-drag:hover{color:#ffb070}.gx-oop{font-style:normal;font-size:10.5px;color:#ffb070;background:rgba(240,138,60,.14);border-radius:999px;padding:0 6px;margin-right:2px;white-space:nowrap;font-weight:700}
 .gx-rsl{display:flex;flex-direction:column;align-items:stretch;padding-left:6px}.gx-pm{display:flex;justify-content:center;align-items:center;gap:10px;margin-top:2px}
 .gx-pmb{width:26px;height:22px;border-radius:7px;border:1px solid var(--l2);background:rgba(255,255,255,.05);color:var(--text);font:800 15px var(--sans);line-height:1;cursor:pointer;padding:0}.gx-pmb:hover{border-color:#f08a3c}
 .gx-pm .gx-rm{min-width:22px;text-align:center}
@@ -1769,7 +1763,7 @@ const noOvr = true;   // overalls are display only, so every run shows the lates
 if (ok && (!SCHED.length || noOvr)) {   // a run started before the schedule or overalls existed: borrow them from today's data (display only)
   fetch('trade_data.js', { cache: 'no-store' }).then(r => r.text()).then(txt => {
     const F = JSON.parse(txt.slice(txt.indexOf('=') + 1).trim().replace(/;$/, ''));
-    if (noOvr) { const m = {}; (F.players || []).concat(F.fa || []).forEach(p => { if (p.ovr != null) m[p.name] = p }); D.players.concat(D.fa).forEach(p => { const q = m[p.name]; if (q) { p.ovr = q.ovr; p.box = q.box } }) }
+    if (noOvr) { const m = {}; (F.players || []).concat(F.fa || []).forEach(p => { if (p.ovr != null) m[p.name] = p }); D.players.concat(D.fa).forEach(p => { const q = m[p.name]; if (q) { p.ovr = q.ovr; p.box = q.box; if (q.pp) { p.pp = q.pp; p.px = q.px } } }) }
     if (!SCHED.length) {
       if (!G.schedFrom) { G.schedFrom = G.date; save() }
       SCHED = (F.sched || []).filter(g => g[0] > G.schedFrom); D.sched = SCHED;
