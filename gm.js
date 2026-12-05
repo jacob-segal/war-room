@@ -173,6 +173,12 @@ function tradeTarget(from, to, rnd) {
 // cornerstones almost never move: a team's 2 best players, anyone 88+, and young core (24 or under, 80+). Better players move less
 // 12/5 Jacob: players in real trade talks (data/trade_talks.json: AD, Zion, Trey Murphy, Herb Jones) are never core
 function coreOf(t) { const ps = (E.PL[t] || []).filter(p => !p.dead && !p.talk); const top = ps.slice().sort((a, b) => (b.value || 0) - (a.value || 0)).slice(0, 2).map(p => p.name); return new Set([...top, ...ps.filter(p => ov(p) >= 88 || ((p.age || 30) <= 24.5 && ov(p) >= 80)).map(p => p.name)]) }
+// 12/5 Jacob: a core player isn't "not available" to you; his team wants a clear overpay. Extra price in firsts: 0.4 for an 82,
+// about 0.1 more per 2 overall points, up to 1.2 a player. Only for deals with you (AI to AI deals still never move a core player)
+// A team also never sells its own cornerstone cheap: it counts him at least $2M of value per overall point over 75 ($14M for an 82),
+// even when our numbers say he's overpaid (12/5 test: Keyonte George went for two bench players at break even)
+E.corePlayers = (t, outP) => { if (!G || t === G.team || !outP.length) return []; const core = coreOf(t); return outP.filter(p => core.has(p.name)) };
+E.coreCost = (t, outP) => E.corePlayers(t, outP).reduce((a, p) => a + Math.min(1.2, Math.max(.4, .4 + .05 * (ov(p) - 82))) + Math.max(0, Math.max(0, (ov(p) - 75) * 2) - (p.surplus || 0)) / E.FIRST_M, 0);
 function untouchable(p) { if (p.talk) return false; const o = ov(p), ps = (E.PL[p.team] || []).filter(q => !q.dead), best = ps.slice().sort((a, b) => (b.value || 0) - (a.value || 0))[0]; return o >= 88 || ((p.age || 30) <= 24.5 && o >= 82) || (best && best.name === p.name && o >= 85) }
 function moveWeight(p, core) { if (p.talk) return 2;   // 12/5: shopped players get called about most weeks
   if (core.has(p.name)) return 0.01 * (p.tc || .05); const o = ov(p); return (p.tc || .05) * (o >= 85 ? .25 : o >= 81 ? .55 : 1) }
@@ -217,8 +223,7 @@ function saneOffer(r, b) { const me = G.team, s = r[me].s, n = s.inP.length + s.
 function userBlock(st, res) {
   const me = G.team, out = [];
   for (const t of st.teams) { if (t === me) continue; const s = res[t].s, core = coreOf(t), c = s.outP.filter(p => core.has(p.name));
-    if (c.length) out.push([t, `${c.map(p => esc(p.name)).join(' and ')} ${c.length > 1 ? 'are' : 'is'} part of our core. Not available.`, 'Cornerstones (a team\'s 2 best players, anyone 88+, and young core 24 or under at 80+) almost never move. Ask about someone else.']);
-    else if (!s.inP.length && !s.pkIn.length && !(s.cashIn > 0)) out.push([t, 'We get nothing back here.', 'Every team in a trade has to get something: a player, a pick or cash.']);
+    if (!s.inP.length && !s.pkIn.length && !(s.cashIn > 0)) out.push([t, 'We get nothing back here.', 'Every team in a trade has to get something: a player, a pick or cash.']);
     else if (s.outP.length > 3 || s.outP.length + s.pkOut.length > 4) out.push([t, 'That\'s too many pieces from us.', 'Real deals send at most 3 players and 4 pieces a side.']);
     else if (res[me].gain.total > 1.2) out.push([t, 'Our analytics staff flagged this one. No.', 'You come out more than a 1st ahead by your own goals. Teams don\'t take deals that lopsided, even when the price looks fair to them.']);
     else if (!posCheck(t, s.inP, s.outP).ok) out.push([t, 'That leaves us without enough bodies at a position.', 'A team won\'t trade into a roster it can\'t play.']) }
@@ -614,7 +619,8 @@ function reasonHtml(r, t) {   // short bullets first; in depth and the math are 
   if (s.inP.length && s.outP.length) { const di = s.inP.reduce((a, p) => a + p.imp, 0) - s.outP.reduce((a, p) => a + p.imp, 0), oi = s.inP.reduce((a, p) => a + ov(p), 0) / s.inP.length - s.outP.reduce((a, p) => a + ov(p), 0) / s.outP.length;
     const nm = a => a.length > 1 ? 'the players' : esc(a[0].name);
     if (di < -.75) L.push(`<b>Key difference:</b> ${me ? 'you' : 'they'} play better with ${nm(s.outP)} than ${nm(s.inP)}` + sub([oi > 0 && 'Even though the overall says otherwise', 'Teams pay for on-court impact, not just box scores']));
-    else if (di > .75) L.push(`<b>Key difference:</b> ${nm(s.inP)} helps winning more than ${nm(s.outP)}` + sub([oi < 0 && 'Even though the overall says otherwise', 'Teams pay for on-court impact, not just box scores'])) }
+    else if (di > .75) L.push(`<b>Key difference:</b> ${nm(s.inP)} ${s.inP.length > 1 ? 'help' : 'helps'} winning more than ${nm(s.outP)}` + sub([oi < 0 && 'Even though the overall says otherwise', 'Teams pay for on-court impact, not just box scores'])) }
+  if (g.core > 0 && !me && (g.coreP || []).length) { const cp = g.coreP; L.push(`<b>⭐ Core player:</b> ${cp.map(p => esc(p.name)).join(' and ')} ${cp.length > 1 ? 'are' : 'is'} part of their core` + sub(['Teams only move a cornerstone for a clear overpay', cp.some(p => (p.surplus || 0) < (ov(p) - 75) * 2) ? 'They value him higher than our contract numbers do' : '', `That adds about ${g.core.toFixed(1)} of a 1st to their price`])) }
   if (g.similar) L.push(`<b>🤔 Similar players:</b> our numbers say no, but it's close` + sub(['Front offices disagree on players this close', 'They say yes about 1 time in 10']));
   if (g.clash) L.push(`<b>🧭 Plan clash:</b> rebuilders rarely swap a young piece for a 30+ vet` + sub(['They say yes about 1 time in 10', 'Add a pick and the clash goes away']));
   if (r.cut && r.cut.length) L.push(`<b>✂️ Roster goes over 15:</b> must waive ${r.cut.map(c => esc(c.name)).join(', ')}` + sub(['Waived players still get paid', `Costs ${m1(r.cut.reduce((a, c) => a + c.cost, 0))} of value`]));
@@ -1070,13 +1076,13 @@ function assetList(t) {
   const tabs = `<div class="gx-atabs" role="tablist"><button type="button" role="tab" class="${view === 'p' ? 'on' : ''}" data-act="atab" data-t="${t}" data-v="p">Players${nP ? ` <i>${nP}</i>` : ''}</button><button type="button" role="tab" class="${view === 'k' ? 'on' : ''}" data-act="atab" data-t="${t}" data-v="k">Picks${nK ? ` <i>${nK}</i>` : ''}</button></div>`;
   if (view === 'k') return tabs + (ks.map(q => row(E.key('k', q.id), `<span class="gx-pk ${q.rd === 1 ? 'r1' : ''}">${q.rd === 1 ? '1st' : '2nd'}</span><span class="gx-an"><b>${esc(shortPick(q.label))}</b><small>worth ${q.value.toFixed(2)} of a first${q.frozen ? ' · frozen' : ''}</small></span>`, q.frozen)).join('') || '<p class="gx-sub">No tradable picks.</p>');
   const fitT = t === G.team ? desk.teams.find(x => x !== t) : G.team;   // their players: fit for you; yours: fit for them
-  const coreS = t === G.team ? new Set() : coreOf(t);   // 12/4 polish: flag cornerstones before you build a deal around one
+  const coreS = new Set();   // 12/5 Jacob: no core flag; core players just cost more (see E.coreCost)
   return tabs + `<div class="gx-asort">${segHtml(SORTS, aSort, 'asort')}</div>` + sortBy(ps, aSort, fitT).map(p => { const k = E.key('p', t + '~' + p.name), lock = p.elig && p.elig > st.date, isCore = t !== G.team && coreS.has(p.name);
-    return row(k, `${badge(p)}<span class="gx-an"><b>${esc(p.name)}${fire(p)}</b>${needTags(p)}<small>${isCore ? '🔒 Core: not available · ' : ''}${m1(p.sal)} ${thru(p)}${p.kick ? ` · <span class="gx-nw">💰 ${p.kick}% kicker</span>` : ''}${lock ? ` · locked until ${fmtD(p.elig)}` : p.box && !isCore ? ` · ${p.box.ppg} pts, ${p.box.rpg} reb, ${p.box.apg} ast` : ''}${aSort === 'fit' ? ` · fit ${Math.round(fitOf(p, fitT) * 100)}` : ''}</small></span>`, lock) }).join('');
+    return row(k, `${badge(p)}<span class="gx-an"><b>${esc(p.name)}${fire(p)}</b>${needTags(p)}<small>${primary(p)} · ${m1(p.sal)} ${thru(p)}${p.kick ? ` · <span class="gx-nw">💰 ${p.kick}% kicker</span>` : ''}${lock ? ` · locked until ${fmtD(p.elig)}` : p.box && !isCore ? ` · ${p.box.ppg} pts, ${p.box.rpg} reb, ${p.box.apg} ast` : ''}${aSort === 'fit' ? ` · fit ${Math.round(fitOf(p, fitT) * 100)}` : ''}</small></span>`, lock) }).join('');
 }
 function trayItems(res, t) {   // what team t receives
   const s = res[t].s, three = desk.teams.length > 2;
-  const it = s.inP.map(p => { const k = E.key('p', p.team + '~' + p.name); return `<div class="gx-ti">${badge(p)}<span>${esc(p.name)} <small>${m1(p.sal)}</small>${three ? destSel(k) : ''}</span><button type="button" class="gx-x" data-act="tog" data-k="${esc(k)}" aria-label="Remove">×</button></div>` })
+  const it = s.inP.map(p => { const k = E.key('p', p.team + '~' + p.name); return `<div class="gx-ti">${badge(p)}<span>${esc(p.name)} <small>${primary(p)} · ${m1(p.sal)}</small>${three ? destSel(k) : ''}</span><button type="button" class="gx-x" data-act="tog" data-k="${esc(k)}" aria-label="Remove">×</button></div>` })
     .concat(s.pkIn.map(e => { const k = e.k, q = e.p; return `<div class="gx-ti"><span class="gx-pk ${q.rd === 1 ? 'r1' : ''}">${q.rd === 1 ? '1st' : '2nd'}</span><span>${esc(shortPick(e.label))}${(tg => tg ? ` <small>${esc(tg)}</small>` : '')(e.kind === 'swap' ? 'swap' : (e.label.match(/top \d+ protected/) || [''])[0])}${three ? destSel(k) : ''}${q.clean ? `<span class="gx-pko"><select data-prot="${esc(k)}"${desk.swap[k] ? ' disabled' : ''}>${E.PROT.map(n => `<option value="${n}"${(desk.prot[k] || 0) === n ? ' selected' : ''}>${n ? `top ${n} protected` : 'unprotected'}</option>`).join('')}</select><select data-swap="${esc(k)}"${desk.prot[k] ? ' disabled' : ''}><option value="">send the pick</option><option value="best"${desk.swap[k] === 'best' ? ' selected' : ''}>swap: better of the two</option><option value="worst"${desk.swap[k] === 'worst' ? ' selected' : ''}>swap: worse of the two</option></select></span>` : ''}</span><button type="button" class="gx-x" data-act="tog" data-k="${esc(k)}" aria-label="Remove">×</button></div>` }))
     // 12/4 Jacob: a swap adds the other team's pick automatically. The sender of a swapped pick gets the other team's same year pick
     // back as its half of the swap (the engine already used it, it just wasn't shown). Removing either half removes the swap
@@ -1104,7 +1110,7 @@ function fixIdeas(res) {
   const top = ideas.slice(0, 4); window.__fix = top;
   const why = [];
   if (!legal) why.push('<b>Not legal yet:</b> the cap rules block it (see the red lines above)');
-  if (told) others.forEach(t => { if (res[t].gain.total < 0) why.push(`<b>${t} wants more:</b> about ${worthWords(res[t].gain.total)}`) });
+  if (told) others.forEach(t => { if (res[t].gain.total < 0) why.push(`<b>${t} wants more:</b> ${worthWords(res[t].gain.total)}`) });
   return `<div class="gx-fix"><h5>🔧 How to make it work</h5><ul class="gx-why">${why.map(x => `<li>${x}</li>`).join('')}</ul>${top.length ? `<div class="gx-fixl">${top.map((f, i) => `<div class="gx-fixi"><span><b>${esc(f.label)}</b><small>${f.lg ? '✓ legal' : '✕ still not legal'}${told ? ' · ' + others.map(t => `${t} ${TIERW[tierOf(f.r[t])]}`).join(' · ') : ''} · ${dealWord(f.mine)} for you</small></span><button class="gx-btn" type="button" data-act="fix" data-i="${i}">Try it</button></div>`).join('')}</div>` : '<p class="gx-sub">No single change fixes it. Try a bigger piece, or a different player.</p>'}</div>`;
 }
 // "Find deals with a team": packages for the players on their roster that fit you best
@@ -1704,7 +1710,6 @@ function onToggle(ev) { const d = ev.target; if (d.classList && d.classList.cont
 function findPackages() {
   const me = G.team, m = ($('#gm-q').value || '').match(/^(.*) \(([A-Z]{3})\)$/), out = $('#gm-shopout'), tgt = m && E.findP(m[2], m[1]), firsts = $('#gm-f').checked;
   if (!tgt) { out.innerHTML = '<p class="gx-sub">Pick a player from the list.</p>'; return }
-  if (untouchable(tgt)) { out.innerHTML = `<div class="gx-none"><b>No trades found</b><p class="gx-sub">${esc(NM[tgt.team])} won't discuss ${esc(tgt.name)}. He's a cornerstone, and no package moves him.</p></div>`; return }
   out.innerHTML = '<p class="gx-sub">Building packages…</p>';
   setTimeout(() => {
     const ds = E.findDeals(me, tgt, firsts).filter(d => d.st.date <= G.date && legalAll(d.st, d.r) && !userBlock(d.st, d.r));
