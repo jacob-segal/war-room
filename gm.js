@@ -487,7 +487,7 @@ details.gx-db-why summary{cursor:pointer;font-weight:700;font-size:13px;color:va
 .gx-tiphi{outline:2px solid #f08a3c;outline-offset:4px;border-radius:10px}
 .gx-mc{max-width:640px;margin:0 auto}.gx-mc-h{display:flex;gap:12px;align-items:center;margin-bottom:10px}.gx-mc-h b{display:block;font-size:18px}.gx-mc-h small{color:var(--muted)}
 .gx-mc-story{font-size:15px;line-height:1.5;margin:0 0 12px}
-.gx-mc-goal{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:baseline;padding:10px 14px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--l2);border-left:4px solid var(--tc,#ff8a3d);margin:0 0 14px}.gx-mc-goal span{grid-row:span 2;color:var(--muted);font-size:12px;font-weight:700}.gx-mc-goal b{font-size:15px}.gx-mc-goal i{font-style:normal;color:var(--muted);font-size:13px}.gx-mc-goal.ok{border-left-color:var(--good)}
+.gx-mc-goal{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:baseline;padding:10px 14px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--l2);border-left:4px solid var(--tc,#ff8a3d);margin:0 0 14px}.gx-mc-goal span{grid-row:span 2;color:var(--muted);font-size:12px;font-weight:700}.gx-mc-goal b{font-size:15px}.gx-mc-goal i{font-style:normal;color:var(--muted);font-size:13px}.gx-mc-goal.ok{border-left-color:var(--good)}.gx-mc-lu{margin:0 0 14px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid var(--l2)}.gx-mc-lu h5{margin:0 0 8px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}.gx-mc-five{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.gx-mc-five>div{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;border-radius:9px;background:rgba(255,255,255,.04);min-width:0;text-align:center}.gx-mc-five>div.weak{background:rgba(255,90,90,.1);outline:1px dashed rgba(255,110,110,.55)}.gx-mc-five small{font-size:11px;font-weight:800;color:var(--muted)}.gx-mc-five b{font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gx-mc-five i{font-style:normal;font-size:10px;color:#ff8f8f;font-weight:700}.gx-mc-bench{margin:8px 0 0;font-size:12.5px;color:var(--muted)}.gx-mc-bench span{font-weight:800;margin-right:6px}.gx-mc-bench em,.gx-mcl em{font-style:normal;opacity:.75;font-size:11.5px}.gx-mco small.gx-mcl{display:block;margin-top:4px;color:var(--ink,#e8e8e8);opacity:.85}.gx-mco .gx-mcl b{display:inline;font-size:inherit;margin:0;font-weight:800}@media(max-width:520px){.gx-mc-five{gap:4px}.gx-mc-five b{font-size:11.5px}}
 .gx-mc-r{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:4px 0 10px}.gx-mc-r b{font-size:16px}.gx-mc-r small{color:var(--muted);margin-left:auto}
 .gx-mc-os{display:grid;gap:10px}
 .gx-mco{display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;padding:14px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--fg);font:inherit;cursor:pointer;transition:transform .08s,border-color .15s,background .15s}
@@ -1936,10 +1936,32 @@ function mcBots(d, T, pool, tree, rnd) {   // 400 simulated GMs: a quarter play 
     const x = lineScore(d, T, mcIx(path), pool); out.push(x ? [Math.round(x.v * 1000) / 1000, x.solved ? 1 : 0, sharp ? 1 : 0] : [0, 0, sharp ? 1 : 0]) }
   return out;
 }
+// 12/6 Jacob: the daily needs position context ("what positions you need"). Your starting five and bench after the picks so far,
+// using the same lineup rule as the Deadline Run (best players start, within one spot of their position). Weak spot = starter under 73 overall
+const mcPl = (b, str) => { const n = String(str).replace(/ \([^)]*\)$/, ''); return (E.PL[b] || []).find(p => p.name === n) };
+function mcRoster(d, path) { let ps = liveRoster(G.team).slice();
+  mcIx(path).forEach(i => { const x = d.pool[i], out = new Set(x.out); ps = ps.filter(p => !out.has(p.name)).concat(x.get.map(g => mcPl(x.b, g)).filter(Boolean)) }); return ps }
+function bestFive(ps) {
+  const pool = ps.filter(p => !p.dead).sort((a, b) => (b.mpg || 0) - (a.mpg || 0)).slice(0, 10); let best = null;
+  const go = (i, picked, sc) => { if (i === 5) { if (!best || sc > best.sc) best = { sc, picked: picked.slice() }; return }
+    pool.forEach(p => { if (picked.includes(p)) return; const dd = slotDist(p, i + 1); picked.push(p); go(i + 1, picked, sc + 2 * ov(p) + .5 * (p.mpg || 0) - (dd <= 1 ? 12 * dd : 200 + 40 * dd)); picked.pop() }) };
+  go(0, [], 0); const st = best ? best.picked : [];
+  return { st, bench: pool.filter(p => !st.includes(p)).slice(0, 4) };
+}
+const lnm = p => esc(p.name.replace(/ (Jr\.|Sr\.|II|III|IV)$/, '').split(' ').slice(-1)[0]);
+function mcLineup(d, path, title) { const { st, bench } = bestFive(mcRoster(d, path));
+  const weak = st.map((p, i) => ov(p) < 73 || slotDist(p, i + 1) > 1);
+  return `<div class="gx-mc-lu"><h5>${title}</h5><div class="gx-mc-five">${st.map((p, i) => `<div class="${weak[i] ? 'weak' : ''}"><small>${SLOTS[i]}</small>${badge(p)}<b>${lnm(p)}</b>${weak[i] ? '<i>weak spot</i>' : ''}</div>`).join('')}</div>
+<p class="gx-mc-bench"><span>Bench</span>${bench.map(p => `${lnm(p)} <em>${primary(p)} ${ov(p)}</em>`).join(' · ') || 'nobody'}</p></div>` }
+function mcLuDiff(d, path, i) {   // what an option does to your starting five: who joins it, who leaves (traded or to the bench)
+  const a = bestFive(mcRoster(d, path)).st, b = bestFive(mcRoster(d, path.concat([i]))).st, an = new Set(a.map(p => p.name)), bn = new Set(b.map(p => p.name)), gone = new Set(d.pool[i].out);
+  const ins = b.map((p, k) => an.has(p.name) ? '' : `<b>${lnm(p)}</b> starts at ${SLOTS[k]} <em>${ov(p)}</em>`).filter(Boolean), outs = a.filter(p => !bn.has(p.name)).map(p => `${lnm(p)} ${gone.has(p.name) ? 'traded' : 'to the bench'} <em>${ov(p)}</em>`);
+  return `<small class="gx-mcl">🏀 ${ins.length || outs.length ? ins.concat(outs).join(' · ') : 'Starting five stays the same'}</small>` }
 function mcOpt(d, i, n) {   // one option card
   if (i < 0) return `<button class="gx-mco stay" type="button" data-act="mcpick" data-i="-1"><span class="gx-mcn">${n}</span><span><b>🧘 Stay put</b><small>Keep the team as it is this round.</small></span></button>`;
-  const x = d.pool[i];
-  return `<button class="gx-mco" type="button" data-act="mcpick" data-i="${i}"><span class="gx-mcn">${n}</span><span><b>Trade ${esc(x.give.join(' + '))} to ${esc(city(x.b))}</b><small>You get: ${esc(x.get.join(' + ') || 'nothing but cap space')}</small><small class="gx-mcp">Payroll ${sm(x.dPay)}</small></span></button>`;
+  const x = d.pool[i], pz = (b, a) => a.map(g => { const p = b === G.team ? liveRoster(G.team).find(q => g.startsWith(q.name + ' (')) : mcPl(b, g); return p ? g.replace(/ \((\d+)\)$/, ` (${primary(p)}, $1)`) : g });
+  const give = pz(G.team, x.give), get = pz(x.b, x.get);
+  return `<button class="gx-mco" type="button" data-act="mcpick" data-i="${i}"><span class="gx-mcn">${n}</span><span><b>Trade ${esc(give.join(' + '))} to ${esc(city(x.b))}</b><small>You get: ${esc(get.join(' + ') || 'nothing but cap space')}</small><small class="gx-mcp">Payroll ${sm(x.dPay)}</small>${mcLuDiff(d, d.picks, i)}</span></button>`;
 }
 function mcPicked(d, i) { if (i < 0) return '🧘 Stayed put'; const x = d.pool[i]; return `Traded ${x.give.join(' + ')} to ${city(x.b)} for ${x.get.join(' + ') || 'cap space'}` }
 function mcStatus(d, path) { const r = mcLine(d, path);
@@ -1953,6 +1975,7 @@ function mcScreen() {
 <p class="gx-mc-story">${esc(K.story(d, Object.assign({}, T, { pay: d.pay0 })))}</p>
 <div class="gx-mc-goal${st.solved ? ' ok' : ''}"><span>🎯 Your job</span><b>${st.solved ? '✅ ' : ''}${esc(K.goal(d))}${ti({ tax: 'tax', a2: 'a2', cut: 'match', star: 'req' }[d.kind])}</b><i>${esc(st.now)}</i></div>
 <div class="gx-mc-r"><b>Round ${rd + 1} of ${DMAX}</b><span class="gx-dmv">${Array.from({ length: DMAX }, (_, i) => `<i class="${i < rd ? 'on' : ''}"></i>`).join('')}</span><small>Pick one. Grades show at the end.</small></div>
+${mcLineup(d, path, rd ? 'Your lineup now' : 'Your lineup')}
 <div class="gx-mc-os">${opts.map((i, n) => mcOpt(d, i, 'ABCD'[n])).join('')}</div>
 ${rd ? `<div class="gx-mc-so"><h5>So far</h5><ol>${path.map(i => `<li>${esc(mcPicked(d, i))}</li>`).join('')}</ol><small>Payroll ${m1(d.pay0)} → ${m1(st.r.pay)}</small></div>` : ''}
 <p class="gx-sub" style="text-align:center;margin-top:14px">${d.prac ? `<a href="daily.html?practice" data-act="newprac">🎲 New practice situation</a> · <a href="daily.html">📅 Today's daily</a>` : `Want more? <a href="daily.html?practice" data-act="newprac">🎲 Practice on a random situation</a>. Today's daily stays saved.`}</p>
@@ -1973,6 +1996,7 @@ function mcResult() {
 ${d.prac ? '<p class="gx-pracb">🎲 PRACTICE RUN · random situation, just for you · not today\'s daily, so there\'s nothing to share</p>' : ''}<div class="gx-dres-s"><b>${score}</b><i>/100</i><span class="gx-letter g-${L[0]}">${L}</span></div>
 ${pct != null ? `<p class="gx-dres-p">Better than <b>${pct}%</b> of 400 simulated GMs who got the same job</p>${curveSvg(f, score, 100, col)}` : ''}
 <div class="gx-mc-goal${st.solved ? ' ok' : ''}"><span>🎯 The job</span><b>${st.solved ? '✅' : '❌'} ${esc(K.goal(d))}</b><i>${esc(st.now)}${st.solved ? '' : ' · not fixed, so the score caps at 55'}</i></div>
+${mcLineup(d, path, 'Your lineup after')}
 <h4 class="gx-h4">Your picks</h4><div class="gx-feed">${rows.map((x, k) => `<div class="gx-fi"><span>Round ${k + 1}</span><p>${x.i < 0 ? '<span class="gx-mg">·</span>' : gTag(x.dv)}${esc(mcPicked(d, x.i))}${x.mineBest ? '<small>✅ The best pick here</small>' : `<small>Best here: ${esc(mcPicked(d, x.bi))}</small>`}</p></div>`).join('')}</div>
 ${score < 100 ? `<details class="gx-best"><summary>🏆 The path to 100</summary><ol class="gx-mc-bp">${bp.map(i => `<li>${esc(mcPicked(d, i))}</li>`).join('')}</ol></details>` : ''}
 ${r.fill || r.cut ? `<p class="gx-sub">Roster cleanup was done for you: ${r.fill ? `${r.fill} minimum signing${r.fill > 1 ? 's' : ''}` : ''}${r.fill && r.cut ? ' and ' : ''}${r.cut ? `${r.cut} waiver${r.cut > 1 ? 's' : ''} (their pay still counts)` : ''}, to land at 14 to 15 players.</p>` : ''}
