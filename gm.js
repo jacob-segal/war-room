@@ -6,7 +6,7 @@
 (function () {
 const E = window.TE, D = E.D, NM = window.NAMES, $ = s => document.querySelector(s);
 window.__gm = { get tierOf() { return tierOf }, get offer() { return offer }, get patOf() { return patOf }, get sideWorth() { return sideWorth }, get counterOpts() { return counterOpts }, get doCounter() { return doCounter }, get chance() { return chance }, get G() { return G }, get rngf() { return rngf }, get hashStr() { return hashStr }, get runScore() { return runScore }, get scoreOf() { return scoreOf }, get goalList() { return goalList }, get reportCard() { return reportCard }, get dailyPool() { return dailyPool }, get lineScore() { return lineScore }, get bestLine() { return bestLine }, get scoreLetter() { return scoreLetter }, get advance() { return advance }, setDesk: d => { desk = d } };   // test hook
-const DAILY = /[?&]daily\b/.test(location.search), SKEY = DAILY ? 'dsco-gm-daily-v1' : 'dsco-gm-run-v2', SNAP = DAILY ? 'dsco-gm-dsnap-v1' : 'dsco-gm-snap-v2', NSIM = 4000, SIGN_MPG = 12, DAY = 864e5;
+const PRACTICE = /[?&]practice\b/.test(location.search), DAILY = PRACTICE || /[?&]daily\b/.test(location.search), SKEY = PRACTICE ? 'dsco-gm-prac-v1' : DAILY ? 'dsco-gm-daily-v1' : 'dsco-gm-run-v2', SNAP = PRACTICE ? 'dsco-gm-psnap-v1' : DAILY ? 'dsco-gm-dsnap-v1' : 'dsco-gm-snap-v2', NSIM = 4000, SIGN_MPG = 12, DAY = 864e5;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const m1 = v => '$' + v.toFixed(1) + 'M', sm = v => (v >= 0 ? '+' : '−') + '$' + Math.abs(v).toFixed(1) + 'M';
 const fu = v => Math.abs(v) < .005 ? '0.00' : `${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}`, f1 = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1);
@@ -1634,7 +1634,7 @@ function render(keepScroll) {
   if (G.done) { if (DAILY) dailyScreen(); else finalScreen(sc); return }
   if (DAILY && !DTABS.includes(tab)) tab = 'home';
   const body = { home: DAILY ? dailyHome : homeTab, roster: rosterTab, trade: tradeTab, fa: faTab, cap: capTab, sched: schedTab, league: leagueTab, stats: statsTab }[tab] || homeTab;
-  $('#gm').innerHTML = `<div class="gx">${DAILY ? dailyBar() : topBar(sc)}<div class="gx-body">${body(sc)}</div><div class="gx-foot"><button class="gx-btn ghost sm" type="button" data-act="quit">${DAILY ? 'Start today\'s challenge over' : 'Quit and start over'}</button><span class="gx-sub">Run started ${fmtD(G.began)}, with data through the games of ${fmtD(addDays(G.began, -1))}, locked in${G.locked ? '' : ' (this browser could not save a copy, so a refresh may change it)'}.</span></div></div>`;
+  $('#gm').innerHTML = `<div class="gx">${DAILY ? dailyBar() : topBar(sc)}<div class="gx-body">${body(sc)}</div><div class="gx-foot"><button class="gx-btn ghost sm" type="button" data-act="quit">${PRACTICE ? '🎲 New random situation' : DAILY ? 'Start today\'s challenge over' : 'Quit and start over'}</button><span class="gx-sub">Run started ${fmtD(G.began)}, with data through the games of ${fmtD(addDays(G.began, -1))}, locked in${G.locked ? '' : ' (this browser could not save a copy, so a refresh may change it)'}.</span></div></div>`;
   document.querySelectorAll('#gm [data-keep]').forEach(e => { if (keep[e.dataset.keep] != null) e.scrollTop = keep[e.dataset.keep] });
   try { balanceCols() } catch (e) { }
   try { emojiPad() } catch (e) { }
@@ -1677,7 +1677,7 @@ ${(() => { const got = Object.keys(G.cards || {}); return `<div class="gx-reveal
 function pickScreen() {
   teamTheme(null);
   const by = s => E.TEAMS.filter(t => D.teams[t].stance === s).sort((a, b) => (D.teams[b].w - D.teams[b].l) - (D.teams[a].w - D.teams[a].l));
-  $('#gm').innerHTML = `<div class="gx"><a class="gx-dcta" href="play.html?daily"><span>📅</span><b>Daily challenge #${dailyId()}</b><small>One situation, the same for everyone today. ${DMAX} moves, graded on the spot. About 5 minutes.</small><i>Play ▸</i></a><div class="gx-pick"><h2>🏀 Deadline Run: pick your team</h2><p>You take over on ${fmtD(D.asof)} with real rosters, contracts, picks and cap rules, locked in so later data can't change your run. Trade, sign and waive, then play the weeks out to the deadline (${fmtD(D.deadline)}). Every move is final, and you're graded on your team's own goal.</p></div>
+  $('#gm').innerHTML = `<div class="gx"><a class="gx-dcta" href="play.html?daily"><span>📅</span><b>Daily challenge #${dailyId()}</b><small>One situation, the same for everyone today. ${DMAX} moves, graded on the spot. About 5 minutes.</small><i>Play ▸</i></a><p class="gx-sub" style="margin:-8px 0 14px">Want more? <a href="play.html?practice" data-act="newprac">🎲 Practice on a random situation</a> any time.</p><div class="gx-pick"><h2>🏀 Deadline Run: pick your team</h2><p>You take over on ${fmtD(D.asof)} with real rosters, contracts, picks and cap rules, locked in so later data can't change your run. Trade, sign and waive, then play the weeks out to the deadline (${fmtD(D.deadline)}). Every move is final, and you're graded on your team's own goal.</p></div>
 ${['Buy', 'Hold', 'Sell'].map(s => `<h4 class="gx-h4">${{ Buy: 'Contenders: win now', Hold: 'In the middle: stay flexible', Sell: 'Rebuilding: build for later' }[s]}</h4><div class="gx-teams big">${by(s).map(t => `<button class="gx-team ${s}" type="button" data-act="take" data-t="${t}"><span class="gx-logo sm">${t}</span><span><b>${esc(NM[t])}</b><small>${D.teams[t].w}-${D.teams[t].l} · ${pc(D.teams[t].title)} title odds</small>${(b => b ? `<small class="gx-star">${badge(b)} ${esc(b.name)}</small>` : '')((E.PL[t] || []).filter(p => !p.dead).sort((a, b) => ov(b) - ov(a))[0])}</span></button>`).join('')}</div>`).join('')}</div>`;
 }
 function newRun() { try { localStorage.removeItem(SKEY); localStorage.removeItem(SNAP); sessionStorage.removeItem('gx-tab') } catch (e) { } location.reload() }
@@ -1688,6 +1688,7 @@ function newRun() { try { localStorage.removeItem(SKEY); localStorage.removeItem
 // simulated GMs who play the same day from the same trade pool; the best line is the top 1 to 3 move combo our search found.
 const DAILY_EPOCH = '2026-12-06', DMAX = 3, DBONUS = 10, MOVE_K = ['trade', 'sign', 'waive', 'buyout'];
 const localDay = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') };
+const dLab = d => d.prac ? '🎲 Practice' : `📅 Daily #${d.id}`;   // 12/6 Jacob: practice = a random situation any time, its own save
 const dailyId = () => Math.max(1, days(DAILY_EPOCH, localDay()) + 1);
 const shuf = (a, rnd) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a };
 const isMove = e => e.kind === 'trade' || e.kind === 'buyout' || (e.kind === 'sign' && e.how !== 'min');   // 12/6 Jacob got stuck at 20 players: waivers and minimum signings are free roster cleanup (their value still counts)
@@ -1760,14 +1761,14 @@ function botField(d, T, pool, rnd) {   // 400 simulated GMs: some stand pat, mos
   return out;
 }
 async function startDaily(id) {
-  $('#gm').innerHTML = `<div class="gx"><section class="gx-card gx-dload"><h2>📅 War Room Daily #${id}</h2><p id="gm-dl">Setting up today's situation…</p></section></div>`;
+  $('#gm').innerHTML = `<div class="gx"><section class="gx-card gx-dload"><h2>${PRACTICE ? '🎲 War Room practice' : `📅 War Room Daily #${id}`}</h2><p id="gm-dl">Setting up ${PRACTICE ? 'a random' : 'today\'s'} situation…</p></section></div>`;
   const say = s => { const e = $('#gm-dl'); if (e) e.textContent = s };
   const rnd = rngf(hashStr('wr-daily-' + id)), by = {}; dailyCands().forEach(c => (by[c.kind] = by[c.kind] || []).push(c));
   const ks = shuf(Object.keys(by).sort(), rnd), lists = ks.map(k => shuf(by[k], rnd)), tries = [];
   for (let i = 0; tries.length < 5 && lists.some(l => l[i]); i++) lists.forEach(l => { if (l[i] && tries.length < 5) tries.push(l[i]) });
   let pickD = null;
   for (const c of tries) {
-    const T = D.teams[c.team], d = Object.assign({ id, day: localDay(), pay0: T.pay }, c); if (c.kind === 'cut') d.amt = [8, 10, 12, 15][Math.floor(rnd() * 4)];
+    const T = D.teams[c.team], d = Object.assign({ id, day: localDay(), pay0: T.pay, prac: PRACTICE }, c); if (c.kind === 'cut') d.amt = [8, 10, 12, 15][Math.floor(rnd() * 4)];
     G = { team: c.team, began: D.asof, date: D.asof, seed: 'daily' + id, events: [], offers: [], results: {}, done: false, daily: d }; T0 = JSON.parse(JSON.stringify(T));
     say(`${NM[c.team]}: checking the market…`);
     lineScore.wc = liveRoster(c.team).map(p => moveVal({ mine: { sur: waiveInfo(p).sur, pkv: 0, mon: 0 } })).sort((a, b) => b - a);
@@ -1784,7 +1785,7 @@ async function startDaily(id) {
 function dailyBar() {
   teamTheme(G.team);
   const t = G.team, T = D.teams[t], d = G.daily, K = DKIND[d.kind], st = dStatus(), used = dMoves();
-  return `<div class="gx-top gx-dtop"><div class="gx-id"><span class="gx-logo">${t}</span><div><b>${esc(NM[t])}</b><span>📅 Daily #${d.id} · ${K.ic} ${K.t}</span></div></div>
+  return `<div class="gx-top gx-dtop"><div class="gx-id"><span class="gx-logo">${t}</span><div><b>${esc(NM[t])}</b><span>${dLab(d)} · ${K.ic} ${K.t}</span></div></div>
 <div class="gx-clock"><b class="${st.solved ? 'pos' : ''}">${st.solved ? '✅ ' : ''}${esc(K.goal(d))}</b><span>${esc(st.now)}</span></div>
 <div class="gx-dmv" aria-label="${used} of ${DMAX} moves used">${Array.from({ length: DMAX }, (_, i) => `<i class="${i < used ? 'on' : ''}"></i>`).join('')}<span>${dLeft()} move${dLeft() === 1 ? '' : 's'} left</span></div>
 <div class="gx-acts"><button class="gx-btn pri${used ? ' gx-blink' : ''}" type="button" data-act="finish">🏁 Lock in and grade</button></div></div>
@@ -1824,16 +1825,16 @@ function dailyScreen() {
   const v = mv.reduce((a, e) => a + moveVal(e), 0), score = dScore(v, st.solved), L = scoreLetter(score), f = d.field || [], col = TCOL[G.team] ? tLift(G.team) : '#ff8a3d';
   const pct = f.length ? Math.round(100 * (f.filter(x => x < score).length + .5 * f.filter(x => x === score).length) / f.length) : null, bs = d.best ? d.best.score : null;
   const fr = mv.filter(e => !isMove(e)).length, sq = (mv.filter(isMove).map(e => { const x = moveVal(e); return x >= .15 ? '🟩' : x >= -.05 ? '🟨' : '🟥' }).join('') || '⬜') + (fr ? ` ✂️${fr}` : '');
-  const share = `War Room Daily #${d.id} 🏀\n${K.ic} ${K.t}: ${NM[G.team]}\n${score}/100 (${L}) ${st.solved ? '✅ fixed' : '❌ not fixed'} in ${dMoves()} move${dMoves() === 1 ? '' : 's'}\n${sq}${pct != null ? `\nBetter than ${pct}% of simulated GMs` : ''}\njacob-segal.github.io/war-room/play.html?daily`;
+  const share = `War Room ${d.prac ? 'practice' : `Daily #${d.id}`} 🏀\n${K.ic} ${K.t}: ${NM[G.team]}\n${score}/100 (${L}) ${st.solved ? '✅ fixed' : '❌ not fixed'} in ${dMoves()} move${dMoves() === 1 ? '' : 's'}\n${sq}${pct != null ? `\nBetter than ${pct}% of simulated GMs` : ''}\njacob-segal.github.io/war-room/play.html?daily`;
   $('#gm').innerHTML = `<div class="gx"><div class="gx-dres" style="--tc:${col}">
-<div class="gx-dres-h"><span class="gx-logo">${G.team}</span><div><b>War Room Daily #${d.id}</b><small>${K.ic} ${K.t} · ${esc(NM[G.team])}</small></div></div>
+<div class="gx-dres-h"><span class="gx-logo">${G.team}</span><div><b>War Room ${d.prac ? 'practice' : `Daily #${d.id}`}</b><small>${K.ic} ${K.t} · ${esc(NM[G.team])}</small></div></div>
 <div class="gx-dres-s"><b>${score}</b><i>/100</i><span class="gx-letter g-${L[0]}">${L}</span></div>
 ${pct != null ? `<p class="gx-dres-p">Better than <b>${pct}%</b> of 400 simulated GMs who got the same job</p>${curveSvg(f, score, bs, col)}` : ''}
 <div class="gx-dres-k"><span>The job</span><b class="${st.solved ? 'pos' : 'neg'}">${st.solved ? '✅' : '❌'} ${esc(K.goal(d))} · ${esc(st.now)}</b><span>Value added</span><b class="${v > .005 ? 'pos' : v < -.005 ? 'neg' : ''}">${vBoth(v)} → ${Math.round(curve(v))}</b><span>Fix bonus</span><b>${st.solved ? `+${DBONUS}` : 'none (capped at 55)'}</b><span>Payroll</span><b>${m1(d.pay0)} → ${m1(T.pay)}</b></div>
 <h4 class="gx-h4">Your moves</h4>${mv.length ? `<div class="gx-feed">${mv.map(e => `<div class="gx-fi"><span>${vChip(moveVal(e))}</span><p>${esc(e.text)}</p></div>`).join('')}</div>` : '<p class="gx-sub">You stood pat.</p>'}
 ${d.best ? `<details class="gx-best"${score < bs ? '' : ' open'}><summary>🏆 The best line we found: <b>${bs}</b>${score >= bs ? ' · you matched it' : ` · ${bs - score} more than you`}</summary><div class="gx-feed">${d.best.moves.map(m => `<div class="gx-fi"><span>${vChip(m.v)}</span><p>${esc(m.text)}</p></div>`).join('')}${d.best.fill ? `<div class="gx-fi"><span>➕</span><p>Sign ${d.best.fill} free agent${d.best.fill > 1 ? 's' : ''} to the minimum to get back to 14.</p></div>` : ''}${d.best.cut ? `<div class="gx-fi"><span>✂️</span><p>Waive your ${d.best.cut} cheapest player${d.best.cut > 1 ? 's' : ''} to get back under the roster max.</p></div>` : ''}</div><p class="gx-sub">Our search tried every combo of up to ${DMAX} fair offers teams would make for your players today. Your own trades can beat it: it doesn't build deals for other teams' players.</p></details>` : ''}
-<div class="gx-row" style="justify-content:center;gap:10px;margin-top:14px"><button class="gx-btn pri" type="button" data-act="share" data-s="${esc(share)}">📋 Copy result</button><a class="gx-btn" href="play.html">🏀 Deadline Run ▸</a></div>
-<p class="gx-sub" style="text-align:center">A new situation every day. Come back tomorrow for #${d.id + 1}.</p></div></div>`;
+<div class="gx-row" style="justify-content:center;gap:10px;margin-top:14px"><button class="gx-btn pri" type="button" data-act="share" data-s="${esc(share)}">📋 Copy result</button><button class="gx-btn" type="button" data-act="newprac">🎲 ${d.prac ? 'Another' : 'Practice a'} random situation</button><a class="gx-btn" href="play.html">🏀 Deadline Run ▸</a></div>
+<p class="gx-sub" style="text-align:center">${d.prac ? 'Practice runs are random and only for you. The daily is the one everyone gets.' : `A new situation every day. Come back tomorrow for #${d.id + 1}, or practice on random ones.`}</p></div></div>`;
 }
 
 // ---------- one set of listeners for the whole page (so redraws never lose them) ----------
@@ -1843,9 +1844,10 @@ function onClick(ev) {
   const act = a.dataset.act, me = G && G.team;
   if (act === 'take') { a.disabled = true; start(a.dataset.t); return }
   if (act === 'new') { newRun(); return }
+  if (act === 'newprac') { try { ['dsco-gm-prac-v1', 'dsco-gm-psnap-v1'].forEach(k => localStorage.removeItem(k)); sessionStorage.removeItem('gx-tab') } catch (e) { } location.href = 'play.html?practice'; return }
   if (act === 'tabl') { G.done = false; tab = 'league'; render(); G.done = true; return }
   if (act === 'askok' || act === 'askno') { const o = $('#gx-ask'); if (o) o.className = ''; const f = window.__ask; window.__ask = null; if (act === 'askok' && f) f(); return }
-  if (act === 'quit') { askBox(DAILY ? 'Start today\'s challenge over? Your moves will be undone.' : 'Quit this run? It will be lost.', DAILY ? 'Start over' : 'Quit', newRun); return }
+  if (act === 'quit') { askBox(PRACTICE ? 'Drop this one and get a new random situation?' : DAILY ? 'Start today\'s challenge over? Your moves will be undone.' : 'Quit this run? It will be lost.', PRACTICE ? 'New one' : DAILY ? 'Start over' : 'Quit', newRun); return }
   if (act === 'rotp' || act === 'rotm') { const o = rotCur(), n = a.dataset.n; if (act === 'rotp') { if (rotTotal(o) >= 240) { toast('Already at 240. Take a minute from someone first.'); return } if (o[n] >= 48) return; o[n]++ } else { if (!o[n]) return; o[n]-- } G.rot = o; simCache = {}; save(); render(true); return }
   if (act === 'rotreset') { G.rot = {}; G.start = {}; save(); render(true); return }
   if (act === 'dbx') { const o = $('#gx-deal'); if (o) o.className = ''; if (a.dataset.go) setTab(a.dataset.go); return }
@@ -1990,7 +1992,7 @@ function rotSwap(a, b) {
 })();
 document.addEventListener('click', onClick); document.addEventListener('change', onChange); document.addEventListener('toggle', onToggle, true);
 G = load();
-if (DAILY && (!G || !G.daily || G.daily.id !== dailyId())) { if (localStorage.getItem(SNAP)) { try { localStorage.removeItem(SNAP); localStorage.removeItem(SKEY) } catch (e) { } location.reload(); return } startDaily(dailyId()); return }
+if (DAILY && (!G || !G.daily || (!PRACTICE && G.daily.id !== dailyId()))) { if (localStorage.getItem(SNAP)) { try { localStorage.removeItem(SNAP); localStorage.removeItem(SKEY) } catch (e) { } location.reload(); return } startDaily(PRACTICE ? Math.floor(Math.random() * 1e9) : dailyId()); return }
 if (!G || !D.teams[G.team]) { try { localStorage.removeItem(SNAP) } catch (e) { } pickScreen(); return }
 T0 = JSON.parse(JSON.stringify(D.teams[G.team]));
 if (G.dir && G.dir !== T0.stance) { T0.hold = true; T0.stance = G.dir; D.teams[G.team].stance = G.dir }   // a middle team that picked a direction is graded (and trades) on it
