@@ -5,8 +5,8 @@
 // and signings with the mid-level, bi-annual exception or cap room.
 (function () {
 const E = window.TE, D = E.D, NM = window.NAMES, $ = s => document.querySelector(s);
-window.__gm = { get tierOf() { return tierOf }, get offer() { return offer }, get patOf() { return patOf }, get sideWorth() { return sideWorth }, get counterOpts() { return counterOpts }, get doCounter() { return doCounter }, get chance() { return chance }, get G() { return G }, get rngf() { return rngf }, get hashStr() { return hashStr }, get runScore() { return runScore }, get scoreOf() { return scoreOf }, get goalList() { return goalList }, get reportCard() { return reportCard }, get scoreLetter() { return scoreLetter }, get advance() { return advance }, setDesk: d => { desk = d } };   // test hook
-const SKEY = 'dsco-gm-run-v2', SNAP = 'dsco-gm-snap-v2', NSIM = 4000, SIGN_MPG = 12, DAY = 864e5;
+window.__gm = { get tierOf() { return tierOf }, get offer() { return offer }, get patOf() { return patOf }, get sideWorth() { return sideWorth }, get counterOpts() { return counterOpts }, get doCounter() { return doCounter }, get chance() { return chance }, get G() { return G }, get rngf() { return rngf }, get hashStr() { return hashStr }, get runScore() { return runScore }, get scoreOf() { return scoreOf }, get goalList() { return goalList }, get reportCard() { return reportCard }, get dailyPool() { return dailyPool }, get lineScore() { return lineScore }, get bestLine() { return bestLine }, get scoreLetter() { return scoreLetter }, get advance() { return advance }, setDesk: d => { desk = d } };   // test hook
+const DAILY = /[?&]daily\b/.test(location.search), SKEY = DAILY ? 'dsco-gm-daily-v1' : 'dsco-gm-run-v2', SNAP = DAILY ? 'dsco-gm-dsnap-v1' : 'dsco-gm-snap-v2', NSIM = 4000, SIGN_MPG = 12, DAY = 864e5;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const m1 = v => '$' + v.toFixed(1) + 'M', sm = v => (v >= 0 ? '+' : '−') + '$' + Math.abs(v).toFixed(1) + 'M';
 const fu = v => Math.abs(v) < .005 ? '0.00' : `${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}`, f1 = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1);
@@ -505,6 +505,19 @@ async function start(t) {
 .gx-mk{position:absolute;top:-5px;width:6px;height:22px;margin-left:-3px;border-radius:3px;background:#fff;box-shadow:0 0 0 2px #0b1222,0 0 12px rgba(255,255,255,.6);transition:left .35s cubic-bezier(.2,.8,.2,1)}
 .gx-mlab{position:relative;height:14px;font-size:11px;color:var(--faint)}.gx-mlab span{position:absolute;top:0}.gx-mlab span:nth-child(1){left:0}.gx-mlab span:nth-child(2){left:63.2%;transform:translateX(-50%)}.gx-mlab span:nth-child(3){right:0}
 .gx-deep h5{margin:10px 0 2px;font:700 12.5px var(--sans);color:var(--text)}.gx-deep summary{color:var(--accent,#f08a3c)}.gx-nw{white-space:nowrap}.gx-gfoot{justify-content:flex-end}
+.gx-dcta{display:grid;grid-template-columns:auto 1fr auto;grid-template-rows:auto auto;column-gap:14px;align-items:center;margin:0 0 16px;padding:14px 18px;border-radius:16px;border:1px solid rgba(255,138,61,.55);background:linear-gradient(135deg,rgba(255,138,61,.2),rgba(110,168,255,.08));color:var(--fg);text-decoration:none}
+.gx-dcta>span{grid-row:1/3;font-size:28px}.gx-dcta b{font:800 17px var(--sans)}.gx-dcta small{grid-column:2;color:var(--muted)}.gx-dcta i{grid-row:1/3;grid-column:3;font:800 14px var(--sans);font-style:normal;color:#ffb27a}
+.gx-dmv{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted)}.gx-dmv i{width:14px;height:14px;border-radius:4px;border:1.5px solid var(--muted)}.gx-dmv i.on{background:var(--o);border-color:var(--o)}.gx-dmv span{margin-left:4px}
+.gx-dhero{display:flex;gap:14px;align-items:flex-start;margin:14px 0;padding:16px 18px;border-radius:16px;border:1px solid var(--ln);background:var(--pn)}.gx-dhero h2{margin:0 0 4px;font:800 20px var(--sans)}.gx-dhero p{margin:0;color:var(--muted)}.gx-dk{font-size:30px}
+.gx-vc{display:inline-block;white-space:nowrap;min-width:58px;text-align:center;padding:2px 6px;border-radius:7px;font:800 11.5px var(--sans)}.gx-vc.g{background:var(--good-bg);color:var(--good)}.gx-vc.y{background:rgba(243,207,107,.15);color:#f3cf6b}.gx-vc.r{background:var(--bad-bg);color:var(--bad)}
+.gx-dres{max-width:640px;margin:10px auto;padding:20px 22px;border-radius:18px;border:1px solid var(--ln);background:linear-gradient(160deg,color-mix(in srgb,var(--tc) 18%,transparent),transparent 55%),var(--pn)}
+.gx-dres-h{display:flex;gap:12px;align-items:center}.gx-dres-h b{display:block;font:800 18px var(--sans)}.gx-dres-h small{color:var(--muted)}
+.gx-dres-s{display:flex;align-items:baseline;gap:8px;margin:14px 0 2px}.gx-dres-s b{font:900 64px/1 var(--sans)}.gx-dres-s i{color:var(--muted);font-style:normal}.gx-dres-s .gx-letter{margin-left:10px;align-self:center}
+.gx-dres-p{margin:4px 0 6px;color:var(--muted)}.gx-dres-p b{color:var(--fg)}.gx-curve{width:100%;height:auto;color:var(--muted);margin-bottom:6px}
+.gx-dres-k{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:13px;margin:8px 0}.gx-dres-k span{color:var(--muted)}
+.gx-best{margin-top:12px;padding:10px 12px;border:1px dashed var(--ln);border-radius:12px}.gx-best summary{cursor:pointer;font-weight:700}
+.gx-dwarn{margin:8px 0;padding:8px 10px;border-radius:10px;background:var(--bad-bg);color:var(--bad);font-size:13px}
+.gx-dload{max-width:520px;margin:30px auto;text-align:center}
 .gx-blk{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:9px;font-size:11px;font-weight:700;background:rgba(245,166,35,.18);color:#f5a623;vertical-align:middle}
 .gx-blkbar{margin:10px 0 4px;padding:8px 10px;border:1px dashed rgba(245,166,35,.5);border-radius:10px;font-size:13px}.gx-blkbar small{display:block;opacity:.75;margin-top:2px}
 .gx-btn.on{border-color:#f5a623;color:#f5a623}.gx-cpanel .gx-own{display:block;width:100%;margin-top:8px;border-style:dashed}.gx-flash{animation:gxFlash 1.2s ease-out}@keyframes gxFlash{0%{box-shadow:0 0 0 3px var(--ta,#ffb37a)}100%{box-shadow:0 0 0 0 transparent}}.gx-blink{outline:3px solid transparent;outline-offset:2px;animation:gxBlink 1.1s ease-in-out infinite}@keyframes gxBlink{0%,100%{outline-color:transparent;filter:brightness(1)}50%{outline-color:var(--ta,#ffb37a);filter:brightness(1.3)}}@media (prefers-reduced-motion:reduce){.gx-blink{animation:none;outline-color:var(--ta,#ffb37a)}}.gx-atabs{display:flex;gap:4px;margin:0 0 8px;background:linear-gradient(rgba(255,255,255,.04),rgba(255,255,255,.04)),var(--pn);box-shadow:0 -8px 0 var(--pn);border-radius:10px;padding:3px;position:sticky;top:0;z-index:2}.gx-atabs button{flex:1;border:0;background:none;color:var(--muted);font:700 12.5px var(--sans);padding:6px;border-radius:8px;cursor:pointer}.gx-atabs button.on{background:#2a2f3a;color:var(--text)}.gx-atabs i{font-style:normal;background:#f08a3c;color:#111;border-radius:999px;padding:0 6px;margin-left:4px;font-size:11px}.gx-sidetabs{display:none;gap:6px;margin-bottom:10px}.gx-sidetabs button{flex:1;border:1px solid var(--l2);background:none;color:var(--muted);font:700 13px var(--sans);padding:8px;border-radius:10px;cursor:pointer}.gx-sidetabs button.on{background:rgba(240,138,60,.15);border-color:#f08a3c;color:var(--text)}@media (max-width:640px){.gx-sidetabs{display:flex}.gx-board .gx-side:not(.cur){display:none}}.gx-sub2{margin:3px 0 2px;padding-left:16px;list-style:disc}.gx-sub2 li{margin:1px 0;color:var(--muted);font-size:12.5px}.gx-why>li{margin:7px 0}.gx-whyd>summary,.gx-deep>summary,.gx-math>summary{display:inline-flex;align-items:center;gap:6px;list-style:none;cursor:pointer;margin:10px 0 4px;padding:7px 14px;border-radius:999px;font:800 13px var(--sans)!important;letter-spacing:.01em}.gx-whyd>summary::-webkit-details-marker,.gx-deep>summary::-webkit-details-marker,.gx-math>summary::-webkit-details-marker{display:none}.gx-whyd>summary::before,.gx-deep>summary::before,.gx-math>summary::before{content:'▸'}.gx-whyd[open]>summary::before,.gx-deep[open]>summary::before,.gx-math[open]>summary::before{content:'▾'}.gx-whyd>summary{background:rgba(240,138,60,.16);border:1px solid rgba(240,138,60,.6);color:#ffb070!important}.gx-deep>summary{background:rgba(110,170,255,.14);border:1px solid rgba(110,170,255,.55);color:#9cc4ff!important}.gx-math>summary{background:rgba(120,220,160,.12);border:1px solid rgba(120,220,160,.5);color:#8fe0b0!important}.gx-fix{margin:10px 0;padding:10px 12px;border:1px solid rgba(240,200,80,.45);background:rgba(240,200,80,.06);border-radius:12px}.gx-fix h5{margin:0 0 4px;font:800 13.5px var(--sans);color:#f3cf6b}.gx-fixi{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:7px 0;border-top:1px solid var(--l2)}.gx-fixi span{display:flex;flex-direction:column}.gx-fixi small{color:var(--muted);font-size:12px}.gx-asort{margin:0 0 8px}.gx-asort .gx-seg button{padding:4px 9px;font-size:11.5px}.gx-sth{cursor:pointer;user-select:none;white-space:nowrap}.gx-sth.on{color:#f08a3c}.gx-stw{max-height:620px;overflow:auto}.gx-notes{margin-top:12px}.gx-bhead .gx-btn.pri{margin-left:auto}.gx-notes2{margin:6px 0 2px;padding-left:2px;list-style:none}.gx-notes2 li{margin:4px 0}.gx-goals{display:flex;flex-direction:column;gap:10px}.gx-goal{padding:8px 10px;border:1px solid var(--l2);border-radius:10px}.gx-goal.ok{border-color:rgba(95,211,148,.6);background:rgba(95,211,148,.06)}.gx-gh{display:flex;gap:8px;align-items:center}.gx-gh i{margin-left:auto;font-style:normal;color:var(--muted);font-size:12.5px}.gx-gbar{height:7px;border-radius:99px;background:rgba(255,255,255,.07);margin:6px 0 3px;overflow:hidden}.gx-gbar i{display:block;height:100%;background:linear-gradient(90deg,#f08a3c,#f3cf6b);border-radius:99px}.gx-goal.ok .gx-gbar i{background:#5fd394}.gx-goal small{color:var(--faint);font-size:11.5px}.gx-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.gx-cbac{border:1px dashed var(--l2);border-radius:10px;padding:8px;font-size:12.5px;color:var(--faint);display:flex;gap:6px;align-items:center}.gx-cbac.on{border:1px solid rgba(240,138,60,.55);background:rgba(240,138,60,.07);color:var(--text);display:block}.gx-cbac.on summary{cursor:pointer;list-style:none;display:flex;gap:6px}.gx-cbac.on summary::-webkit-details-marker{display:none}.gx-cbac ul{margin:6px 0 0;padding-left:16px;color:var(--muted)}.gx-dlb{margin:0 0 10px;padding:10px 14px;border-radius:12px;border:1px solid rgba(243,207,107,.5);background:rgba(243,207,107,.08)}.gx-dlb.hot{border-color:#ff7b72;background:rgba(255,123,114,.1);animation:gxp 1.6s ease-in-out infinite}@keyframes gxp{50%{box-shadow:0 0 0 4px rgba(255,123,114,.15)}}.gx-tkh{font-size:13.5px}.gx-ticker{max-height:320px;overflow:auto;display:flex;flex-direction:column;gap:4px;margin:0 0 10px;padding:8px 12px;border-radius:12px;background:rgba(255,123,114,.07);border:1px solid rgba(255,123,114,.35);font-size:13px}.gx-bals{margin:8px 0;padding:10px 12px;border:1px solid var(--l2);border-radius:12px}.gx-bals h5{margin:0 0 6px;font:800 13px var(--sans)}.gx-bals small{color:var(--faint);font-size:11.5px}.gx-bal{margin:6px 0}.gx-balh{display:flex;gap:8px;flex-wrap:wrap;align-items:baseline;font-size:12.5px}.gx-balh span{color:var(--muted)}.gx-balh em{margin-left:auto;font-style:normal;font-size:12px}.gx-balbar{position:relative;height:10px;border-radius:99px;background:rgba(255,255,255,.06);margin-top:4px}.gx-balbar i{position:absolute;left:0;top:0;bottom:0;border-radius:99px}.gx-balbar i.ok{background:rgba(95,211,148,.35)}.gx-balbar i.in{background:#79b8ff;height:4px;top:3px}.gx-balbar i.in.over{background:#ff7b72}.gx-call{border-color:rgba(121,184,255,.6)!important;background:rgba(121,184,255,.07)!important;animation:gxring .5s ease-in-out 2}@keyframes gxring{25%{transform:rotate(-.6deg)}75%{transform:rotate(.6deg)}}.gx-callh{font-size:15px;margin-bottom:4px}.gx-star{display:flex!important;align-items:center;gap:6px;margin-top:3px}.gx-star .gx-ovr{transform:scale(.85)}.gx-reveal{text-align:center;margin:12px auto 16px;max-width:760px}.gx-cards.fin{justify-content:center}.gx-final .gx-letter.big{animation:gxpop .9s cubic-bezier(.2,1.6,.4,1) both}@keyframes gxpop{0%{transform:scale(.2);opacity:0}100%{transform:scale(1);opacity:1}}.gx-capped{scrollbar-width:thin}.gx-capped .gx-ch{position:sticky;top:-14px;z-index:3;background:var(--pn,var(--card,#151a24))}#gx-ring{position:fixed;left:50%;top:14px;transform:translate(-50%,-140%);transition:transform .35s cubic-bezier(.2,1.4,.4,1);z-index:60}#gx-ring.on{transform:translate(-50%,0)}.gx-ringc{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:16px;background:#1b2433;border:1px solid rgba(121,184,255,.7);box-shadow:0 10px 30px rgba(0,0,0,.5);max-width:94vw}.gx-ringc small{display:block;color:var(--muted)}.gx-ringi{font-size:22px;animation:gxbuzz .4s linear infinite}@keyframes gxbuzz{25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}.gx-cpanel{margin-top:8px;padding:8px 10px;border:1px dashed rgba(121,184,255,.5);border-radius:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.gx-cpanel>b{width:100%;font-size:13px}.gx-cpanel small{opacity:.75;margin-left:4px}.gx-cpanel>small{width:100%}.gx-gmsay{margin:6px 0;padding:6px 10px;border-radius:10px;background:rgba(121,184,255,.08);font-style:italic}.gx-pat{font-size:12px;color:var(--muted);white-space:nowrap}.gx-patrow{margin:6px 2px;font-size:12.5px}.gx-hang{border-color:rgba(255,123,114,.7)!important}.gx-score{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;margin:0 10px 0 2px}.gx-score b{font:900 24px/1 var(--sans)}.gx-score i{font-style:normal;font-size:11px;color:var(--muted)}.gx-bigscore{position:relative;width:170px;height:170px;margin:6px auto 4px}.gx-bsn{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}.gx-bsn b{font:900 52px/1 var(--sans)}.gx-bsn i{font-style:normal;color:var(--muted);font-size:14px}.gx-ring{animation:gxfill 1.4s ease-out both}@keyframes gxfill{from{stroke-dashoffset:var(--c)}}.gx-bsm{text-align:center;margin:4px 0}.gx-bsl{max-width:320px;margin:6px auto 10px;text-align:left}#gx-ask{position:fixed;inset:0;display:none;place-items:center;background:rgba(3,6,14,.6);z-index:80}#gx-ask.on{display:grid}.gx-askc{max-width:420px;margin:16px;padding:18px;border-radius:16px;background:#121a2c;border:1px solid var(--l2);box-shadow:0 20px 60px rgba(0,0,0,.5)}.gx-askc p{margin:0 0 14px;line-height:1.5}.gx-tray{min-height:380px;align-content:start}.gx-tgets{display:grid;gap:10px}.gx-tact{position:sticky;top:0;z-index:4;padding:8px 0;background:linear-gradient(180deg,var(--pn,#0f1729) 70%,transparent);align-items:center}.gx-legal-chip{font-size:12px;padding:3px 9px;border-radius:999px;margin-left:auto}.gx-legal-chip.ok{background:rgba(95,211,148,.12);color:#5fd394}.gx-legal-chip.bad{background:rgba(255,123,114,.12);color:#ff7b72}.gx-checks>summary{cursor:pointer;font:700 13px var(--sans);color:var(--muted);padding:4px 0}.gx-empty{padding:40px 6px;text-align:center}@media (min-width:1001px){.gx-mid{max-height:calc(100vh - 90px);overflow:auto;scrollbar-width:thin}}.gx-sth i{font-style:normal;margin-left:3px;opacity:.55;font-size:10px}.gx-sth.on i{opacity:1}.gx-tot td{border-top:1px solid var(--l2)}.gx-none{padding:14px;border:1px dashed var(--l2);border-radius:10px;text-align:center;margin-top:10px}.gx-none b{font-size:15px}.gx-boxw{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:8px 0 12px}.gx-boxw .gx-sub{grid-column:1/-1;margin:0}.gx-box td,.gx-box th{padding:3px 6px;font-size:12px}@media(max-width:700px){.gx-boxw{grid-template-columns:1fr}}.gx-min{width:58px;text-align:right;padding:4px 6px}.gx-rot tr.set td{background:rgba(110,168,255,.07)}#gx-deal{position:fixed;inset:0;display:none;place-items:center;background:rgba(3,6,14,.65);z-index:85;overflow:auto;padding:16px}#gx-deal.on{display:grid}.gx-dbc{position:relative;max-width:640px;width:100%;padding:20px 22px;border-radius:16px;background:#121a2c;border:1px solid rgba(95,211,148,.55);box-shadow:0 20px 60px rgba(0,0,0,.55);max-height:calc(100vh - 32px);overflow:auto}.gx-dbc h3{margin:0 0 4px;font:900 22px var(--sans)}.gx-db-x{position:absolute;top:10px;right:12px;width:34px;height:34px;border-radius:50%;border:1px solid var(--l2);background:rgba(255,255,255,.05);color:var(--text);font-size:20px;cursor:pointer}.gx-db-x:hover{background:rgba(255,255,255,.12)}.gx-db-sides{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:12px 0}.gx-db-sides h5,.gx-db-why h5{margin:0 0 6px;font:800 13.5px var(--sans);display:flex;align-items:center;gap:8px}.gx-db-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}.gx-db-list li{display:flex;align-items:center;gap:7px;font-size:13.5px}.gx-db-list small{color:var(--muted)}.gx-db-why{margin-top:12px;padding-top:10px;border-top:1px solid var(--l2)}.gx-db-why ul{margin:0;padding-left:2px;list-style:none}.gx-db-why li{margin:5px 0;font-size:13.5px}.gx-db-why p{margin:4px 0;font-size:13.5px}.gx-db-full{margin-top:8px;font-size:13.5px}.gx-dbc{overscroll-behavior:contain}.gx-rr{display:grid;grid-template-columns:34px minmax(0,1fr) minmax(0,1.15fr);gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--l2)}.gx-rr.st .gx-rs{background:rgba(240,138,60,.18);color:#ffb070}.gx-rs{font:800 11px var(--mono,monospace);text-align:center;padding:3px 0;border-radius:6px;background:rgba(255,255,255,.05);color:var(--muted)}.gx-rn{display:flex;flex-direction:column;min-width:0}.gx-rn b,.gx-rn select{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gx-rn small{color:var(--faint);font-size:11px;line-height:1.3}.gx-rr>*{min-width:0}.gx-sl{min-width:0;display:block}.gx-ssel{padding:3px 6px;font-weight:700;width:100%;min-width:0;max-width:100%}.gx-sl{width:100%;accent-color:#f08a3c}.gx-rm{text-align:right;font-variant-numeric:tabular-nums}.gx-rtot{position:relative;padding:8px 10px;border-radius:10px;border:1px solid var(--l2);margin:6px 0 4px;overflow:hidden;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}.gx-rtot span{font-size:12.5px;color:var(--muted)}.gx-rtot i{position:absolute;left:0;bottom:0;height:3px;width:var(--w);background:#f08a3c}.gx-rtot.ok{border-color:rgba(95,211,148,.6)}.gx-rtot.ok i{background:#5fd394}.gx-rtot.off{border-color:rgba(243,207,107,.6)}.gx-ntags{display:flex;flex-wrap:wrap;gap:4px;margin:3px 0 2px}.gx-ntag{font:700 10.5px var(--sans);padding:2px 7px;border-radius:999px;background:rgba(95,211,148,.12);border:1px solid rgba(95,211,148,.4);color:#7ee0a8;white-space:nowrap}.gx-capg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:14px;align-items:start;margin-bottom:14px}@media(min-width:901px){.gx-capg>div>section+section{margin-top:14px}.gx-sumkv{border-top:1px solid rgba(255,255,255,.08);margin-top:10px;padding-top:10px}}@media(max-width:900px){.gx-capg{grid-template-columns:1fr}}.gx-pkgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}.gx-pkc{display:flex;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--l2);border-radius:10px;background:rgba(255,255,255,.02)}.gx-pkc span:last-child{display:flex;flex-direction:column;min-width:0}.gx-pkc small{color:var(--muted);font-size:11.5px}.gx-gqb{border:1px solid var(--l2);background:rgba(255,255,255,.04);color:var(--text);font:700 13px var(--sans);padding:7px 12px;border-radius:999px;cursor:pointer}.gx-gqb.on,.gx-gqb:hover{border-color:#f08a3c}.gx-gq{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 0;padding:10px 12px;border:1px solid var(--l2);border-radius:12px;background:rgba(255,255,255,.03)}.gx-gq span{font-size:13px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.04)}.gx-gq span.ok{background:rgba(95,211,148,.1)}.gx-gq i{font-style:normal;color:var(--muted)}.gx-caph{margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(243,207,107,.06);border:1px solid rgba(243,207,107,.35);display:grid;gap:6px;font-size:13px}.gx-capo{display:flex;gap:8px;align-items:center;justify-content:space-between}.gx-capo small{display:block;color:var(--muted)}.gx-owner{margin-top:8px;padding:8px 10px;border-radius:10px;border:1px dashed var(--l2);display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:13px}.gx-owner.ok{border:1px solid rgba(255,138,61,.6);background:rgba(255,138,61,.08)}.gx-owner.no{border:1px solid rgba(255,123,114,.5);background:rgba(255,123,114,.07)}.gx-whyd{margin-top:8px}.gx-math{margin-top:6px}.gx-math summary{cursor:pointer;font:600 12px var(--sans);color:var(--faint)}.gx-statbox{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.gx-statbox span{background:rgba(255,255,255,.04);border:1px solid var(--l2);border-radius:10px;padding:6px 10px;min-width:84px}.gx-statbox i{display:block;font-style:normal;font-size:11px;color:var(--muted)}.gx-statbox b{font-size:15px}.gx-whyd summary{cursor:pointer;font:700 12.5px var(--sans);color:var(--muted)}
@@ -776,6 +789,7 @@ const onBlock = n => (G.block || []).includes(n);
 const blockLive = () => (E.PL[G.team] || []).filter(p => !p.dead && onBlock(p.name) && !(p.elig && p.elig > G.date));
 const CALL_RATE = 0.12, CALL_RATE_BLOCK = 0.35;   // chance per screen change, once the week's call hasn't happened yet
 function surpriseCall() {
+  if (DAILY) return;
   if (!G || G.done || days(G.date, DEADLINE) <= 0) return;
   const blk = blockLive(), maxCalls = blk.length ? 2 : 1;   // a block player can bring a second call in a week
   if ((G.offers || []).length >= (blk.length ? 4 : 3) || (G.callWk === wkIdx() && (G.callN || 1) >= maxCalls)) return;
@@ -942,7 +956,7 @@ function goalsQuick(sc) {
 // Open until your first sim or move, so you can't wait and pick whichever grades better
 const dirLocked = () => G.events.some(e => !e.ai);
 function dirPick() {
-  if (T0.stance !== 'Hold' || G.dir || dirLocked()) return '';
+  if (DAILY || T0.stance !== 'Hold' || G.dir || dirLocked()) return '';
   return `<li class="gx-dirp">🧭 <b>Your call: pick a direction</b> before your first sim or move.<div class="gx-row"><button class="gx-btn pri sm" type="button" data-act="dir" data-d="Buy" title="Win now goals">🏆 Go for it <small>80% this season</small></button><button class="gx-btn sm" type="button" data-act="dir" data-d="Sell" title="Rebuild goals">🌱 Reset <small>80% long term</small></button><button class="gx-btn ghost sm" type="button" data-act="dir" data-d="Hold">⚖️ Stay flexible <small>50/50</small></button></div></li>`;
 }
 // team primary colors (Jacob 12/4: color the trade partner cards; groups stay by plan)
@@ -1077,13 +1091,18 @@ async function shopHim(name) {
   const me = G.team, p = E.findP(me, name); shopOut = '<p class="gx-sub">Calling around…</p>'; render(true);
   await new Promise(r => setTimeout(r, 30));
   const found = [];
+  if (DAILY) {   // daily: every team, any fair offer (a trade request usually costs a little), best for you first
+    for (const b of E.TEAMS.filter(t => t !== me)) { let ds = []; try { ds = E.findDeals(b, p, true, true) } catch (e) { }
+      ds.forEach(x => { const st = E.clone(x.st); st.date = G.date; st.cashTo = {}; let r; try { r = E.evaluate(st) } catch (e) { return } if (legalAll(st, r) && E.okFor(r, b) && !userBlock(st, r)) found.push({ b, st, r }) }) }
+    found.sort((x, y) => y.r[me].gain.total - x.r[me].gain.total); found.splice(5);
+  } else
   for (const b of buyersFor(p).concat(E.TEAMS.filter(t => t !== me && D.teams[t].stance === 'Buy')).filter((t, i, a) => a.indexOf(t) === i).slice(0, 6)) {
     const T = D.teams[b], d = E.findDeals(b, p, T.stance === 'Buy' && T.buy_level === 'firsts', true).find(x => goodOffer(x.r, b));
     if (d) { const st = E.clone(d.st); st.date = G.date; st.cashTo = {}; const r = E.evaluate(st); if (legalAll(st, r)) found.push({ b, st, r }) }
     if (found.length >= 3) break;
   }
   shopOut = found.length ? `<div class="gx-offers">${found.map((o, i) => { const s = o.r[me].s, get = s.inP.map(x => `${x.name} (${ov(x)})`).concat(s.pkIn.map(e => shortPick(e.label))).join(' + ') || 'cap relief';
-    return `<div class="gx-offer"><span class="gx-logo sm">${o.b}</span><span><b>${esc(get)}</b><small>${dealWord(o.r[me].gain.total)} for you · ${o.b} would say yes</small></span><button class="gx-btn" type="button" data-act="shopload" data-i="${i}">Put on the table</button></div>` }).join('')}</div>` : `<p class="gx-sub">Nobody has a legal offer that works for them right now.</p>`;
+    return `<div class="gx-offer"><span class="gx-logo sm">${o.b}</span><span><b>${esc(get)}</b><small>${dealWord(o.r[me].gain.total)} for you${DAILY ? ` (${vm(o.r[me].gain.total)})` : ''} · payroll ${sm(o.r[me].after - D.teams[me].pay)} · ${o.b} would say yes</small></span><button class="gx-btn" type="button" data-act="shopload" data-i="${i}">Put on the table</button></div>` }).join('')}</div>` : `<p class="gx-sub">Nobody has a legal offer that works for them right now.</p>`;
   window.__shop = found; render(true);
 }
 
@@ -1218,6 +1237,7 @@ function usePat(t, tier) {   // returns true if they hang up
 const patBar = t => { const left = Math.max(0, PAT - patOf(t).used); return `<span class="gx-pat" title="How many more lowball offers they'll take this week">😤 Patience ${'●'.repeat(Math.ceil(left))}${'○'.repeat(PAT - Math.ceil(left))}</span>` };
 const hangHtml = (t, insult) => `<div class="gx-reply no gx-hang"><b>📵 ${esc(NM[t])} hung up.</b><p>${insult ? '"That\'s insulting. We\'re done here."' : '"We\'ve heard enough offers this week."'}</p><ul class="gx-notes2"><li>They won't take your calls until next week</li><li>${insult ? 'Offers way under value end talks on the spot' : 'Lowball offers use up patience. Close ones barely do'}</li></ul></div>`;
 function offer(st) {
+  if (dGuard()) return;
   const me = G.team, res = E.evaluate(st), others = st.teams.filter(t => t !== me);
   const dk = JSON.stringify([Object.keys(st.sel).sort(), st.prot, st.swap, st.cash, st.tpe, st.dest, G.date]);
   const mad = others.filter(madAt); if (mad.length) { G.answer = mad.map(t => hangHtml(t, false).replace('hung up.', 'isn\'t taking your calls.')).join(''); render(true); return }
@@ -1228,7 +1248,7 @@ function offer(st) {
   if (hung.length) { G.answer = hung.map(t => hangHtml(t, tierOf(res[t]) === 'insult')).join(''); save(); render(true); return }
   if (!no.length) { G.answer = ''; commitTrade(st, `${others.join(' and ')} said yes.`); toast(`Deal done: ${describeTrade(st, res)}`, 'good'); return }
   const far = no.filter(t => res[t].gain.total < -E.CLOSE);
-  if (!far.length && no.every(t => E.okFor(res, t))) { G.answer = `<div class="gx-reply close"><b>${no.map(t => esc(NM[t])).join(' and ')}: "We like it, but we're passing for now."</b><p class="gx-sub">It was a fair deal for them (${no.map(t => `${Math.round(chance(res[t].gain.total) * 100)}% yes chance`).join(', ')}), and this time they said no. Sweeten it a little, or try again after you advance a week.</p></div>`; render(true); return }
+  if (!far.length && no.every(t => E.okFor(res, t))) { G.answer = `<div class="gx-reply close"><b>${no.map(t => esc(NM[t])).join(' and ')}: "We like it, but we're passing for now."</b><p class="gx-sub">It was a fair deal for them (${no.map(t => `${Math.round(chance(res[t].gain.total) * 100)}% yes chance`).join(', ')}), and this time they said no. Sweeten it a little${DAILY ? '' : ', or try again after you advance a week'}.</p></div>`; render(true); return }
   if (!far.length) {
     const c = counter(st);
     if (c) { window.__counter = c; G.answer = `<div class="gx-reply close"><b>${no.join(' and ')} counter${no.length > 1 ? '' : 's'}:</b> "Add ${esc(c.add)} and we have a deal."<p class="gx-sub">With it: ${others.map(t => `${t} ${vm(c.r[t].gain.total)}`).join(', ')}, you ${vm(c.r[me].gain.total)} by your goal.</p><div class="gx-row"><button class="gx-btn pri" type="button" data-act="acc">Accept the counter</button><button class="gx-btn ghost" type="button" data-act="dec">Keep working</button></div></div>`; render(true); return }
@@ -1239,10 +1259,11 @@ function offer(st) {
   G.answer = far.map(t => `<div class="gx-reply no"><b>${esc(NM[t])}: "No thanks. Nothing close works for us."</b><details class="gx-whyd"><summary>Why</summary>${reasonHtml(res[t], t)}</details><p class="gx-sub">Try a different player, or 🔎 Find deals with them.</p></div>`).join(''); render(true);
 }
 function commitTrade(st, how) {
+  if (dGuard()) return;
   st = E.clone(st); st.date = G.date; st.cashTo = st.cashTo || {};
   const before = E.evaluate(st), me = G.team, others = st.teams.filter(t => t !== me);
   applyTrade(st, false);
-  G.events.push({ kind: 'trade', st, date: G.date, text: describeTrade(st, before), note: `${how} On paper ${f1(before[me].dNet)} per 100 for you. ${others.map(t => `${t} ${vm(before[t].gain.total)}`).join(', ')}, you ${vm(before[me].gain.total)} in value, each by its own goal.`, mine: mineOf(before[me]) });
+  G.events.push({ kind: 'trade', st, date: G.date, text: describeTrade(st, before), dv: before[me].gain.total, note: `${how} On paper ${f1(before[me].dNet)} per 100 for you. ${others.map(t => `${t} ${vm(before[t].gain.total)}`).join(', ')}, you ${vm(before[me].gain.total)} in value, each by its own goal.`, mine: mineOf(before[me]) });
   desk = null; G.answer = ''; save(); render();
   dealBox(st, before, how);
 }
@@ -1600,9 +1621,10 @@ function render(keepScroll) {
   const y = window.scrollY, keep = {}; document.querySelectorAll('#gm [data-keep]').forEach(e => keep[e.dataset.keep] = e.scrollTop);
   const capKey = e => (e.querySelector('h3') || {}).textContent || '', capK = {}; document.querySelectorAll('#gm .gx-capped').forEach(e => capK[capKey(e)] = e.scrollTop);   // 12/4 Jacob: the rotation box scrolls inside itself; keep its place too
   const sc = runScore();
-  if (G.done) { finalScreen(sc); return }
-  const body = { home: homeTab, roster: rosterTab, trade: tradeTab, fa: faTab, cap: capTab, sched: schedTab, league: leagueTab, stats: statsTab }[tab] || homeTab;
-  $('#gm').innerHTML = `<div class="gx">${topBar(sc)}<div class="gx-body">${body(sc)}</div><div class="gx-foot"><button class="gx-btn ghost sm" type="button" data-act="quit">Quit and start over</button><span class="gx-sub">Run started ${fmtD(G.began)}, with data through the games of ${fmtD(addDays(G.began, -1))}, locked in${G.locked ? '' : ' (this browser could not save a copy, so a refresh may change it)'}.</span></div></div>`;
+  if (G.done) { if (DAILY) dailyScreen(); else finalScreen(sc); return }
+  if (DAILY && !DTABS.includes(tab)) tab = 'home';
+  const body = { home: DAILY ? dailyHome : homeTab, roster: rosterTab, trade: tradeTab, fa: faTab, cap: capTab, sched: schedTab, league: leagueTab, stats: statsTab }[tab] || homeTab;
+  $('#gm').innerHTML = `<div class="gx">${DAILY ? dailyBar() : topBar(sc)}<div class="gx-body">${body(sc)}</div><div class="gx-foot"><button class="gx-btn ghost sm" type="button" data-act="quit">${DAILY ? 'Start today\'s challenge over' : 'Quit and start over'}</button><span class="gx-sub">Run started ${fmtD(G.began)}, with data through the games of ${fmtD(addDays(G.began, -1))}, locked in${G.locked ? '' : ' (this browser could not save a copy, so a refresh may change it)'}.</span></div></div>`;
   document.querySelectorAll('#gm [data-keep]').forEach(e => { if (keep[e.dataset.keep] != null) e.scrollTop = keep[e.dataset.keep] });
   try { balanceCols() } catch (e) { }
   try { emojiPad() } catch (e) { }
@@ -1645,10 +1667,157 @@ ${(() => { const got = Object.keys(G.cards || {}); return `<div class="gx-reveal
 function pickScreen() {
   teamTheme(null);
   const by = s => E.TEAMS.filter(t => D.teams[t].stance === s).sort((a, b) => (D.teams[b].w - D.teams[b].l) - (D.teams[a].w - D.teams[a].l));
-  $('#gm').innerHTML = `<div class="gx"><div class="gx-pick"><h2>Pick your team</h2><p>You take over on ${fmtD(D.asof)} with real rosters, contracts, picks and cap rules, locked in so later data can't change your run. Trade, sign and waive, then play the weeks out to the deadline (${fmtD(D.deadline)}). Every move is final, and you're graded on your team's own goal.</p></div>
+  $('#gm').innerHTML = `<div class="gx"><a class="gx-dcta" href="play.html?daily"><span>📅</span><b>Daily challenge #${dailyId()}</b><small>One situation, the same for everyone today. ${DMAX} moves, graded on the spot. About 5 minutes.</small><i>Play ▸</i></a><div class="gx-pick"><h2>Pick your team</h2><p>You take over on ${fmtD(D.asof)} with real rosters, contracts, picks and cap rules, locked in so later data can't change your run. Trade, sign and waive, then play the weeks out to the deadline (${fmtD(D.deadline)}). Every move is final, and you're graded on your team's own goal.</p></div>
 ${['Buy', 'Hold', 'Sell'].map(s => `<h4 class="gx-h4">${{ Buy: 'Contenders: win now', Hold: 'In the middle: stay flexible', Sell: 'Rebuilding: build for later' }[s]}</h4><div class="gx-teams big">${by(s).map(t => `<button class="gx-team ${s}" type="button" data-act="take" data-t="${t}"><span class="gx-logo sm">${t}</span><span><b>${esc(NM[t])}</b><small>${D.teams[t].w}-${D.teams[t].l} · ${pc(D.teams[t].title)} title odds</small>${(b => b ? `<small class="gx-star">${badge(b)} ${esc(b.name)}</small>` : '')((E.PL[t] || []).filter(p => !p.dead).sort((a, b) => ov(b) - ov(a))[0])}</span></button>`).join('')}</div>`).join('')}</div>`;
 }
 function newRun() { try { localStorage.removeItem(SKEY); localStorage.removeItem(SNAP); sessionStorage.removeItem('gx-tab') } catch (e) { } location.reload() }
+
+// ---------- Daily challenge (12/6 Jacob): one situation a day, the same for everyone. Up to 3 moves, graded on the spot.
+// The date picks the scenario and the team, so there's no server. Score = how much value your moves added (by your plan, same
+// meters as trades) on the 0 to 100 curve, +10 for fixing the problem (unfixed caps at 55). "Better than X%" is against 400
+// simulated GMs who play the same day from the same trade pool; the best line is the top 1 to 3 move combo our search found.
+const DAILY_EPOCH = '2026-12-06', DMAX = 3, DBONUS = 10, MOVE_K = ['trade', 'sign', 'waive', 'buyout'];
+const localDay = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') };
+const dailyId = () => Math.max(1, days(DAILY_EPOCH, localDay()) + 1);
+const shuf = (a, rnd) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a };
+const dMoves = () => G.events.filter(e => !e.ai && MOVE_K.includes(e.kind)).length;
+const dLeft = () => Math.max(0, DMAX - dMoves());
+function dGuard() { if (!DAILY || G.done) return false; if (dLeft() > 0) return false; toast(`That's all ${DMAX} moves for today. Lock in your grade, or start today's challenge over.`, 'bad'); return true }
+function moveVal(e) { if (e.dv != null) return e.dv; const g = E.GW[T0.stance] || E.GW.Hold, m = e.mine || { sur: 0, pkv: 0, mon: 0 }; return (g.sur * m.sur + g.money * m.mon) / E.FIRST_M + g.pick * m.pkv }
+const dScore = (v, solved) => { const b = Math.round(curve(v)); return solved ? Math.min(100, b + DBONUS) : Math.min(55, b) };
+const DKIND = {
+  tax: { ic: '💸', t: 'Tax trouble', story: (d, T) => `The owner just saw the luxury tax bill. You're ${m1(T.pay - D.tax)} over the tax line, and he wants you under it today, without giving away the team.`, goal: () => `Get under the tax (${m1(D.tax)})` },
+  a2: { ic: '⛔', t: 'Apron trap', story: (d, T) => `You're ${m1(T.pay - D.a2)} over the 2nd apron. Up there you can't combine salaries or send cash, and your future picks start to freeze. Get under it today.`, goal: () => `Get under the 2nd apron (${m1(D.a2)})` },
+  cut: { ic: '✂️', t: 'Budget cut', story: d => `Ownership wants ${m1(d.amt)} off the payroll today. Find the money without selling low.`, goal: d => `Cut ${m1(d.amt)} of payroll` },
+  star: { ic: '📣', t: 'Trade request', story: d => `${d.star} just asked for a trade, and it leaked. Get the best deal you can for him today.`, goal: d => `Trade ${d.star}` } };
+function dailyCands() {
+  const out = [];
+  E.TEAMS.forEach(t => { const T = D.teams[t]; if (T.roster < 14 || T.roster > Math.max(15, T.ros_max || 15)) return;
+    if (T.pay > D.a2 && T.pay - D.a2 < 20) out.push({ kind: 'a2', team: t });
+    else if (T.pay > D.tax + 1 && T.pay - D.tax < 25) out.push({ kind: 'tax', team: t });
+    if (T.stance === 'Sell' && T.pay < D.tax) out.push({ kind: 'cut', team: t });
+    const star = (E.PL[t] || []).filter(p => !p.dead && !(p.elig && p.elig > D.asof) && ov(p) >= 82 && p.sal >= 10).sort((a, b) => (b.value || 0) - (a.value || 0))[0];
+    if (star && T.stance !== 'Buy') out.push({ kind: 'star', team: t, star: star.name }) });
+  return out;
+}
+function dStatus(d, T) {
+  d = d || G.daily; T = T || D.teams[G.team];
+  if (d.kind === 'tax' || d.kind === 'a2') { const line = d.kind === 'tax' ? D.tax : D.a2, gap = T.pay - line; return { solved: gap < 0, now: gap < 0 ? `${m1(-gap)} under` : `${m1(gap)} over` } }
+  if (d.kind === 'cut') { const c = d.pay0 - T.pay; return { solved: c >= d.amt - 1e-6, now: `${m1(Math.max(0, c))} of ${m1(d.amt)} cut` } }
+  const here = !!(E.PL[G.team] || []).find(p => !p.dead && p.name === d.star); return { solved: !here, now: here ? 'still on your roster' : 'traded' };
+}
+async function dailyPool(d, say) {   // every fair offer for your players that a team would make today
+  const me = d.team, T = D.teams[me], ps = liveRoster(me).filter(p => !(p.elig && p.elig > D.asof) && p.sal > 1);
+  const pick = d.kind === 'star' ? ps.filter(p => p.name === d.star).concat(ps.filter(p => p.name !== d.star).sort((a, b) => b.sal - a.sal).slice(0, 5)) : ps.sort((a, b) => b.sal - a.sal).slice(0, 9);
+  const pool = [];
+  for (const p of pick) {
+    if (say) say(`calling around about ${p.name}…`); await new Promise(r => setTimeout(r, 0));
+    const mine = [];
+    for (const b of E.TEAMS.filter(t => t !== me)) { let ds = []; try { ds = E.findDeals(b, p, true, true) } catch (e) { }
+      for (const x of ds) { const st = E.clone(x.st); st.date = D.asof; st.cashTo = {}; let r; try { r = E.evaluate(st) } catch (e) { continue }
+        if (!legalAll(st, r) || !E.okFor(r, b) || userBlock(st, r)) continue;
+        const s = r[me].s; mine.push({ b, v: r[me].gain.total, out: s.outP.map(q => q.name), dPay: r[me].after - T.pay, ros: r[me].ros - T.roster, text: describeTrade(st, r) }) } }
+    mine.sort((a, b) => b.v - a.v); const keep = mine.slice(0, 6); mine.slice().sort((a, b) => a.dPay - b.dPay).slice(0, 3).forEach(x => { if (!keep.includes(x)) keep.push(x) });
+    pool.push(...keep);
+  }
+  return pool;
+}
+function lineScore(d, T, ix, pool) {   // a set of trades from the pool, plus minimum signings if they leave you short: null if it can't work
+  let v = 0, pay = T.pay, ros = T.roster; const out = new Set();
+  for (const i of ix) { const x = pool[i]; if (x.out.some(n => out.has(n))) return null; x.out.forEach(n => out.add(n)); v += x.v; pay += x.dPay; ros += x.ros }
+  const fill = Math.max(0, 14 - ros), mx = Math.max(15, T.ros_max || 15), cut = Math.max(0, ros - mx), wc = lineScore.wc || [];
+  if (ix.length + fill + cut > DMAX || cut > wc.length) return null; for (let i = 0; i < cut; i++) v += wc[i];   // over the max: waive the cheapest guys (their pay stays on the cap)
+  pay += fill * minHit(); if (T.hard_cap && pay > T.hard_cap + 1e-9) return null;
+  const st = dStatus(d, { pay, roster: ros }), solved = d.kind === 'star' ? ix.some(i => pool[i].out.includes(d.star)) : st.solved;
+  return { v, solved, fill, cut, score: dScore(v, solved) };
+}
+function bestLine(d, T, pool) {
+  let best = { score: dScore(0, false), ix: [], v: 0, solved: false, fill: 0 }; const n = pool.length;
+  const tryL = ix => { const r = lineScore(d, T, ix, pool); if (r && (r.score > best.score || r.score === best.score && r.v > best.v)) best = Object.assign(r, { ix: ix.slice() }) };
+  for (let i = 0; i < n; i++) { tryL([i]); for (let j = i + 1; j < n; j++) { tryL([i, j]); for (let k = j + 1; k < n; k++) tryL([i, j, k]) } }
+  return best;
+}
+function botField(d, T, pool, rnd) {   // 400 simulated GMs: some stand pat, most try 1 to 3 offers, a few chase the best value
+  const out = [], n = pool.length;
+  for (let b = 0; b < 400; b++) {
+    const r = rnd(); if (r < .1 || !n) { out.push(dScore(0, false)); continue }
+    const want = 1 + Math.floor(rnd() * 3), sharp = r > .75, ix = [];
+    const order = sharp ? pool.map((x, i) => [i, x.v + rnd() * .4]).sort((a, c) => c[1] - a[1]).map(x => x[0]) : shuf(pool.map((x, i) => i), rnd);
+    for (const i of order) { if (ix.length >= want) break; const t = ix.concat([i]); if (lineScore(d, T, t, pool)) ix.push(i) }
+    const s = lineScore(d, T, ix, pool); out.push(s ? s.score : dScore(0, false));
+  }
+  return out;
+}
+async function startDaily(id) {
+  $('#gm').innerHTML = `<div class="gx"><section class="gx-card gx-dload"><h2>📅 War Room Daily #${id}</h2><p id="gm-dl">Setting up today's situation…</p></section></div>`;
+  const say = s => { const e = $('#gm-dl'); if (e) e.textContent = s };
+  const rnd = rngf(hashStr('wr-daily-' + id)), by = {}; dailyCands().forEach(c => (by[c.kind] = by[c.kind] || []).push(c));
+  const ks = shuf(Object.keys(by).sort(), rnd), lists = ks.map(k => shuf(by[k], rnd)), tries = [];
+  for (let i = 0; tries.length < 5 && lists.some(l => l[i]); i++) lists.forEach(l => { if (l[i] && tries.length < 5) tries.push(l[i]) });
+  let pickD = null;
+  for (const c of tries) {
+    const T = D.teams[c.team], d = Object.assign({ id, day: localDay(), pay0: T.pay }, c); if (c.kind === 'cut') d.amt = [8, 10, 12, 15][Math.floor(rnd() * 4)];
+    G = { team: c.team, began: D.asof, date: D.asof, seed: 'daily' + id, events: [], offers: [], results: {}, done: false, daily: d }; T0 = JSON.parse(JSON.stringify(T));
+    say(`${NM[c.team]}: checking the market…`);
+    lineScore.wc = liveRoster(c.team).filter(p => p.sal <= 5).map(p => moveVal({ mine: { sur: waiveInfo(p).sur, pkv: 0, mon: 0 } })).sort((a, b) => b - a);
+    const pool = await dailyPool(d, s => say(`${NM[c.team]}: ${s}`)), best = bestLine(d, T, pool);
+    if (!best.solved || best.score < 75) continue;
+    d.best = { score: best.score, v: best.v, fill: best.fill, cut: best.cut || 0, moves: best.ix.map(i => ({ text: pool[i].text, v: pool[i].v })) };
+    d.field = botField(d, T, pool, rngf(hashStr('wr-bots-' + id))); pickD = d; break;
+  }
+  if (!pickD) { $('#gm').innerHTML = `<div class="gx"><section class="gx-card"><p>No daily today: nothing in the market can fix any of today's situations. Try a full run instead.</p><a class="gx-btn pri" href="play.html">Full run</a></section></div>`; return }
+  let locked = false;
+  try { const txt = await (await fetch('trade_data.js', { cache: 'no-store' })).text(); localStorage.setItem(SNAP, txt.slice(txt.indexOf('=') + 1).trim().replace(/;$/, '')); locked = true } catch (e) { }
+  G.locked = locked; save(); location.reload();
+}
+function dailyBar() {
+  teamTheme(G.team);
+  const t = G.team, T = D.teams[t], d = G.daily, K = DKIND[d.kind], st = dStatus(), used = dMoves();
+  return `<div class="gx-top gx-dtop"><div class="gx-id"><span class="gx-logo">${t}</span><div><b>${esc(NM[t])}</b><span>📅 Daily #${d.id} · ${K.ic} ${K.t}</span></div></div>
+<div class="gx-clock"><b class="${st.solved ? 'pos' : ''}">${st.solved ? '✅ ' : ''}${esc(K.goal(d))}</b><span>${esc(st.now)}</span></div>
+<div class="gx-dmv" aria-label="${used} of ${DMAX} moves used">${Array.from({ length: DMAX }, (_, i) => `<i class="${i < used ? 'on' : ''}"></i>`).join('')}<span>${dLeft()} move${dLeft() === 1 ? '' : 's'} left</span></div>
+<div class="gx-acts"><button class="gx-btn pri${used ? ' gx-blink' : ''}" type="button" data-act="finish">🏁 Lock in and grade</button></div></div>
+<nav class="gx-tabs" role="tablist">${TABS.filter(x => DTABS.includes(x[0])).map(([k, l]) => `<button type="button" role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</nav><div class="gx-status" id="gm-clock" aria-live="polite"></div>`;
+}
+const DTABS = ['home', 'roster', 'trade', 'fa', 'cap'];
+const vChip = v => `<span class="gx-vc ${v >= .15 ? 'g' : v >= -.05 ? 'y' : 'r'}" title="${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)} of a 1st">${vm(v)}</span>`;
+const vBoth = v => `${vm(v)} <small>(${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)} of a 1st)</small>`;
+function dailyHome(sc) {
+  const d = G.daily, K = DKIND[d.kind], T = D.teams[G.team], st = dStatus(), mv = G.events.filter(e => !e.ai && MOVE_K.includes(e.kind)), v = mv.reduce((a, e) => a + moveVal(e), 0);
+  const line = d.kind === 'tax' ? D.tax : d.kind === 'a2' ? D.a2 : null;
+  const help = line && !st.solved ? capHelp(line) : d.kind === 'star' && !st.solved ? `<div class="gx-row"><button class="gx-btn pri" type="button" data-act="dshop" data-n="${esc(d.star)}">🔎 Shop ${esc(d.star)}</button></div>` : '';
+  const rmx = Math.max(15, T.ros_max || 15), rfix = T.roster > rmx ? T.roster - rmx : T.roster < 14 ? 14 - T.roster : 0;
+  const rwarn = rfix ? `<p class="gx-dwarn">⚠️ Roster is at ${T.roster}: you need ${T.roster > rmx ? `to waive ${rfix}` : `to sign ${rfix}`} before you can lock in, and each one uses a move${rfix > dLeft() ? `. You only have ${dLeft()} left, so start over or trade for fewer players` : ''}.</p>` : '';
+  return `<div class="gx-dhero"><span class="gx-dk">${K.ic}</span><div><h2>${K.t}</h2><p>${esc(K.story(d, Object.assign({}, T, { pay: d.pay0 })))}</p></div></div>
+<div class="gx-two"><div>${card('The job', `<div class="gx-goal${st.solved ? ' ok' : ''}"><div class="gx-gh"><span>${st.solved ? '✅' : K.ic}</span><b>${esc(K.goal(d))}</b><i>${esc(st.now)}</i></div></div>${rwarn}${help}
+<ul class="gx-notes2"><li>🎯 You have <b>${DMAX} moves</b>: trades, signings, waivers and buyouts all count. No games get played.</li><li>📈 Your score is the value your moves add, judged by your plan (<b>${GOAL_SHORT[T0.stance].toLowerCase()}</b>), on the same 0 to 100 curve as a full run.</li><li>✅ Fixing the problem adds ${DBONUS}. If it isn't fixed, the most you can get is 55.</li><li>🔒 Your roster still has to end at 14 or 15.</li></ul>`)}</div>
+<div>${card('Your moves', mv.length ? `<div class="gx-feed">${mv.map(e => `<div class="gx-fi"><span>${vChip(moveVal(e))}</span><p>${esc(e.text)}</p></div>`).join('')}</div><div class="gx-kv"><span>Value so far</span><b class="${v > .005 ? 'pos' : v < -.005 ? 'neg' : ''}">${vBoth(v)}</b></div>` : '<p class="gx-sub">No moves yet. Value is what your side comes out ahead, by your plan, in dollars ($20M is about one 1st).</p>', `<span class="gx-sub">${dMoves()} of ${DMAX}</span>`)}
+${card('Your team', `<div class="gx-kv"><span>Payroll</span><b>${m1(d.pay0)} → ${m1(T.pay)}</b><span>Status</span><b>${E.status(T.pay)}</b><span>Roster</span><b>${T.roster} of ${Math.max(15, T.ros_max || 15)}</b><span>Title odds</span><b>${pc(sims().all.title1)}</b></div>`)}</div></div>`;
+}
+function curveSvg(field, me, best, col) {
+  const W = 320, H = 92, bw = 4, xs = Array.from({ length: 101 }, (_, i) => i), dens = xs.map(x => field.reduce((a, s) => a + Math.exp(-.5 * ((x - s) / bw) ** 2), 0));
+  const mx = Math.max(...dens) || 1, X = x => 10 + x / 100 * (W - 20), Y = y => H - 18 - y / mx * (H - 30);
+  const path = xs.map((x, i) => `${i ? 'L' : 'M'}${X(x).toFixed(1)},${Y(dens[i]).toFixed(1)}`).join(''), fill = path + `L${X(100)},${H - 18}L${X(0)},${H - 18}Z`;
+  const mk = (s, lab, c, dy) => `<line x1="${X(s)}" x2="${X(s)}" y1="10" y2="${H - 18}" stroke="${c}" stroke-width="2"${lab === 'Best' ? ' stroke-dasharray="3 3"' : ''}/><text x="${X(s)}" y="${dy}" text-anchor="middle" font-size="10" font-weight="700" fill="${c}">${lab} ${s}</text>`;
+  return `<svg class="gx-curve" viewBox="0 0 ${W} ${H}" role="img" aria-label="Score spread of 400 simulated GMs, you scored ${me}"><path d="${fill}" fill="${col}" opacity=".18"/><path d="${path}" fill="none" stroke="${col}" stroke-width="2"/>${[0, 25, 50, 75, 100].map(x => `<text x="${X(x)}" y="${H - 4}" text-anchor="middle" font-size="9" fill="currentColor" opacity=".55">${x}</text>`).join('')}${best != null && best !== me ? mk(best, 'Best', 'currentColor', 9) : ''}${mk(me, 'You', col, best != null && Math.abs(best - me) < 12 ? 20 : 9)}</svg>`;
+}
+function dailyScreen() {
+  teamTheme(G.team); const ob = $('#gx-deal'); if (ob) ob.className = '';
+  const d = G.daily, K = DKIND[d.kind], T = D.teams[G.team], st = dStatus(), mv = G.events.filter(e => !e.ai && MOVE_K.includes(e.kind));
+  const v = mv.reduce((a, e) => a + moveVal(e), 0), score = dScore(v, st.solved), L = scoreLetter(score), f = d.field || [], col = TCOL[G.team] ? tLift(G.team) : '#ff8a3d';
+  const pct = f.length ? Math.round(100 * (f.filter(x => x < score).length + .5 * f.filter(x => x === score).length) / f.length) : null, bs = d.best ? d.best.score : null;
+  const sq = mv.map(e => { const x = moveVal(e); return x >= .15 ? '🟩' : x >= -.05 ? '🟨' : '🟥' }).join('') || '⬜';
+  const share = `War Room Daily #${d.id} 🏀\n${K.ic} ${K.t}: ${NM[G.team]}\n${score}/100 (${L}) ${st.solved ? '✅ fixed' : '❌ not fixed'} in ${mv.length} move${mv.length === 1 ? '' : 's'}\n${sq}${pct != null ? `\nBetter than ${pct}% of simulated GMs` : ''}\njacob-segal.github.io/war-room/play.html?daily`;
+  $('#gm').innerHTML = `<div class="gx"><div class="gx-dres" style="--tc:${col}">
+<div class="gx-dres-h"><span class="gx-logo">${G.team}</span><div><b>War Room Daily #${d.id}</b><small>${K.ic} ${K.t} · ${esc(NM[G.team])}</small></div></div>
+<div class="gx-dres-s"><b>${score}</b><i>/100</i><span class="gx-letter g-${L[0]}">${L}</span></div>
+${pct != null ? `<p class="gx-dres-p">Better than <b>${pct}%</b> of 400 simulated GMs who got the same job</p>${curveSvg(f, score, bs, col)}` : ''}
+<div class="gx-dres-k"><span>The job</span><b class="${st.solved ? 'pos' : 'neg'}">${st.solved ? '✅' : '❌'} ${esc(K.goal(d))} · ${esc(st.now)}</b><span>Value added</span><b class="${v > .005 ? 'pos' : v < -.005 ? 'neg' : ''}">${vBoth(v)} → ${Math.round(curve(v))}</b><span>Fix bonus</span><b>${st.solved ? `+${DBONUS}` : 'none (capped at 55)'}</b><span>Payroll</span><b>${m1(d.pay0)} → ${m1(T.pay)}</b></div>
+<h4 class="gx-h4">Your moves</h4>${mv.length ? `<div class="gx-feed">${mv.map(e => `<div class="gx-fi"><span>${vChip(moveVal(e))}</span><p>${esc(e.text)}</p></div>`).join('')}</div>` : '<p class="gx-sub">You stood pat.</p>'}
+${d.best ? `<details class="gx-best"${score < bs ? '' : ' open'}><summary>🏆 The best line we found: <b>${bs}</b>${score >= bs ? ' · you matched it' : ` · ${bs - score} more than you`}</summary><div class="gx-feed">${d.best.moves.map(m => `<div class="gx-fi"><span>${vChip(m.v)}</span><p>${esc(m.text)}</p></div>`).join('')}${d.best.fill ? `<div class="gx-fi"><span>➕</span><p>Sign ${d.best.fill} free agent${d.best.fill > 1 ? 's' : ''} to the minimum to get back to 14.</p></div>` : ''}${d.best.cut ? `<div class="gx-fi"><span>✂️</span><p>Waive your ${d.best.cut} cheapest player${d.best.cut > 1 ? 's' : ''} to get back under the roster max.</p></div>` : ''}</div><p class="gx-sub">Our search tried every combo of up to ${DMAX} fair offers teams would make for your players today. Your own trades can beat it: it doesn't build deals for other teams' players.</p></details>` : ''}
+<div class="gx-row" style="justify-content:center;gap:10px;margin-top:14px"><button class="gx-btn pri" type="button" data-act="share" data-s="${esc(share)}">📋 Copy result</button><a class="gx-btn" href="play.html">Full run ▸</a></div>
+<p class="gx-sub" style="text-align:center">A new situation every day. Come back tomorrow for #${d.id + 1}.</p></div></div>`;
+}
 
 // ---------- one set of listeners for the whole page (so redraws never lose them) ----------
 function onClick(ev) {
@@ -1659,7 +1828,7 @@ function onClick(ev) {
   if (act === 'new') { newRun(); return }
   if (act === 'tabl') { G.done = false; tab = 'league'; render(); G.done = true; return }
   if (act === 'askok' || act === 'askno') { const o = $('#gx-ask'); if (o) o.className = ''; const f = window.__ask; window.__ask = null; if (act === 'askok' && f) f(); return }
-  if (act === 'quit') { askBox('Quit this run? It will be lost.', 'Quit', newRun); return }
+  if (act === 'quit') { askBox(DAILY ? 'Start today\'s challenge over? Your moves will be undone.' : 'Quit this run? It will be lost.', DAILY ? 'Start over' : 'Quit', newRun); return }
   if (act === 'rotp' || act === 'rotm') { const o = rotCur(), n = a.dataset.n; if (act === 'rotp') { if (rotTotal(o) >= 240) { toast('Already at 240. Take a minute from someone first.'); return } if (o[n] >= 48) return; o[n]++ } else { if (!o[n]) return; o[n]-- } G.rot = o; simCache = {}; save(); render(true); return }
   if (act === 'rotreset') { G.rot = {}; G.start = {}; save(); render(true); return }
   if (act === 'dbx') { const o = $('#gx-deal'); if (o) o.className = ''; if (a.dataset.go) setTab(a.dataset.go); return }
@@ -1671,6 +1840,9 @@ function onClick(ev) {
   if (act === 'game') { advance('game'); return }
   if (act === 'box') { boxOpen = boxOpen === a.dataset.k ? '' : a.dataset.k; render(true); return }
   if (act === 'sim') { askBox('Sim to the deadline? The games get played and the league keeps dealing. You make no more moves.', 'Sim it', () => advance('deadline')); return }
+  if (act === 'finish' && DAILY) { const T = D.teams[me], rmx = Math.max(15, T.ros_max || 15); if (T.roster < 14 || T.roster > rmx) { toast(`Roster is at ${T.roster}. End at 14 to ${rmx}: ${T.roster < 14 ? 'sign a free agent' : 'waive someone'} first.`, 'bad'); return }
+    askBox(dStatus().solved ? 'Lock in your moves and see your score?' : `The job isn't done (${dStatus().now}), so your score is capped at 55. Lock in anyway?`, 'Lock in', () => { G.done = true; save(); render(); window.scrollTo(0, 0) }); return }
+  if (act === 'dshop') { const n = a.dataset.n; rosterOpen = n; setTab('roster'); shopHim(n); return }
   if (act === 'finish') {
     const ros = D.teams[me].roster, open = days(G.date, DEADLINE) > 0;
     const rmx = Math.max(15, D.teams[G.team].ros_max || 15);   // hardship / 10 day spots count as legal
@@ -1694,14 +1866,14 @@ function onClick(ev) {
   if (act === 'ropen') { const n = a.dataset.n; rosterOpen = rosterOpen === n ? null : n; shopOut = ''; render(true); return }
   if (act === 'shop') { ev.stopPropagation(); shopHim(a.dataset.n); return }
   if (act === 'block') { ev.stopPropagation(); const n = a.dataset.n, add = !onBlock(n); G.block = (G.block || []).filter(x => x !== n); if (add) G.block.push(n); save(); render(true); toast(add ? `🏷️ ${n} is on the trade block. Expect more calls about him.` : `${n} is off the trade block.`, add ? 'good' : ''); return }
-  if (act === 'shopload') { const o = window.__shop[+a.dataset.i]; desk = Object.assign(blankSt(me, o.b), E.clone(o.st)); desk.cashTo = desk.cashTo || {}; G.answer = ''; shopOut = ''; finderOut = ''; setTab('trade'); return }
+  if (act === 'shopload') { const o = window.__shop[+a.dataset.i]; desk = Object.assign(blankSt(me, o.b), E.clone(o.st)); desk.cashTo = desk.cashTo || {}; if (DAILY) desk.theirs = Object.keys(o.st.sel).sort().join('|'); G.answer = ''; shopOut = ''; finderOut = ''; setTab('trade'); return }
   if (act === 'buyout') {
-    ev.stopPropagation(); const p = E.findP(me, a.dataset.n), pre = p.sal, b = applyBuyout(me, p.name);
+    ev.stopPropagation(); if (dGuard()) return; const p = E.findP(me, a.dataset.n), pre = p.sal, b = applyBuyout(me, p.name);
     G.events.push({ kind: 'buyout', name: p.name, date: G.date, text: `Bought out ${p.name}: he gave back ${m1(b.gb)}, ${m1(p.sal)} stays on the cap.`, note: `${f1(b.dNet)} per 100 on paper. Value ${sm(b.sur)}.`, mine: { sur: b.sur, pkv: 0, mon: 0 } });
     rosterOpen = null; save(); render(true); buyoutBox(p, b, pre); return;
   }
   if (act === 'waive') {
-    ev.stopPropagation(); const p = E.findP(me, a.dataset.n), w = waiveInfo(p);
+    ev.stopPropagation(); if (dGuard()) return; const p = E.findP(me, a.dataset.n), w = waiveInfo(p);
     applyWaive(me, p.name);
     G.events.push({ kind: 'waive', name: p.name, date: G.date, text: `Waived ${p.name} (${m1(p.sal)} stays on the cap).`, note: `${f1(w.dNet)} per 100 on paper. Value ${sm(w.sur)}: you still pay him and get nothing back.`, mine: { sur: w.sur, pkv: 0, mon: 0 } });
     rosterOpen = null; save(); render(true); waiveBox(p); return;
@@ -1764,6 +1936,7 @@ function findPackages() {
   }, 20);
 }
 function doSign() {
+  if (dGuard()) return;
   const me = G.team, T = D.teams[me], f = D.fa.find(x => x.name === signing.name), msg = $('#gm-smsg');
   if (signing.how !== 'min' && signing.salary < f.ask - 1e-9) { msg.innerHTML = `<p class="neg">${esc(f.name)} turns it down: he wants ${m1(f.ask)} a year.</p>`; return }
   if (signing.how === 'min' && f.ask > f.full + .01) { msg.innerHTML = `<p class="neg">${esc(f.name)} turns down the minimum: he wants ${m1(f.ask)} a year.</p>`; return }
@@ -1800,6 +1973,7 @@ function rotSwap(a, b) {
 })();
 document.addEventListener('click', onClick); document.addEventListener('change', onChange); document.addEventListener('toggle', onToggle, true);
 G = load();
+if (DAILY && (!G || !G.daily || G.daily.id !== dailyId())) { if (localStorage.getItem(SNAP)) { try { localStorage.removeItem(SNAP); localStorage.removeItem(SKEY) } catch (e) { } location.reload(); return } startDaily(dailyId()); return }
 if (!G || !D.teams[G.team]) { try { localStorage.removeItem(SNAP) } catch (e) { } pickScreen(); return }
 T0 = JSON.parse(JSON.stringify(D.teams[G.team]));
 if (G.dir && G.dir !== T0.stance) { T0.hold = true; T0.stance = G.dir; D.teams[G.team].stance = G.dir }   // a middle team that picked a direction is graded (and trades) on it
