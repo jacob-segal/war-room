@@ -5,8 +5,8 @@
 // and signings with the mid-level, bi-annual exception or cap room.
 (function () {
 const E = window.TE, D = E.D, NM = window.NAMES, $ = s => document.querySelector(s);
-window.__gm = { get dailyCands() { return dailyCands }, get dIsDaily() { return dIsDaily }, get pickDaily() { return pickDaily }, get E() { return E }, get D() { return D }, get userBlock() { return userBlock }, get legalAll() { return legalAll }, get tierOf() { return tierOf }, get offer() { return offer }, get bestOffer() { return bestOffer }, get mcBots() { return mcBots }, get mcTree() { return mcTree }, get dRel() { return dRel }, get goodOffer() { return goodOffer }, get patOf() { return patOf }, get sideWorth() { return sideWorth }, get counterOpts() { return counterOpts }, get doCounter() { return doCounter }, get chance() { return chance }, get G() { return G }, get rngf() { return rngf }, get hashStr() { return hashStr }, get runScore() { return runScore }, get scoreOf() { return scoreOf }, get goalList() { return goalList }, get reportCard() { return reportCard }, get dailyPool() { return dailyPool }, get lineScore() { return lineScore }, get bestLine() { return bestLine }, get dailyLab() { return dailyLab }, get dScore() { return dScore }, get scoreLetter() { return scoreLetter }, get advance() { return advance }, setDesk: d => { desk = d } };   // test hook
-const PRACTICE = /[?&]practice\b/.test(location.search), DAILY = PRACTICE || /[?&]daily\b/.test(location.search) || /\/daily(\.html)?$/.test(location.pathname), SKEY = PRACTICE ? 'dsco-gm-prac-v1' : DAILY ? 'dsco-gm-daily-v1' : 'dsco-gm-run-v2', SNAP = PRACTICE ? 'dsco-gm-psnap-v1' : DAILY ? 'dsco-gm-dsnap-v1' : 'dsco-gm-snap-v2', NSIM = 4000, SIGN_MPG = 12, DAY = 864e5;
+window.__gm = { get dailyCands() { return dailyCands }, get dIsDaily() { return dIsDaily }, get pickDaily() { return pickDaily }, get E() { return E }, get D() { return D }, get userBlock() { return userBlock }, get legalAll() { return legalAll }, get tierOf() { return tierOf }, get offer() { return offer }, get bestOffer() { return bestOffer }, get mcBots() { return mcBots }, get mcTree() { return mcTree }, get bestFive() { return bestFive }, get dRel() { return dRel }, get goodOffer() { return goodOffer }, get patOf() { return patOf }, get sideWorth() { return sideWorth }, get counterOpts() { return counterOpts }, get doCounter() { return doCounter }, get chance() { return chance }, get G() { return G }, get rngf() { return rngf }, get hashStr() { return hashStr }, get runScore() { return runScore }, get scoreOf() { return scoreOf }, get goalList() { return goalList }, get reportCard() { return reportCard }, get dailyPool() { return dailyPool }, get lineScore() { return lineScore }, get bestLine() { return bestLine }, get dailyLab() { return dailyLab }, get dScore() { return dScore }, get scoreLetter() { return scoreLetter }, get advance() { return advance }, setDesk: d => { desk = d } };   // test hook
+const PREBUILD = /[?&]prebuild\b/.test(location.search), PRACTICE = /[?&]practice\b/.test(location.search), DAILY = PRACTICE || /[?&]daily\b/.test(location.search) || /\/daily(\.html)?$/.test(location.pathname), SKEY = PRACTICE ? 'dsco-gm-prac-v1' : DAILY ? 'dsco-gm-daily-v1' : 'dsco-gm-run-v2', SNAP = PRACTICE ? 'dsco-gm-psnap-v1' : DAILY ? 'dsco-gm-dsnap-v1' : 'dsco-gm-snap-v2', NSIM = 4000, SIGN_MPG = 12, DAY = 864e5;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const m1 = v => '$' + v.toFixed(1) + 'M', sm = v => (v >= 0 ? '+' : '−') + '$' + Math.abs(v).toFixed(1) + 'M';
 const fu = v => Math.abs(v) < .005 ? '0.00' : `${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}`, f1 = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1);
@@ -236,7 +236,7 @@ function realDeal(st, res, b, seller) {
 }
 // an offer worth your time: they like it, you come out about even or better, and you get something real back
 // an offer a real GM would actually make (12/4): no cornerstones, at most 3 pieces back, and not a steal for you (over 0.8 of a first)
-function saneOffer(r, b) { const me = G.team, s = r[me].s, n = s.inP.length + s.pkIn.length, core = coreOf(b); return n > 0 && n <= 3 && r[me].gain.total <= 0.8 && !s.inP.some(p => core.has(p.name) || p.out) && posCheck(b, r[b].s.inP, r[b].s.outP).ok }
+function saneOffer(r, b) { const me = G.team, s = r[me].s, n = s.inP.length + s.pkIn.length, core = coreOf(b); return n > 0 && n <= 3 && r[me].gain.total <= 0.8 && !s.inP.some(p => core.has(p.name) || p.out || (E.PL[b] || []).some(z => z.name === p.name && (z.out || z.dead))) && posCheck(b, r[b].s.inP, r[b].s.outP).ok }
 // 12/4 Jacob "make it harder": your offers now face the rules AI to AI deals do. Before this, a team would hand you its core young
 // player if the value math said yes (bot playtest: 100 on all three plans). Returns a reply to show, or '' if the deal can be considered
 const POS_PAY = 0.5;
@@ -486,7 +486,7 @@ details.gx-db-why summary{cursor:pointer;font-weight:700;font-size:13px;color:va
 #gx-tip1{position:absolute;z-index:70;display:none;padding:12px 14px;border-radius:12px;background:#1b2440;border:1px solid #f08a3c;box-shadow:0 12px 30px rgba(0,0,0,.5);font-size:13px;line-height:1.45;color:var(--fg)}#gx-tip1.on{display:block}#gx-tip1 small{color:var(--muted);font-size:11px}#gx-tip1 b{display:block;font-size:15px;margin:2px 0}#gx-tip1 p{margin:0 0 10px;color:var(--muted)}#gx-tip1 div{display:flex;gap:8px;justify-content:flex-end}
 .gx-tiphi{outline:2px solid #f08a3c;outline-offset:4px;border-radius:10px}
 .gx-mc{max-width:640px;margin:0 auto}.gx-mc-h{display:flex;gap:12px;align-items:center;margin-bottom:10px}.gx-mc-h b{display:block;font-size:18px}.gx-mc-h small{color:var(--muted)}
-.gx-mc-story{font-size:15px;line-height:1.5;margin:0 0 12px}
+.gx-mcst{margin-top:10px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.035);border:1px solid var(--l2);display:grid;gap:5px;font-size:12.5px}.gx-mcst div{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.gx-mcst span{color:var(--muted)}.gx-mcst b{text-align:right;font-weight:700}.gx-mcst small{display:block;color:var(--muted);font-weight:500;font-size:11.5px}.gx-mc-story{font-size:15px;line-height:1.5;margin:0 0 6px}.gx-ctx{margin:0 0 12px}.gx-ctx summary{cursor:pointer;font-size:12.5px;color:var(--muted);list-style:none}.gx-ctx summary::-webkit-details-marker{display:none}.gx-ctx summary::before{content:'▸ '}.gx-ctx[open] summary::before{content:'▾ '}.gx-ctx p{margin:4px 0 0;font-size:13.5px;color:var(--muted);line-height:1.45}
 .gx-stage{grid-column:3;grid-row:1/span 2;align-self:center;font-size:12px;font-style:normal;padding:5px 10px}.gx-mc-h .gx-stg ul{display:inline-block;text-align:left;margin:2px 0 0;padding:0;list-style:none;font-weight:500;color:var(--muted);font-size:12.5px}.gx-mc-h .gx-stg li::before{content:'• '}.gx-mc-h .gx-stg li{display:block}.gx-mc-h .gx-stg{margin-left:auto;text-align:right;max-width:46%;font-size:13.5px;line-height:1.35}.gx-stg.Buy{color:var(--good)}.gx-stg.Sell{color:var(--bad)}.gx-stg.Hold{color:var(--warn)}.gx-mc-goal{display:grid;grid-template-columns:auto 1fr auto;gap:2px 10px;align-items:baseline;padding:10px 14px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--l2);border-left:4px solid var(--tc,#ff8a3d);margin:0 0 14px}.gx-mc-goal span{grid-row:span 2;color:var(--muted);font-size:12px;font-weight:700}.gx-mc-goal b{font-size:15px}.gx-mc-goal i{font-style:normal;color:var(--muted);font-size:13px}.gx-mc-goal.ok{border-left-color:var(--good)}.gx-mcbest{margin-top:4px}.gx-mcbest>p{margin:6px 0 2px;font-size:13px}.gx-mcbest>div ul{margin:4px 0 2px;padding-left:18px;font-size:13px;line-height:1.5}.gx-rulechip{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin:0 0 14px;padding:10px 14px;border-radius:12px;border:2px solid rgba(255,138,61,.45);background:linear-gradient(135deg,rgba(255,138,61,.16),rgba(255,138,61,.05));font-size:14px;color:#ffb27d}.gx-rulechip b{color:var(--ink,#fff);font-size:16px}.gx-rulechip small{color:var(--muted);font-size:12px;margin-left:auto}.gx-lesson.big{box-shadow:0 0 0 1px rgba(255,138,61,.2),0 8px 30px rgba(255,138,61,.12)}.gx-lesson.big b{font-size:22px}.gx-lesson.big p{font-size:16px}.gx-mcwhy{margin-top:6px}.gx-mcwhy summary{font-size:12.5px;color:var(--muted);cursor:pointer}.gx-mcwhy ul{margin:6px 0 2px;padding-left:18px;font-size:13px;line-height:1.5}.gx-mcwhy li small{display:block;color:var(--muted);font-size:12px}.gx-lesson.big{margin:14px 0 16px;padding:16px 18px;border-width:2px;border-color:rgba(255,138,61,.45);background:linear-gradient(135deg,rgba(255,138,61,.16),rgba(255,138,61,.05))}.gx-lesson.big span{font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:#ffb27d}.gx-lesson.big b{display:block;font-size:20px;margin:2px 0}.gx-lesson.big p{font-size:15px}.gx-mc-bp li{margin-bottom:6px}.gx-mcg{display:grid;grid-template-columns:minmax(0,640px);justify-content:center;gap:22px;align-items:start}.gx-mcl1,.gx-mcr1{display:none}@media(min-width:1180px){.gx-mcg{grid-template-columns:250px minmax(0,640px) 250px}.gx-mcl1,.gx-mcr1{display:block;position:sticky;top:76px;padding:12px;border-radius:14px;background:rgba(255,255,255,.03);border:1px solid var(--l2)}.gx-mcl1{grid-column:1;grid-row:1}.gx-mc{grid-column:2;grid-row:1}.gx-mcr1{grid-column:3;grid-row:1}}@media(min-width:1180px){.gx-mobl{display:none}}.gx-mcg h5{margin:0 0 8px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}.gx-mcg h6{margin:10px 0 6px;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}.gx-mcs{list-style:none;margin:0;padding:0;display:grid;gap:4px}.gx-mcs li{display:grid;grid-template-columns:28px auto 1fr auto;gap:7px;align-items:center;padding:4px 6px;border-radius:8px;background:rgba(255,255,255,.035);font-size:13px}.gx-mcs li small{font-size:10.5px;font-weight:800;color:var(--muted)}.gx-mcs li b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}.gx-mcs li i{font-style:normal;font-size:10px;font-weight:800;padding:1px 5px;border-radius:5px}.gx-mcs li i.up{color:var(--good)!important;background:none!important;font-size:12px}.gx-mcs li.new{background:rgba(80,200,120,.12)}.gx-mcs li.new i{color:#7fe0a0}.gx-mcs li.weak{outline:1px dashed rgba(255,110,110,.5)}.gx-mcs li.weak i{color:#ff9d9d}.gx-mcgone{margin:8px 0;font-size:12.5px;color:#ff9d9d}.gx-mcwrap{position:relative}.gx-mcwrap .gx-mco{width:100%;padding-bottom:34px}.gx-mcpv{position:absolute;right:12px;bottom:10px;font:inherit;font-size:12px;font-weight:700;letter-spacing:.01em;color:var(--muted);background:rgba(255,255,255,.05);border:1px solid var(--l2);border-radius:999px;padding:4px 12px;cursor:pointer;transition:color .15s,background .15s,border-color .15s}.gx-mcpv:hover{color:inherit;background:rgba(255,255,255,.1);border-color:var(--tc,#ff8a3d)}.gx-mcpv.on{background:var(--tc,#ff8a3d);color:#111;border-color:transparent}.gx-mcin{margin:6px 0 4px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--l2)}.gx-outt{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;background:rgba(255,90,90,.14);color:#ff9d9d;font-size:11px;font-weight:700;white-space:nowrap}.gx-ovr.out{opacity:.45;filter:grayscale(1)}.gx-mc-lu{margin:0 0 14px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid var(--l2)}.gx-mc-lu h5{margin:0 0 8px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}.gx-mc-five{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.gx-mc-five>div{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;border-radius:9px;background:rgba(255,255,255,.04);min-width:0;text-align:center}.gx-mc-five>div.weak{background:rgba(255,90,90,.1);outline:1px dashed rgba(255,110,110,.55)}.gx-mc-five small{font-size:11px;font-weight:800;color:var(--muted)}.gx-mc-five b{font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gx-mc-five i{font-style:normal;font-size:10px;color:#ff8f8f;font-weight:700}.gx-mc-bench{margin:8px 0 0;font-size:12.5px;color:var(--muted)}.gx-mc-bench span{font-weight:800;margin-right:6px}.gx-mc-bench em,.gx-mcl em{font-style:normal;opacity:.75;font-size:11.5px}.gx-mco small.gx-mcl{display:block;margin-top:4px;color:var(--ink,#e8e8e8);opacity:.85}.gx-mco .gx-mcl b{display:inline;font-size:inherit;margin:0;font-weight:800}@media(max-width:520px){.gx-mc-five{gap:4px}.gx-mc-five b{font-size:11.5px}}
 .gx-mc-r{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:4px 0 10px}.gx-mc-r b{font-size:16px}.gx-mc-r small{color:var(--muted);margin-left:auto}
 .gx-mc-os{display:grid;gap:10px}.gx-mcb{flex:1;min-width:0}.gx-mcw{display:block;font-size:14px;margin-bottom:6px}.gx-mct{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:start}.gx-mct em{display:block;font:700 10.5px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--faint);margin-bottom:4px;font-style:normal}.gx-mct ul{list-style:none;margin:0;padding:0;display:grid;gap:5px}.gx-mct li{display:flex;gap:7px;align-items:center;min-width:0}.gx-mct li span{min-width:0}.gx-mct li b{display:block;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gx-mct li small{display:block;color:var(--muted);font-size:11.5px}.gx-mcx{align-self:center;color:var(--faint);font-style:normal;font-size:16px}.gx-mcpk{font-style:normal;width:30px;text-align:center}.gx-mcb .gx-mcp{display:block;margin-top:6px}@media(max-width:480px){.gx-mct{grid-template-columns:1fr}.gx-mcx{display:none}}
@@ -1913,7 +1913,7 @@ function dailyCands() {
   // different set of teams calling, so the same team and job can show up as 3 different puzzles
   return out.filter(c => !c.star || (seenP.has(c.team + c.star) ? false : (seenP.add(c.team + c.star), true))).flatMap(c => [0, 1, 2].map(v => {
     const x = Object.assign({}, c, { v });
-    if (c.kind === 'cut') x.amt = [5, 8, 12][v]; if (c.kind === 'next') x.amt = Math.max(Math.ceil(c.nx - (D.cap - [10, 15, 20][v])), 4);   // enough to open real room: $10M, $15M or $20M under the cap if (c.kind === 'exp') x.amt = Math.min([8, 12, 15][v], Math.floor(c.owe * .6));
+    if (c.kind === 'cut') x.amt = [5, 8, 12][v]; if (c.kind === 'next') x.amt = Math.max(Math.ceil(c.nx - (D.cap - [10, 15, 20][v])), 4); /* enough to open real room: $10M, $15M or $20M under the cap */ if (c.kind === 'exp') x.amt = Math.min([8, 12, 15][v], Math.floor(c.owe * .6));
     return x }));
 }
 function dStatus(d, T) {
@@ -1941,7 +1941,7 @@ async function dailyPool(d, say) {   // every fair offer for your players that a
   const me = d.team, T = D.teams[me], ps = liveRoster(me).filter(p => !(p.elig && p.elig > D.asof) && p.sal > 1 && (p.name === d.star || !(T.stance === 'Sell' && (p.age || 30) <= 25.9)));   // a rebuilder never shops its young players, so don't call around about them
   const pool = [], add = (st0, b, mine) => { const st = E.clone(st0); st.date = D.asof; st.cashTo = {}; let r; try { r = E.evaluate(st) } catch (e) { return }
     if (!legalAll(st, r) || !E.okFor(r, b) || userBlock(st, r)) return;
-    const s = r[me].s; if (!add.mk && !s.inP.length && !s.pkIn.length && !(s.cashIn > 0)) return;   // a salary dump can return nothing but cap space if (s.inP.some(q => q.out)) return;
+    const s = r[me].s; if (!add.mk && !s.inP.length && !s.pkIn.length && !(s.cashIn > 0)) return; /* a salary dump can return nothing but cap space */ if (s.inP.some(q => q.out || (E.PL[b] || []).some(z => z.name === q.name && (z.out || z.dead)))) return;   // 12/6 nightly scan caught Traoré (out to Jan 27): the trade copy has no injury flag, so check the live roster
     // 12/6 Jacob (Trey Murphy for VanVleet): situational realism. A rebuilder takes no 29+ vet on a multi year deal, and selling its star
     // must bring back picks or young players. A partner never gives up one of its starters unless the player it gets is clearly better.
     // And the worst offers stay plausible (no worse than about 0.6 of a 1st for you)
@@ -1976,7 +1976,7 @@ async function dailyPool(d, say) {   // every fair offer for your players that a
 }
 function lineScore(d, T, ix, pool) {   // a set of trades from the pool, plus minimum signings if they leave you short: null if it can't work
   let v = 0, pay = T.pay, ros = T.roster, nx = 0, pki = 0; const out = new Set();
-  const tms = new Set(); for (const i of ix) { const x = pool[i]; if (x.out.some(n => out.has(n)) || (x.pk || []).some(k => out.has('pk:' + k))) return null;   // 12/6 Jacob (3 options every round): same partner twice is allowed, mcNode just prefers new ones x.out.forEach(n => out.add(n)); (x.pk || []).forEach(k => out.add('pk:' + k));   // 12/6: a pick can't be traded twice either
+  const tms = new Set(); for (const i of ix) { const x = pool[i]; if (x.out.some(n => out.has(n)) || (x.pk || []).some(k => out.has('pk:' + k))) return null; /* 12/6 Jacob (3 options every round): same partner twice is allowed, mcNode just prefers new ones */ x.out.forEach(n => out.add(n)); (x.pk || []).forEach(k => out.add('pk:' + k));   // 12/6: a pick can't be traded twice either
      tms.add(x.b); v += x.v; pay += x.dPay; ros += x.ros; nx += x.nxt || 0; pki += x.pki || 0 }
   const ros0 = ros;
   const fill = Math.max(0, 14 - ros), mx = Math.max(15, T.ros_max || 15), cut = Math.max(0, ros - mx), wc = lineScore.wc || [];
@@ -2017,13 +2017,13 @@ function dTune(d, T, pool) {
   if (d.kind === 'picks') { const b = mx(([x]) => x.p1 ? x.im || 0 : 0); if (b < d.r8 + 2) return false; d.tg = Math.min(d.tg, b); return true }
   return true;
 }
-async function pickDaily(tries, id, rnd, say) {   // the first situation our search can fix well; sets G and T0 to it
+async function pickDaily(tries, id, rnd, say, prac = PRACTICE) {   // the first situation our search can fix well; sets G and T0 to it
   for (const c of tries) {
-    const T = D.teams[c.team], d = Object.assign({ id, day: localDay(), pay0: T.pay, prac: PRACTICE }, c); if (c.kind === 'cut' && !d.amt) d.amt = [8, 10, 12, 15][Math.floor(rnd() * 4)];
+    const T = D.teams[c.team], d = Object.assign({ id, day: localDay(), pay0: T.pay, prac }, c); if (c.kind === 'cut' && !d.amt) d.amt = [8, 10, 12, 15][Math.floor(rnd() * 4)];
     G = { team: c.team, began: D.asof, date: D.asof, seed: 'daily' + id, events: [], offers: [], results: {}, done: false, daily: d }; T0 = JSON.parse(JSON.stringify(T));
     say(`${NM[c.team]}: checking the market…`);
     lineScore.wc = liveRoster(c.team).map(p => moveVal({ mine: { sur: waiveInfo(p).sur, pkv: 0, mon: 0 } })).sort((a, b) => b - a);
-    d.seed = (PRACTICE ? 'p' : 'd') + id + c.team + c.kind + (c.v || 0);   // set before the market search, so each version calls different teams
+    d.seed = prac ? 'p' + dKey(c) : 'd' + id + c.team + c.kind + (c.v || 0);   // set before the market search. Practice seeds are fixed per situation, so the nightly check tests exactly what players get
     const pool = await dailyPool(d, s => say(`${NM[c.team]}: ${s}`));
     d.wc = lineScore.wc;
     if (!dTune(d, T, pool)) { const W = (pickDaily.why = pickDaily.why || {}); W.tune = (W.tune || 0) + 1; continue }
@@ -2035,15 +2035,44 @@ async function pickDaily(tries, id, rnd, say) {   // the first situation our sea
   }
   return null;
 }
+// 12/6 Jacob: the 10:30 job builds and checks every situation (prebuild.py runs this page in hidden Chrome) and ships prebuilt.json.
+// Practice only picks from situations that passed today, and the daily starts with the one the check already built. Old file = ignored.
+let PB = null;
+async function pbLoad() { if (PB !== null) return PB; try { const j = await (await fetch('prebuilt.json', { cache: 'no-store' })).json(); PB = j && j.asof === D.asof ? j : false } catch (e) { PB = false } return PB }
+function pbCheck(d) {   // the accuracy scan for one built situation: every name real and on the right team, nobody hurt coming in, every round full, clean text
+  const T = D.teams[d.team], txt = DKIND[d.kind].story(d, Object.assign({}, T, { pay: d.pay0 })) + ' ' + DKIND[d.kind].goal(d);
+  if (/NaN|undefined|null|Infinity/.test(txt)) return 'bad text';
+  if (Object.values(d.mc.tree).some(v => v.length < MC_N)) return 'short round';
+  for (const [k, opts] of Object.entries(d.mc.tree)) { const used = new Set(mcIx(k === '' ? [] : k.split(',').map(Number)).flatMap(j => d.pool[j].out.concat((d.pool[j].pk || []).map(q => 'pk:' + q))));
+    if (opts.some(i => d.pool[i].out.some(n => used.has(n)) || (d.pool[i].pk || []).some(q => used.has('pk:' + q)))) return 'same player or pick in two trades' }
+  if (d.star && !liveRoster(d.team).some(p => p.name === d.star)) return 'goal player gone';
+  for (const x of d.pool) {
+    for (const g of x.give) if (/ \(\d+\)$/.test(g) && !liveRoster(d.team).some(q => g.startsWith(q.name + ' ('))) return 'player not on your team';
+    for (const g of x.get) if (/ \(\d+\)$/.test(g)) { const p = mcPl(x.b, g); if (!p) return 'player not on their team'; if (p.out || p.dead) return 'hurt or waived player coming in' } }
+  return null }
+async function prebuildRun() {
+  const out = { asof: D.asof, ran: new Date().toISOString(), ok: [], kinds: {}, fail: {}, errors: [] }, all = dailyCands(), P = all.filter(c => !dIsDaily(c));
+  out.total = all.length; out.practice = P.length; pickDaily.why = {};
+  for (const c of P) { const g0 = G, t0 = T0; let d = null;
+    try { d = await pickDaily([c], 0, rngf(1), () => { }, true) } catch (e) { out.errors.push(dKey(c) + ': ' + String(e.message).slice(0, 80)) } finally { G = g0; T0 = t0 }
+    if (!d) continue; const bad = pbCheck(d); if (bad) { out.fail[bad] = (out.fail[bad] || 0) + 1; continue }
+    out.ok.push(dKey(c)); out.kinds[c.kind] = (out.kinds[c.kind] || 0) + 1 }
+  out.why = pickDaily.why;
+  const id = dailyId(), { tries, rnd } = dailyTries(id); let dd = null; try { dd = await pickDaily(tries, id, rnd, () => { }, false) } catch (e) { out.errors.push('daily: ' + e.message) }
+  out.daily = dd ? { id, key: dKey(dd), kind: dd.kind, team: dd.team, check: pbCheck(dd) || 'ok' } : { id, key: null };
+  try { await fetch('/prebuild-result', { method: 'POST', body: JSON.stringify(out) }) } catch (e) { }
+  document.body.innerHTML = '<pre id="pb">' + esc(JSON.stringify(out)) + '</pre>' }
 function dailyTries(id) { const rnd = rngf(hashStr('wr-daily-' + id)), all = dailyCands();
   if (!PRACTICE) {   // the daily walks a fixed shuffled order of the daily-only set, so nothing repeats until the whole set has been used
     const L = shuf(all.filter(dIsDaily).sort((a, b) => dKey(a) < dKey(b) ? -1 : 1), rngf(hashStr('wr-rot'))), n = L.length || 1;
     // 12/6 Jacob: every type of situation about equally often, then a team, with lots of variety. Kinds rotate in a fixed order,
     // and each kind walks its own shuffled list, so nothing repeats until that kind's list runs out
     const KS = shuf([...new Set(L.map(c => c.kind))].sort(), rngf(hashStr('wr-kindrot'))), nk = KS.length || 1;
-    return { tries: KS.map((_, k) => KS[(id + k) % nk]).flatMap(k => { const Lk = L.filter(c => c.kind === k); return [0, 1, 2].map(j => Lk[(Math.floor(id / nk) * 7 + j) % Lk.length]) }).filter(Boolean).slice(0, 40), rnd } }
+    const pre = PB && PB.daily && PB.daily.id === id && PB.daily.key ? L.filter(c => dKey(c) === PB.daily.key) : [];   // today's daily, already built and checked
+    return { tries: pre.concat(KS.map((_, k) => KS[(id + k) % nk]).flatMap(k => { const Lk = L.filter(c => c.kind === k); return [0, 1, 2].map(j => Lk[(Math.floor(id / nk) * 7 + j) % Lk.length]) }).filter(Boolean)).slice(0, 40), rnd } }
   let seen = []; try { seen = JSON.parse(localStorage.getItem('dsco-gm-pseen') || '[]') } catch (e) { }
-  let P = all.filter(c => !dIsDaily(c)); const fresh = P.filter(c => !seen.includes(dKey(c)));
+  let P = all.filter(c => !dIsDaily(c)); if (PB && PB.ok && PB.ok.length >= 20) { const okS = new Set(PB.ok); P = P.filter(c => okS.has(dKey(c))) }   // only situations that passed today's check
+  const fresh = P.filter(c => !seen.includes(dKey(c)));
   if (fresh.length < 3) { seen = []; try { localStorage.setItem('dsco-gm-pseen', '[]') } catch (e) { } } else P = fresh;   // seen them all: start over
   const KS = shuf([...new Set(P.map(c => c.kind))], rnd);   // 12/6 Jacob: each type about equally likely, then a random team for it
   return { tries: KS.flatMap(k => shuf(P.filter(c => c.kind === k), rnd).slice(0, 3)).slice(0, 40), rnd } }
@@ -2051,7 +2080,7 @@ async function dailyLab(id) { const g0 = G, t0 = T0; try { const { tries, rnd } 
 async function startDaily(id) {
   $('#gm').innerHTML = `<div class="gx"><section class="gx-card gx-dload"><h2>${PRACTICE ? '🎲 War Room practice' : `📅 War Room Daily #${id}`}</h2><p id="gm-dl">Setting up ${PRACTICE ? 'a random' : 'today\'s'} situation…</p></section></div>`;
   const say = s => { const e = $('#gm-dl'); if (e) e.textContent = s };
-  const { tries, rnd } = dailyTries(id);
+  await pbLoad(); const { tries, rnd } = dailyTries(id);
   const pickD = await pickDaily(tries, id, rnd, say);
   if (!pickD) { $('#gm').innerHTML = `<div class="gx"><section class="gx-card"><p>No daily today: nothing in the market can fix any of today's situations. Try a Deadline Run instead.</p><a class="gx-btn pri" href="play.html">🏀 Deadline Run</a></section></div>`; return }
   let locked = false;
@@ -2105,10 +2134,14 @@ function mcBots(d, T, pool, tree, rnd) {   // 400 simulated GMs: a quarter play 
 const mcPl = (b, str) => { const n = String(str).replace(/ \([^)]*\)$/, ''); return (E.PL[b] || []).find(p => p.name === n) };
 function mcRoster(d, path) { let ps = liveRoster(G.team).slice();
   mcIx(path).forEach(i => { const x = d.pool[i], out = new Set(x.out); ps = ps.filter(p => !out.has(p.name)).concat(x.get.map(g => mcPl(x.b, g)).filter(Boolean)) }); return ps }
+// 12/6 Jacob (Kessler pushed to PF, Mamukelashvili at C): we have no heights, but the NBA's listed position tracks size.
+// G-F, F-C and so on tell us who is bigger, so it breaks ties between two players who both log center minutes
+const LPOS = { G: 1.5, 'G-F': 2.5, 'F-G': 2.75, F: 3.5, 'F-C': 4.25, 'C-F': 4.75, C: 5 };
+const sizeFit = (p, slot) => { const c = LPOS[p.pos]; return c == null ? 0 : 3 * Math.max(0, Math.abs(slot - c) - .5) };
 function bestFive(ps) {
   const rk = p => ov(p) + .25 * (p.mpg || 0), pool = ps.filter(p => !p.dead && !p.out).sort((a, b) => rk(b) - rk(a)).slice(0, 10);   /* 12/6 Jacob (Kispert 76 behind Anderson 72): overall first, minutes as a tiebreak */ let best = null;
   const go = (i, picked, sc) => { if (i === 5) { if (!best || sc > best.sc) best = { sc, picked: picked.slice() }; return }
-    pool.forEach(p => { if (picked.includes(p)) return; const dd = slotDist(p, i + 1); picked.push(p); go(i + 1, picked, sc + 2 * ov(p) + .5 * (p.mpg || 0) - (dd <= 1 ? 12 * dd : 200 + 40 * dd)); picked.pop() }) };
+    pool.forEach(p => { if (picked.includes(p)) return; const dd = slotDist(p, i + 1); picked.push(p); go(i + 1, picked, sc + 2 * ov(p) + .5 * (p.mpg || 0) - (dd <= 1 ? 2 * dd : 200 + 40 * dd) - sizeFit(p, i + 1)); picked.pop() }) };
   go(0, [], 0); const st = best ? best.picked : [];
   return { st, bench: pool.filter(p => !st.includes(p)).slice(0, 5) };   // 12/6 Jacob: top 10, starters then the next 5
 }
@@ -2118,6 +2151,14 @@ function mcLineup(d, path, title) { const { st, bench } = bestFive(mcRoster(d, p
   return `<div class="gx-mc-lu"><h5>${title}</h5><div class="gx-mc-five">${st.map((p, i) => `<div class="${weak[i] ? 'weak' : ''}"><small>${SLOTS[i]}</small>${badge(p)}<b>${lnm(p)}</b>${weak[i] ? '<i>weak spot</i>' : ''}</div>`).join('')}</div>
 <p class="gx-mc-bench"><span>Bench</span>${bench.map(p => `${lnm(p)} <em>${primary(p)} ${ov(p)}</em>`).join(' · ') || 'nobody'}</p></div>` }
 // 12/6 Jacob: current team in the left margin, tap 👀 on an option to see the team after it in the right margin (stacked on phones)
+// 12/6 Jacob: a small box under the lineup with the numbers the job is judged on, now and after the trade you're looking at
+function mcStats(d, path) {
+  const st = mcStatus(d, path), pay = st.r && st.r.pay != null ? st.r.pay : d.pay0, T = D.teams[d.team], rows = [];
+  const line = d.kind === 'hard' ? [d.cap || T.hard_cap, 'hard cap'] : d.kind === 'tax' ? [D.tax, 'tax line'] : d.kind === 'a1' ? [D.a1, '1st apron'] : d.kind === 'a2' ? [D.a2, '2nd apron'] : T.hard_cap ? [T.hard_cap, 'hard cap'] : null;
+  rows.push(['Payroll', m1(pay) + (line ? ` <small>${pay <= line[0] ? m1(line[0] - pay) + ' under' : m1(pay - line[0]) + ' over'} the ${line[1]}</small>` : '')]);
+  if (d.kind === 'cut') rows.push(['Cut so far', `${m1(Math.max(0, d.pay0 - pay))} of ${m1(d.amt)}`]);
+  rows.push(['The job', `${st.solved ? '✅ ' : ''}${esc(st.now)}`]);
+  return `<div class="gx-mcst">${rows.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>` }
 function mcSide(d, path, i) {
   const now = bestFive(mcRoster(d, path)), aft = i == null ? null : bestFive(mcRoster(d, path.concat([i]))), T = aft || now, was = new Set([...now.st, ...now.bench].map(p => p.name));
   const got = new Set(aft ? d.pool[i].get.map(g => g.replace(/ \(.*$/, '')) : []), st0 = new Set(now.st.map(p => p.name));   // 12/6 Jacob: "new" only for players you trade for; a green arrow for guys moving up
@@ -2125,7 +2166,7 @@ function mcSide(d, path, i) {
   const row = (p, sl, weak, starter) => `<li class="${weak ? 'weak' : ''}${aft && got.has(p.name) ? ' new' : ''}"><small>${sl}</small>${badge(p)}<b>${esc(p.name)}</b>${tag(p, starter) || (weak ? '<i>weak</i>' : '')}</li>`;
   const gone = aft ? d.pool[i].out : [];
   return `<h5>${aft ? '👀 After this trade' : path.length ? 'Your team now' : 'Your team'}</h5><ol class="gx-mcs">${T.st.map((p, k) => row(p, SLOTS[k], ov(p) < 73 || slotDist(p, k + 1) > 1, true)).join('')}</ol>
-<h6>Next 5</h6><ol class="gx-mcs b">${T.bench.map(p => row(p, primary(p), false)).join('')}</ol>${gone.length ? `<p class="gx-mcgone">Leaving: ${gone.map(esc).join(', ')}</p>` : ''}${aft ? '<button class="gx-btn ghost sm" type="button" data-act="mcprev" data-i="x">Close</button>' : ''}`;
+<h6>Next 5</h6><ol class="gx-mcs b">${T.bench.map(p => row(p, primary(p), false)).join('')}</ol>${mcStats(d, aft ? path.concat([i]) : path)}${gone.length ? `<p class="gx-mcgone">Leaving: ${gone.map(esc).join(', ')}</p>` : ''}${aft ? '<button class="gx-btn ghost sm" type="button" data-act="mcprev" data-i="x">Close</button>' : ''}`;
 }
 function mcLuDiff(d, path, i) {   // what an option does to your starting five: who joins it, who leaves (traded or to the bench)
   const a = bestFive(mcRoster(d, path)).st, b = bestFive(mcRoster(d, path.concat([i]))).st, an = new Set(a.map(p => p.name)), bn = new Set(b.map(p => p.name)), gone = new Set(d.pool[i].out);
@@ -2187,7 +2228,7 @@ function mcScreen() {
   const opts = (d.mc.tree[path.join(',')] || []).concat([-1]);
   $('#gm').innerHTML = `<div class="gx"><div class="gx-mcg" style="--tc:${col}"><aside class="gx-mcl1">${mcSide(d, path)}</aside><aside class="gx-mcr1" id="gx-mcprev"><p class="gx-sub">Tap “See new lineup” on a trade to see your team after it.</p></aside><div class="gx-mc">
 <div class="gx-mc-h"><span class="gx-logo">${G.team}</span><div><b>${esc(NM[G.team])}</b><small>${d.prac ? '<i class="gx-pracc">🎲 PRACTICE</i>' : dLab(d)} · ${K.ic} ${K.t}</small></div>${STAGE[T.stance] ? `<div class="gx-stg ${T.stance}"><b>${STAGE[T.stance][1]}</b><ul>${STAGE[T.stance][2].map(v => `<li>${v}</li>`).join('')}</ul></div>` : ''}</div>
-<p class="gx-mc-story">${(DWHY[d.kind] || [])[d.v || 0] ? esc(DWHY[d.kind][d.v || 0]) + ' ' : ''}${esc(K.story(d, Object.assign({}, T, { pay: d.pay0 })))}</p>
+<p class="gx-mc-story">${esc(K.story(d, Object.assign({}, T, { pay: d.pay0 })))}</p>${(DWHY[d.kind] || [])[d.v || 0] ? `<details class="gx-ctx"><summary>Context</summary><p>${esc(DWHY[d.kind][d.v || 0])}</p></details>` : ''}
 <div class="gx-mc-goal${st.solved ? ' ok' : ''}">${STAGE[T.stance] ? `<em class="gx-tag ${T.stance} gx-stage">${STAGE[T.stance][0]}</em>` : ''}<span>🎯 Your job</span><b>${st.solved ? '✅ ' : ''}${esc(K.goal(d))}${ti({ tax: 'tax', a2: 'a2', cut: 'match', star: 'req', over: 'dead', sell: 'stepien', up: 'match', bench: 'agg', cons: 'agg', depth: 'roster', exp: 'room', young: 'elig', picks: 'stepien', a1: 'a1', hard: 'hard', roster: 'roster', next: 'room' }[d.kind])}</b><i>${esc(st.now)}</i></div>
 <div class="gx-rulechip">📜 Today's rule: <b>${esc(DLESSON[d.kind][0])}</b><small>Full lesson after round ${DMAX}</small></div>
 <div class="gx-mc-r"><b>Round ${rd + 1} of ${DMAX}</b><span class="gx-dmv">${Array.from({ length: DMAX }, (_, i) => `<i class="${i < rd ? 'on' : ''}"></i>`).join('')}</span><small>Pick one. Grades show at the end.</small></div>
@@ -2445,6 +2486,7 @@ function rotSwap(a, b) {
   document.addEventListener('pointerup', ev => { if (!drag) return; const r = over(ev), n = drag.n; drag.g.remove(); drag.row.classList.remove('gx-dragging'); document.querySelectorAll('.gx-dropon').forEach(x => x.classList.remove('gx-dropon')); drag = null; if (r) rotSwap(n, r.dataset.row) });
 })();
 document.addEventListener('click', onClick); document.addEventListener('change', onChange); document.addEventListener('toggle', onToggle, true);
+if (PREBUILD) { prebuildRun(); return }
 G = load();
 if (DAILY && (!G || !G.daily || !G.daily.mc)) { if (localStorage.getItem(SNAP)) { try { localStorage.removeItem(SNAP); localStorage.removeItem(SKEY) } catch (e) { } location.reload(); return } startDaily(PRACTICE ? Math.floor(Math.random() * 1e9) : dailyId()); return }
 if (DAILY && !PRACTICE) fetch('daily.json', { cache: 'no-store' }).then(r => r.json()).then(j => {   // a new daily is out: move to it, unless you're in the middle of this one
