@@ -5,7 +5,7 @@
 // and signings with the mid-level, bi-annual exception or cap room.
 (function () {
 const E = window.TE, D = E.D, NM = window.NAMES, $ = s => document.querySelector(s);
-window.__gm = { get tierOf() { return tierOf }, get offer() { return offer }, get patOf() { return patOf }, get sideWorth() { return sideWorth }, get counterOpts() { return counterOpts }, get doCounter() { return doCounter }, get chance() { return chance }, get G() { return G }, get rngf() { return rngf }, get hashStr() { return hashStr }, get runScore() { return runScore }, get scoreOf() { return scoreOf }, get goalList() { return goalList }, get reportCard() { return reportCard }, get dailyPool() { return dailyPool }, get lineScore() { return lineScore }, get bestLine() { return bestLine }, get scoreLetter() { return scoreLetter }, get advance() { return advance }, setDesk: d => { desk = d } };   // test hook
+window.__gm = { get tierOf() { return tierOf }, get offer() { return offer }, get patOf() { return patOf }, get sideWorth() { return sideWorth }, get counterOpts() { return counterOpts }, get doCounter() { return doCounter }, get chance() { return chance }, get G() { return G }, get rngf() { return rngf }, get hashStr() { return hashStr }, get runScore() { return runScore }, get scoreOf() { return scoreOf }, get goalList() { return goalList }, get reportCard() { return reportCard }, get dailyPool() { return dailyPool }, get lineScore() { return lineScore }, get bestLine() { return bestLine }, get dailyLab() { return dailyLab }, get dScore() { return dScore }, get scoreLetter() { return scoreLetter }, get advance() { return advance }, setDesk: d => { desk = d } };   // test hook
 const PRACTICE = /[?&]practice\b/.test(location.search), DAILY = PRACTICE || /[?&]daily\b/.test(location.search), SKEY = PRACTICE ? 'dsco-gm-prac-v1' : DAILY ? 'dsco-gm-daily-v1' : 'dsco-gm-run-v2', SNAP = PRACTICE ? 'dsco-gm-psnap-v1' : DAILY ? 'dsco-gm-dsnap-v1' : 'dsco-gm-snap-v2', NSIM = 4000, SIGN_MPG = 12, DAY = 864e5;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const m1 = v => '$' + v.toFixed(1) + 'M', sm = v => (v >= 0 ? '+' : '−') + '$' + Math.abs(v).toFixed(1) + 'M';
@@ -526,6 +526,8 @@ async function start(t) {
 .gx-drules>div.ok{border-color:var(--good)}.gx-drules span{font:800 11px var(--sans);text-transform:uppercase;letter-spacing:.07em;color:var(--o)}
 .gx-drules b{font:800 17px/1.2 var(--sans)}.gx-drules i{font-style:normal;font-size:12.5px;color:var(--muted)}.gx-drules small{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.35}
 .gx-dwarn{margin:8px 0;padding:8px 10px;border-radius:10px;background:var(--bad-bg);color:var(--bad);font-size:13px}
+.gx-pracb{margin:12px 0 0;padding:7px 10px;border-radius:9px;border:1px dashed var(--muted);font:700 12px var(--sans);color:var(--muted);letter-spacing:.03em}
+.gx-pracc{font:800 10px var(--sans);font-style:normal;padding:2px 6px;border-radius:5px;background:var(--muted);color:var(--pn,#0f1729);letter-spacing:.06em}
 .gx-dload{max-width:520px;margin:30px auto;text-align:center}
 .gx-blk{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:9px;font-size:11px;font-weight:700;background:rgba(245,166,35,.18);color:#f5a623;vertical-align:middle}
 .gx-blkbar{margin:10px 0 4px;padding:8px 10px;border:1px dashed rgba(245,166,35,.5);border-radius:10px;font-size:13px}.gx-blkbar small{display:block;opacity:.75;margin-top:2px}
@@ -1696,6 +1698,11 @@ const dMoves = () => G.events.filter(e => !e.ai && isMove(e)).length;
 const dLeft = () => Math.max(0, DMAX - dMoves());
 function dGuard() { if (!DAILY || G.done) return false; if (dLeft() > 0) return false; toast(`That's all ${DMAX} moves for today. You can still waive players or sign them to the minimum to fix your roster, then lock in.`, 'bad'); return true }
 function moveVal(e) { if (e.dv != null) return e.dv; const g = E.GW[T0.stance] || E.GW.Hold, m = e.mine || { sur: 0, pkv: 0, mon: 0 }; return (g.sur * m.sur + g.money * m.mon) / E.FIRST_M + g.pick * m.pkv }
+// 12/6 Jacob: 100 came too easy, and some days it was impossible (the best value on offer runs from about 0 to +2 firsts).
+// So a fixed daily is graded against that day's best line: within DTOL of it (or past it) = 100, then down 24 points per 0.9 of a 1st
+// behind, floor 56. Calibrated on 22 random situations: about 7% of the sharp simulated GMs hit 100 (Jacob asked for 6 to 8%).
+const DTOL = .08;
+const dRel = (v, solved, vb) => { if (!solved) return Math.min(55, Math.round(curve(v))); if (vb == null) return dScore(v, true); const gap = vb - v; return gap <= DTOL ? 100 : Math.max(56, Math.round(99 - 24 * (gap - DTOL) / .9)) };
 const dScore = (v, solved) => { const b = Math.round(curve(v)); return solved ? Math.min(100, b + DBONUS) : Math.min(55, b) };
 const DKIND = {
   tax: { ic: '💸', t: 'Tax trouble', story: (d, T) => `The owner just saw the luxury tax bill. You're ${m1(T.pay - D.tax)} over the tax line, and he wants you under it today, without giving away the team.`, goal: () => `Get under the tax (${m1(D.tax)})` },
@@ -1752,21 +1759,15 @@ function bestLine(d, T, pool) {
 function botField(d, T, pool, rnd) {   // 400 simulated GMs: some stand pat, most try 1 to 3 offers, a few chase the best value
   const out = [], n = pool.length;
   for (let b = 0; b < 400; b++) {
-    const r = rnd(); if (r < .1 || !n) { out.push(dScore(0, false)); continue }
+    const r = rnd(); if (r < .1 || !n) { out.push([0, 0, 0]); continue }
     const want = 1 + Math.floor(rnd() * 3), sharp = r > .75, ix = [];
     const order = sharp ? pool.map((x, i) => [i, x.v + rnd() * .4]).sort((a, c) => c[1] - a[1]).map(x => x[0]) : shuf(pool.map((x, i) => i), rnd);
     for (const i of order) { if (ix.length >= want) break; const t = ix.concat([i]); if (lineScore(d, T, t, pool)) ix.push(i) }
-    const s = lineScore(d, T, ix, pool); out.push(s ? s.score : dScore(0, false));
+    const s = lineScore(d, T, ix, pool); out.push(s ? [Math.round(s.v * 1000) / 1000, s.solved ? 1 : 0, sharp ? 1 : 0] : [0, 0, sharp ? 1 : 0]);
   }
   return out;
 }
-async function startDaily(id) {
-  $('#gm').innerHTML = `<div class="gx"><section class="gx-card gx-dload"><h2>${PRACTICE ? '🎲 War Room practice' : `📅 War Room Daily #${id}`}</h2><p id="gm-dl">Setting up ${PRACTICE ? 'a random' : 'today\'s'} situation…</p></section></div>`;
-  const say = s => { const e = $('#gm-dl'); if (e) e.textContent = s };
-  const rnd = rngf(hashStr('wr-daily-' + id)), by = {}; dailyCands().forEach(c => (by[c.kind] = by[c.kind] || []).push(c));
-  const ks = shuf(Object.keys(by).sort(), rnd), lists = ks.map(k => shuf(by[k], rnd)), tries = [];
-  for (let i = 0; tries.length < 5 && lists.some(l => l[i]); i++) lists.forEach(l => { if (l[i] && tries.length < 5) tries.push(l[i]) });
-  let pickD = null;
+async function pickDaily(tries, id, rnd, say) {   // the first situation our search can fix well; sets G and T0 to it
   for (const c of tries) {
     const T = D.teams[c.team], d = Object.assign({ id, day: localDay(), pay0: T.pay, prac: PRACTICE }, c); if (c.kind === 'cut') d.amt = [8, 10, 12, 15][Math.floor(rnd() * 4)];
     G = { team: c.team, began: D.asof, date: D.asof, seed: 'daily' + id, events: [], offers: [], results: {}, done: false, daily: d }; T0 = JSON.parse(JSON.stringify(T));
@@ -1775,8 +1776,20 @@ async function startDaily(id) {
     const pool = await dailyPool(d, s => say(`${NM[c.team]}: ${s}`)), best = bestLine(d, T, pool);
     if (!best.solved || best.score < 75) continue;
     d.best = { score: best.score, v: best.v, fill: best.fill, cut: best.cut || 0, moves: best.ix.map(i => ({ text: pool[i].text, v: pool[i].v })) };
-    d.field = botField(d, T, pool, rngf(hashStr('wr-bots-' + id))); pickD = d; break;
+    d.field = botField(d, T, pool, rngf(hashStr('wr-bots-' + id))); return d;
   }
+  return null;
+}
+function dailyTries(id) { const rnd = rngf(hashStr('wr-daily-' + id)), by = {}; dailyCands().forEach(c => (by[c.kind] = by[c.kind] || []).push(c));
+  const ks = shuf(Object.keys(by).sort(), rnd), lists = ks.map(k => shuf(by[k], rnd)), tries = [];
+  for (let i = 0; tries.length < 5 && lists.some(l => l[i]); i++) lists.forEach(l => { if (l[i] && tries.length < 5) tries.push(l[i]) });
+  return { tries, rnd } }
+async function dailyLab(id) { const g0 = G, t0 = T0; try { const { tries, rnd } = dailyTries(id); return await pickDaily(tries, id, rnd, () => { }) } finally { G = g0; T0 = t0 } }   // test hook: build a situation without starting it
+async function startDaily(id) {
+  $('#gm').innerHTML = `<div class="gx"><section class="gx-card gx-dload"><h2>${PRACTICE ? '🎲 War Room practice' : `📅 War Room Daily #${id}`}</h2><p id="gm-dl">Setting up ${PRACTICE ? 'a random' : 'today\'s'} situation…</p></section></div>`;
+  const say = s => { const e = $('#gm-dl'); if (e) e.textContent = s };
+  const { tries, rnd } = dailyTries(id);
+  const pickD = await pickDaily(tries, id, rnd, say);
   if (!pickD) { $('#gm').innerHTML = `<div class="gx"><section class="gx-card"><p>No daily today: nothing in the market can fix any of today's situations. Try a Deadline Run instead.</p><a class="gx-btn pri" href="play.html">🏀 Deadline Run</a></section></div>`; return }
   let locked = false;
   try { const txt = await (await fetch('trade_data.js', { cache: 'no-store' })).text(); localStorage.setItem(SNAP, txt.slice(txt.indexOf('=') + 1).trim().replace(/;$/, '')); locked = true } catch (e) { }
@@ -1785,7 +1798,7 @@ async function startDaily(id) {
 function dailyBar() {
   teamTheme(G.team);
   const t = G.team, T = D.teams[t], d = G.daily, K = DKIND[d.kind], st = dStatus(), used = dMoves();
-  return `<div class="gx-top gx-dtop"><div class="gx-id"><span class="gx-logo">${t}</span><div><b>${esc(NM[t])}</b><span>${dLab(d)} · ${K.ic} ${K.t}</span></div></div>
+  return `<div class="gx-top gx-dtop"><div class="gx-id"><span class="gx-logo">${t}</span><div><b>${esc(NM[t])}</b><span>${d.prac ? '<i class="gx-pracc">🎲 PRACTICE</i>' : dLab(d)} · ${K.ic} ${K.t}</span></div></div>
 <div class="gx-clock"><b class="${st.solved ? 'pos' : ''}">${st.solved ? '✅ ' : ''}${esc(K.goal(d))}</b><span>${esc(st.now)}</span></div>
 <div class="gx-dmv" aria-label="${used} of ${DMAX} moves used">${Array.from({ length: DMAX }, (_, i) => `<i class="${i < used ? 'on' : ''}"></i>`).join('')}<span>${dLeft()} move${dLeft() === 1 ? '' : 's'} left</span></div>
 <div class="gx-acts"><button class="gx-btn pri${used ? ' gx-blink' : ''}" type="button" data-act="finish">🏁 Lock in and grade</button></div></div>
@@ -1803,10 +1816,10 @@ function dailyHome(sc) {
   const plan = { Buy: ['🏆 Win now', 'Title odds and this season\'s wins count most. Picks and future money only count as the price you pay.'], Hold: ['⚖️ Stay flexible', 'This season and the future count about the same. Don\'t overpay either way.'], Sell: ['🌱 Build for later', 'Picks, young players on good contracts and saving money count most. This season\'s wins don\'t count.'] }[T0.stance] || ['', ''];
   return `<div class="gx-dhero"><span class="gx-dk">${K.ic}</span><div><h2>${K.t}</h2><p>${esc(K.story(d, Object.assign({}, T, { pay: d.pay0 })))}</p></div></div>
 <div class="gx-drules">
-<div class="${st.solved ? 'ok' : ''}"><span>1 · Your job</span><b>${st.solved ? '✅ ' : ''}${esc(K.goal(d))}</b><i>${esc(st.now)}</i><small>Fixing it adds ${DBONUS} points. Not fixed? Your score can't go above 55.</small></div>
-<div><span>2 · Moves</span><b>${dLeft()} of ${DMAX} left</b><i>trades, buyouts, signings above the minimum</i><small>Waivers and minimum signings are free, so you can always fix your roster.</small></div>
+<div class="${st.solved ? 'ok' : ''}"><span>1 · Your job</span><b>${st.solved ? '✅ ' : ''}${esc(K.goal(d))}</b><i>${esc(st.now)}</i><small>Not fixed? Your score can't go above 55.</small></div>
+<div class="${dLeft() ? '' : 'ok'}"><span>2 · Moves</span><b>${dMoves()} of ${DMAX} used</b><i>${dLeft() ? `${dLeft()} left: ` : 'all used: '}trades, buyouts, signings above the minimum</i><small>Waivers and minimum signings are free, so you can always fix your roster.</small></div>
 <div><span>3 · Graded on</span><b>${plan[0]}</b><i>your team's plan</i><small>${plan[1]}</small></div>
-<div><span>4 · Before you lock in</span><b>${14}–${rmx} players</b><i>now ${T.roster}</i><small>No games get played. Your score is the value your moves add, on the same 0 to 100 scale as a full run.</small></div>
+<div><span>4 · Before you lock in</span><b>${14}–${rmx} players</b><i>now ${T.roster}</i><small>No games get played. Fix it, then get as much value as you can: you're graded against the best line we found today. Within ${vm(DTOL).replace('+', '')} of it is 100.</small></div>
 </div>
 <div class="gx-two"><div>${card('The job', `<div class="gx-goal${st.solved ? ' ok' : ''}"><div class="gx-gh"><span>${st.solved ? '✅' : K.ic}</span><b>${esc(K.goal(d))}</b><i>${esc(st.now)}</i></div></div>${rwarn}${help}`)}</div>
 <div>${card('Your moves', mv.length ? `<div class="gx-feed">${mv.map(e => `<div class="gx-fi"><span>${vChip(moveVal(e))}</span><p>${esc(e.text)}</p></div>`).join('')}</div><div class="gx-kv"><span>Value so far</span><b class="${v > .005 ? 'pos' : v < -.005 ? 'neg' : ''}">${vBoth(v)}</b></div>` : '<p class="gx-sub">No moves yet. Value is what your side comes out ahead, by your plan, in dollars ($20M is about one 1st).</p>', `<span class="gx-sub">${dMoves()} of ${DMAX}</span>`)}
@@ -1822,18 +1835,18 @@ function curveSvg(field, me, best, col) {
 function dailyScreen() {
   teamTheme(G.team); const ob = $('#gx-deal'); if (ob) ob.className = '';
   const d = G.daily, K = DKIND[d.kind], T = D.teams[G.team], st = dStatus(), mv = G.events.filter(e => !e.ai && MOVE_K.includes(e.kind));
-  const v = mv.reduce((a, e) => a + moveVal(e), 0), score = dScore(v, st.solved), L = scoreLetter(score), f = d.field || [], col = TCOL[G.team] ? tLift(G.team) : '#ff8a3d';
-  const pct = f.length ? Math.round(100 * (f.filter(x => x < score).length + .5 * f.filter(x => x === score).length) / f.length) : null, bs = d.best ? d.best.score : null;
+  const vb = d.best ? d.best.v : null, v = mv.reduce((a, e) => a + moveVal(e), 0), score = dRel(v, st.solved, vb), L = scoreLetter(score), f = (d.field || []).map(x => Array.isArray(x) ? dRel(x[0], !!x[1], vb) : x), col = TCOL[G.team] ? tLift(G.team) : '#ff8a3d';
+  const pct = f.length ? Math.round(100 * (f.filter(x => x < score).length + .5 * f.filter(x => x === score).length) / f.length) : null, bs = d.best ? 100 : null;
   const fr = mv.filter(e => !isMove(e)).length, sq = (mv.filter(isMove).map(e => { const x = moveVal(e); return x >= .15 ? '🟩' : x >= -.05 ? '🟨' : '🟥' }).join('') || '⬜') + (fr ? ` ✂️${fr}` : '');
   const share = `War Room ${d.prac ? 'practice' : `Daily #${d.id}`} 🏀\n${K.ic} ${K.t}: ${NM[G.team]}\n${score}/100 (${L}) ${st.solved ? '✅ fixed' : '❌ not fixed'} in ${dMoves()} move${dMoves() === 1 ? '' : 's'}\n${sq}${pct != null ? `\nBetter than ${pct}% of simulated GMs` : ''}\njacob-segal.github.io/war-room/play.html?daily`;
   $('#gm').innerHTML = `<div class="gx"><div class="gx-dres" style="--tc:${col}">
 <div class="gx-dres-h"><span class="gx-logo">${G.team}</span><div><b>War Room ${d.prac ? 'practice' : `Daily #${d.id}`}</b><small>${K.ic} ${K.t} · ${esc(NM[G.team])}</small></div></div>
-<div class="gx-dres-s"><b>${score}</b><i>/100</i><span class="gx-letter g-${L[0]}">${L}</span></div>
+${d.prac ? '<p class="gx-pracb">🎲 PRACTICE RUN · random situation, just for you · not today\'s daily, so there\'s nothing to share</p>' : ''}<div class="gx-dres-s"><b>${score}</b><i>/100</i><span class="gx-letter g-${L[0]}">${L}</span></div>
 ${pct != null ? `<p class="gx-dres-p">Better than <b>${pct}%</b> of 400 simulated GMs who got the same job</p>${curveSvg(f, score, bs, col)}` : ''}
-<div class="gx-dres-k"><span>The job</span><b class="${st.solved ? 'pos' : 'neg'}">${st.solved ? '✅' : '❌'} ${esc(K.goal(d))} · ${esc(st.now)}</b><span>Value added</span><b class="${v > .005 ? 'pos' : v < -.005 ? 'neg' : ''}">${vBoth(v)} → ${Math.round(curve(v))}</b><span>Fix bonus</span><b>${st.solved ? `+${DBONUS}` : 'none (capped at 55)'}</b><span>Payroll</span><b>${m1(d.pay0)} → ${m1(T.pay)}</b></div>
+<div class="gx-dres-k"><span>The job</span><b class="${st.solved ? 'pos' : 'neg'}">${st.solved ? '✅' : '❌'} ${esc(K.goal(d))} · ${esc(st.now)}</b><span>Value added</span><b class="${v > .005 ? 'pos' : v < -.005 ? 'neg' : ''}">${vBoth(v)}</b>${vb != null ? `<span>Best line</span><b>${vBoth(vb)}${st.solved ? (vb - v <= DTOL ? ' · you matched it' : ` · ${vm(vb - v).replace('+', '')} short`) : ''}</b>` : ''}<span>How it's scored</span><b>${st.solved ? `fixed: 100 if you're within ${vm(DTOL).replace('+', '')} of the best line, less the further behind` : 'not fixed: capped at 55'}</b><span>Payroll</span><b>${m1(d.pay0)} → ${m1(T.pay)}</b></div>
 <h4 class="gx-h4">Your moves</h4>${mv.length ? `<div class="gx-feed">${mv.map(e => `<div class="gx-fi"><span>${vChip(moveVal(e))}</span><p>${esc(e.text)}</p></div>`).join('')}</div>` : '<p class="gx-sub">You stood pat.</p>'}
-${d.best ? `<details class="gx-best"${score < bs ? '' : ' open'}><summary>🏆 The best line we found: <b>${bs}</b>${score >= bs ? ' · you matched it' : ` · ${bs - score} more than you`}</summary><div class="gx-feed">${d.best.moves.map(m => `<div class="gx-fi"><span>${vChip(m.v)}</span><p>${esc(m.text)}</p></div>`).join('')}${d.best.fill ? `<div class="gx-fi"><span>➕</span><p>Sign ${d.best.fill} free agent${d.best.fill > 1 ? 's' : ''} to the minimum to get back to 14.</p></div>` : ''}${d.best.cut ? `<div class="gx-fi"><span>✂️</span><p>Waive your ${d.best.cut} cheapest player${d.best.cut > 1 ? 's' : ''} to get back under the roster max.</p></div>` : ''}</div><p class="gx-sub">Our search tried every combo of up to ${DMAX} fair offers teams would make for your players today. Your own trades can beat it: it doesn't build deals for other teams' players.</p></details>` : ''}
-<div class="gx-row" style="justify-content:center;gap:10px;margin-top:14px"><button class="gx-btn pri" type="button" data-act="share" data-s="${esc(share)}">📋 Copy result</button><button class="gx-btn" type="button" data-act="newprac">🎲 ${d.prac ? 'Another' : 'Practice a'} random situation</button><a class="gx-btn" href="play.html">🏀 Deadline Run ▸</a></div>
+${d.best ? `<details class="gx-best"${score < bs ? '' : ' open'}><summary>🏆 The best line we found: <b>${bs}</b>${score >= 100 ? ' · you matched it' : ''}</summary><div class="gx-feed">${d.best.moves.map(m => `<div class="gx-fi"><span>${vChip(m.v)}</span><p>${esc(m.text)}</p></div>`).join('')}${d.best.fill ? `<div class="gx-fi"><span>➕</span><p>Sign ${d.best.fill} free agent${d.best.fill > 1 ? 's' : ''} to the minimum to get back to 14.</p></div>` : ''}${d.best.cut ? `<div class="gx-fi"><span>✂️</span><p>Waive your ${d.best.cut} cheapest player${d.best.cut > 1 ? 's' : ''} to get back under the roster max.</p></div>` : ''}</div><p class="gx-sub">Our search tried every combo of up to ${DMAX} fair offers teams would make for your players today. Your own trades can beat it: it doesn't build deals for other teams' players.</p></details>` : ''}
+<div class="gx-row" style="justify-content:center;gap:10px;margin-top:14px">${d.prac ? '' : `<button class="gx-btn pri" type="button" data-act="share" data-s="${esc(share)}">📋 Copy result</button>`}<button class="gx-btn" type="button" data-act="newprac">🎲 ${d.prac ? 'Another' : 'Practice a'} random situation</button><a class="gx-btn" href="play.html">🏀 Deadline Run ▸</a></div>
 <p class="gx-sub" style="text-align:center">${d.prac ? 'Practice runs are random and only for you. The daily is the one everyone gets.' : `A new situation every day. Come back tomorrow for #${d.id + 1}, or practice on random ones.`}</p></div></div>`;
 }
 
