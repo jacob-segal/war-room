@@ -1818,6 +1818,22 @@ const dProg = (d, r) => { if (!r) return 0; const c = x => Math.max(0, Math.min(
 const dMiss = (v, p) => Math.max(8, Math.min(59, Math.round(12 + 34 * (p || 0) + .17 * curve(v))));
 const dRel = (v, solved, vb, p) => { if (!solved) return dMiss(v, p); if (vb == null) return dScore(v, true); const gap = vb - v; return gap <= DTOL ? 100 : Math.max(56, Math.round(99 - 24 * (gap - DTOL) / .9)) };
 const dScore = (v, solved, p) => { const b = Math.round(curve(v)); return solved ? Math.min(100, b + DBONUS) : dMiss(v, p) };
+const DWHY = {   // 12/6 Jacob: 3 versions of every situation, each with its own reason
+  tax: ['The owner won\'t pay the tax for a team that isn\'t a favorite.', 'Paying the tax again starts the clock on the repeater tax, which costs far more.', 'Ownership would rather bank the savings than pay for a few extra wins.'],
+  a1: ['Above the 1st apron you can\'t take back more salary than you send, and that is choking every trade idea.', 'The front office wants the full mid-level exception back this summer, and that means getting under the 1st apron.', 'Ownership wants the flexibility to do sign and trades again.'],
+  a2: ['Every season above the 2nd apron freezes your 1st round pick seven years out, and staying up here can push that pick to the end of the round.', 'Up there you can\'t combine salaries in trades, and the coach wants moves.', 'Ownership saw the tax bill at this level and wants out now.'],
+  cut: ['Ownership is selling a minority stake and wants cleaner books.', 'Ticket revenue is down and the owner wants savings.', 'The owner wants money set aside for raises coming next year.'],
+  next: ['A star free agent is on your list this summer.', 'Ownership wants options this summer instead of a locked in payroll.', 'Your young core gets paid soon and the money has to come from somewhere.'],
+  exp: ['A new front office wants a clean slate.', 'Ownership wants to stop paying aging players for years to come.', 'The plan is a rebuild, and old contracts don\'t fit it.'],
+  star: ['', '', ''], over: ['', 'The analytics staff flagged his deal as the worst on the team.', 'A new owner is going through every contract.'],
+  sell: ['', 'Scouts from contenders have been at every game he plays.', 'His value will never be higher than right now.'],
+  up: ['', 'The coach says this lineup can\'t guard anybody.', 'Your stars are asking for more help.'],
+  bench: ['', 'Your bench has been losing leads all season.', 'The coach wants a 6th man he trusts in the playoffs.'],
+  hard: ['', 'Using certain exceptions this summer (like the full mid-level) put a hard cap on you for the whole season.', 'Every dollar counts under a hard cap, including the minimum guys you sign to fill out the roster.'],
+  depth: ['', 'Your starters are playing too many minutes and the coach is worried about injuries.', 'A long playoff run needs ten real players.'],
+  cons: ['', 'Your depth is fine, but you have no one to take over a playoff game.', 'Two good players rarely beat one great one in the playoffs.'],
+  young: ['', 'Ownership wants a face of the franchise for the next decade.', 'Your scouts like a few young players around the league who could be had.'],
+  picks: ['', 'Your picks will land in the 20s anyway, so they are worth more to others than to you.', 'The window is now, and ownership has OK\'d spending future picks.'] };
 const DKIND = {
   tax: { ic: '💸', t: 'Tax trouble', story: (d, T) => `The owner just saw the luxury tax bill. You're ${m1(T.pay - D.tax)} over the tax line, and he wants you under it today, without giving away the team.`, goal: () => `Get under the tax (${m1(D.tax)})` },
   a2: { ic: '⛔', t: 'Apron trap', story: (d, T) => `You're ${m1(T.pay - D.a2)} over the 2nd apron. Up there you can't combine salaries or send cash, and your future picks start to freeze. Get under it today.`, goal: () => `Get under the 2nd apron (${m1(D.a2)})` },
@@ -1828,7 +1844,7 @@ const DKIND = {
   a1: { ic: '🚧', t: '1st apron', story: (d, T) => `You're ${m1(T.pay - D.a1)} over the 1st apron. Up there you can't take back more salary than you send, and you can't sign the good buyout guys. Get under it today.`, goal: () => `Get under the 1st apron (${m1(D.a1)})` },
   hard: { ic: '🧱', t: 'Hard cap squeeze', story: d => `You're hard capped at ${m1(d.cap)} this season, and your weakest starter is ${d.who} at ${d.slot} (${d.low}). Upgrade him without going one dollar over the hard cap.`, goal: d => `Lowest starter to ${d.low + (d.need || 3)}+, under ${m1(d.cap)}` },
   roster: { ic: '🧍', t: 'Full roster', story: () => `A good veteran just got bought out and wants to sign with you, but you're full at 15. Open a roster spot with a trade (two players for one), without waiving anybody.`, goal: () => 'Get to 14 players, no waivers' },
-  next: { ic: '📅', t: 'Summer plans', story: d => `You already owe ${m1(d.nx)} for next season. Ownership wants ${m1(d.amt)} of that cleared so you can chase a big free agent this summer, without tanking this year.`, goal: d => `Cut ${m1(d.amt)} from next season's payroll` },
+  next: { ic: '📅', t: 'Summer plans', story: d => `You already owe ${m1(d.nx)} for next season. Clear ${m1(d.amt)} of it and you'll have about ${m1(D.cap - d.nx + d.amt)} of cap room this summer.`, goal: d => `Cut ${m1(d.amt)} from next season's payroll` },
   depth: { ic: '🧱', t: 'More depth', story: d => `Your top guys are fine, but the end of the rotation is thin: your 8th best player is a ${d.low}. One injury and you're playing guys who shouldn't be out there. Add real rotation depth today.`, goal: d => `Raise your 8th best player to ${d.low + d.need}+` },
   exp: { ic: '⏳', t: 'Expiring contracts', story: d => `You owe ${m1(d.owe)} next season to older players on multi year deals. Ownership wants to get younger without giving away the future: move vets for contracts that expire this season, and get a pick for your trouble. You pay an expiring deal for the rest of this year, then the money is gone.`, goal: d => `Cut ${m1(d.amt)} from next season and get a pick back` },
   young: { ic: '🌱', t: 'Get younger', story: d => `Your core is getting old and there's nobody coming up behind it. Ownership wants a young player who can already play: someone 23 or under who is a ${d.tg}+ overall.`, goal: d => `Trade for a player 23 or under rated ${d.tg}+` },
@@ -1858,7 +1874,7 @@ const DLESSON = {
 // 12/6 Jacob: "there needs to be a ton" of situations, and practice must never hand you the daily. Candidates now: up to 3 trade
 // requests a team (80+ overall), a budget cut for every team not over the tax, tax and apron trouble, and a lineup upgrade for teams with
 // a starter under 80. Each one is split for good by a hash of its key: about a third are daily only, the rest practice only.
-const dKey = c => `${c.kind}:${c.team}:${c.star || ''}`;
+const dKey = c => `${c.kind}:${c.team}:${c.star || c.who || ''}:${c.v || 0}`;
 const dIsDaily = c => hashStr('wr-split-' + dKey(c)) % 3 === 0;
 function dailyCands() {
   const out = [];
@@ -1867,31 +1883,38 @@ function dailyCands() {
     else if (T.pay > D.a1 && T.pay - D.a1 < 12) out.push({ kind: 'a1', team: t });
     else if (T.pay > D.tax + 1 && T.pay - D.tax < 25) out.push({ kind: 'tax', team: t });
     if (T.hard_cap && T.hard_cap - T.pay < 10 && T.hard_cap - T.pay > .5 && T.stance !== 'Sell') { const f = bestFive(liveRoster(t)).st; if (f.length === 5) { const lo = f.reduce((m, p, i) => (p.age || 30) > 23 && !p.dpk && (m < 0 || ov(p) < ov(f[m])) ? i : m, -1); if (lo >= 0 && ov(f[lo]) < 82) out.push({ kind: 'hard', team: t, slot: SLOTS[lo], who: f[lo].name, low: ov(f[lo]), cap: T.hard_cap, need: 2 }) } }
-    { const nx = liveRoster(t).reduce((a, p) => a + (p.years > 1 ? (p.next || 0) : 0), 0); if (T.stance !== 'Buy' && nx > D.cap - 25) out.push({ kind: 'next', team: t, nx: Math.round(nx * 10) / 10, amt: [6, 10, 15][hashStr('wr-nx-' + t) % 3] }) }
+    { const nx = liveRoster(t).reduce((a, p) => a + (p.years > 1 ? (p.next || 0) : 0), 0); if (T.stance !== 'Buy' && nx > D.cap - 25 && nx < D.cap + 5) out.push({ kind: 'next', team: t, nx: Math.round(nx * 10) / 10, amt: [6, 10, 15][hashStr('wr-nx-' + t) % 3] }) }
     if (T.pay < D.tax && T.stance !== 'Buy') out.push({ kind: 'cut', team: t, amt: [5, 6, 8, 10, 12][hashStr('wr-amt-' + t) % 5] });
-    (E.PL[t] || []).filter(p => !p.dead && !p.out && !(p.elig && p.elig > D.asof) && ov(p) >= 80 && p.sal >= 10 && (p.age || 0) >= 26 && (p.years || 1) < 4 && !coreOf(t).has(p.name) && T.stance !== 'Buy')   // 12/6 Jacob (Mobley, McDaniels asking out): vets only, not core players, not fresh long deals, not on contenders
+    (E.PL[t] || []).filter(p => !p.dead && !p.out && !(p.elig && p.elig > D.asof) && ov(p) >= 78 && p.sal >= 10 && (p.age || 0) >= 26 && (p.years || 1) < 4 && !coreOf(t).has(p.name) && T.stance !== 'Buy')   // 12/6 Jacob (Mobley, McDaniels asking out): vets only, not core players, not fresh long deals, not on contenders
      .sort((a, b) => (b.value || 0) - (a.value || 0)).slice(0, 3)
       .forEach(p => out.push({ kind: 'star', team: t, star: p.name, why: T.stance === 'Sell' && (p.age || 0) >= 29 ? 'ring' : (p.mpg || 0) < 28 ? 'role' : 'fresh', mpg: Math.round(p.mpg || 0) }));
-    (E.PL[t] || []).filter(p => !p.dead && !p.out && !(p.elig && p.elig > D.asof) && (p.surplus || 0) < -10 && ov(p) >= 74 && p.sal >= 12 && (p.age || 0) >= 24 && !coreOf(t).has(p.name)).sort((a, b) => a.surplus - b.surplus).slice(0, 1)
+    (E.PL[t] || []).filter(p => !p.dead && !p.out && !(p.elig && p.elig > D.asof) && (p.surplus || 0) < -10 && ov(p) >= 74 && p.sal >= 12 && (p.age || 0) >= 24 && !coreOf(t).has(p.name)).sort((a, b) => a.surplus - b.surplus).slice(0, 2)
       .forEach(p => out.push({ kind: 'over', team: t, star: p.name, sal: p.sal, yrs: p.years || 1 }));   // 12/6 Jacob: "the owner thinks he's overpaid" 
     // 12/6 Jacob (Nets, Mikel Brown Jr.): rebuilders don't chase a better starting five, and a young player or recent pick is never "the problem"
     const vetLo = f => { let lo = -1; f.forEach((p, i) => { if ((p.age || 30) > 23 && !p.dpk && (lo < 0 || ov(p) < ov(f[lo]))) lo = i }); return lo };
     const f = bestFive(liveRoster(t)).st; if (f.length === 5 && T.stance !== 'Sell') { const lo = vetLo(f);
-      if (lo >= 0 && ov(f[lo]) < 80) out.push({ kind: 'up', team: t, slot: SLOTS[lo], who: f[lo].name, low: ov(f[lo]) }) }
-    if (T.stance === 'Sell') (E.PL[t] || []).filter(p => !p.dead && !p.out && !(p.elig && p.elig > D.asof) && (p.age || 0) >= 28 && ov(p) >= 76 && p.sal >= 5 && !coreOf(t).has(p.name)).sort((a, b) => ov(b) - ov(a)).slice(0, 2)
+      if (lo >= 0 && ov(f[lo]) < 80) out.push({ kind: 'up', team: t, slot: SLOTS[lo], who: f[lo].name, low: ov(f[lo]) });
+      const lo2 = f.reduce((m, p, i) => i !== lo && (p.age || 30) > 23 && !p.dpk && (m < 0 || ov(p) < ov(f[m])) ? i : m, -1);   // and the next weakest spot, as its own job
+      if (lo2 >= 0 && ov(f[lo2]) < 78) out.push({ kind: 'up', team: t, slot: SLOTS[lo2], who: f[lo2].name, low: ov(f[lo2]), alt: 1 }) }
+    if (T.stance === 'Sell') (E.PL[t] || []).filter(p => !p.dead && !p.out && !(p.elig && p.elig > D.asof) && (p.age || 0) >= 27 && ov(p) >= 75 && p.sal >= 5 && !coreOf(t).has(p.name)).sort((a, b) => ov(b) - ov(a)).slice(0, 3)
       .forEach(p => out.push({ kind: 'sell', team: t, star: p.name, age: Math.floor(p.age), o: ov(p) }));
-    const bn = bestFive(liveRoster(t)).bench[0]; if (T.stance === 'Buy' && bn && ov(bn) < 80) out.push({ kind: 'bench', team: t, who: bn.name, low: ov(bn), need: 2 });   // contenders: a better 6th man
-    { const r8 = liveRoster(t).filter(p => !p.out && !p.dead).map(ov).sort((a, b) => b - a)[7] || 0; if (T.stance !== 'Sell' && r8 && r8 < 76) out.push({ kind: 'depth', team: t, low: r8, need: 2 }) }   // 12/6 Jacob: "you want more depth"
+    const bn = bestFive(liveRoster(t)).bench[0]; if (T.stance !== 'Sell' && bn && ov(bn) < 80) out.push({ kind: 'bench', team: t, who: bn.name, low: ov(bn), need: 2 });   // contenders: a better 6th man
+    { const r8 = liveRoster(t).filter(p => !p.out && !p.dead).map(ov).sort((a, b) => b - a)[7] || 0; if (T.stance !== 'Sell' && r8 && r8 < 77) out.push({ kind: 'depth', team: t, low: r8, need: 2 }) }   // 12/6 Jacob: "you want more depth"
     if (T.stance !== 'Buy') { const vets = liveRoster(t).filter(p => !p.dead && !p.out && !(p.elig && p.elig > D.asof) && (p.age || 0) >= 28 && (p.years || 1) >= 2 && p.sal >= 8 && !coreOf(t).has(p.name)), owe = vets.reduce((a, p) => a + (p.next || p.sal), 0);
       if (vets.length && owe >= 10) out.push({ kind: 'exp', team: t, owe: Math.round(owe * 10) / 10, amt: Math.min([8, 12, 15][Math.abs(hashStr('wr-exp-' + t)) % 3], Math.floor(owe * .6)) }) }   // 12/6 Jacob: older guys for expirings and picks
     { const R = liveRoster(t).filter(p => !p.out && !p.dead), r8 = R.map(ov).sort((a, b) => b - a)[7] || 0;   // 12/6 Jacob: more kinds of situations
-      if (T.stance !== 'Buy' && R.filter(p => (p.age || 30) < 24 && ov(p) >= 74).length < 2) out.push({ kind: 'young', team: t, tg: 76 });
-      if (T.stance === 'Buy' && r8) out.push({ kind: 'picks', team: t, r8, tg: r8 + 4 }) }
+      if (T.stance !== 'Buy' && R.filter(p => (p.age || 30) < 24 && ov(p) >= 74).length < 3) out.push({ kind: 'young', team: t, tg: 76 });
+      if (T.stance !== 'Sell' && r8) out.push({ kind: 'picks', team: t, r8, tg: r8 + 4 }) }
     { const top = liveRoster(t).filter(p => !p.out).map(ov).sort((a, b) => b - a); if (T.stance !== 'Sell' && top.length >= 8 && top[7] >= 74) {   // only teams with depth to spare
-      const tg = Math.max(78, top[3] + 2); if (tg <= 88 && Math.abs(hashStr('wr-cons-' + t)) % 2 === 0) out.push({ kind: 'cons', team: t, low: tg - 3, need: 3, tg }) } }
+      const tg = Math.max(78, top[3] + 2); if (tg <= 88) out.push({ kind: 'cons', team: t, low: tg - 3, need: 3, tg }) } }
   });
   const seenP = new Set();   // one situation per player (Ingram was a request, an overpaid contract and a sell job at once)
-  return out.filter(c => !c.star || (seenP.has(c.team + c.star) ? false : (seenP.add(c.team + c.star), true)));
+  // 12/6 Jacob ("tons and tons of variety"): every situation comes in 3 versions with a different reason, a different ask and a
+  // different set of teams calling, so the same team and job can show up as 3 different puzzles
+  return out.filter(c => !c.star || (seenP.has(c.team + c.star) ? false : (seenP.add(c.team + c.star), true))).flatMap(c => [0, 1, 2].map(v => {
+    const x = Object.assign({}, c, { v });
+    if (c.kind === 'cut') x.amt = [5, 8, 12][v]; if (c.kind === 'next') x.amt = Math.max(Math.ceil(c.nx - (D.cap - [10, 15, 20][v])), 4);   // enough to open real room: $10M, $15M or $20M under the cap if (c.kind === 'exp') x.amt = Math.min([8, 12, 15][v], Math.floor(c.owe * .6));
+    return x }));
 }
 function dStatus(d, T) {
   d = d || G.daily; T = T || D.teams[G.team];
@@ -1915,7 +1938,7 @@ function dumpDeals(me, p, b) {
   return out;
 }
 async function dailyPool(d, say) {   // every fair offer for your players that a team would make today
-  const me = d.team, T = D.teams[me], ps = liveRoster(me).filter(p => !(p.elig && p.elig > D.asof) && p.sal > 1);
+  const me = d.team, T = D.teams[me], ps = liveRoster(me).filter(p => !(p.elig && p.elig > D.asof) && p.sal > 1 && (p.name === d.star || !(T.stance === 'Sell' && (p.age || 30) <= 25.9)));   // a rebuilder never shops its young players, so don't call around about them
   const pool = [], add = (st0, b, mine) => { const st = E.clone(st0); st.date = D.asof; st.cashTo = {}; let r; try { r = E.evaluate(st) } catch (e) { return }
     if (!legalAll(st, r) || !E.okFor(r, b) || userBlock(st, r)) return;
     const s = r[me].s; if (!add.mk && !s.inP.length && !s.pkIn.length && !(s.cashIn > 0)) return;   // a salary dump can return nothing but cap space if (s.inP.some(q => q.out)) return;
@@ -1943,7 +1966,7 @@ async function dailyPool(d, say) {   // every fair offer for your players that a
   for (const p of pick) {
     if (say) say(`calling around about ${p.name}…`); await new Promise(r => setTimeout(r, 0));
     const mine = [];
-    if (add.mk) for (const b of shuf(E.TEAMS.filter(t => t !== me), rngf(hashStr('wr-dm-' + p.name))).slice(0, 14)) dumpDeals(me, p, b).forEach(st => add(st, b, mine));   // 12/6 Jacob: real salary dumps
+    if (add.mk) for (const b of shuf(E.TEAMS.filter(t => t !== me), rngf(hashStr('wr-dm-' + (d.seed || '') + p.name))).slice(0, 14)) dumpDeals(me, p, b).forEach(st => add(st, b, mine));   // 12/6 Jacob: real salary dumps
     const tr = rngf(hashStr('wr-tm-' + (d.seed || d.id || '') + p.name));   // 12/6: 14 seeded teams per player, not all 29 (3x faster loads, more variety)
     for (const b of shuf(E.TEAMS.filter(t => t !== me), tr).slice(0, p.name === d.star ? 29 : 14)) { let ds = []; try { ds = E.findDeals(b, p, true, true) } catch (e) { } for (const x of ds) add(x.st, b, mine) }
     mine.sort((a, b) => b.v - a.v); const keep = mine.slice(0, 9); mine.slice().sort((a, b) => a.dPay - b.dPay).slice(0, 4).forEach(x => { if (!keep.includes(x)) keep.push(x) });
@@ -1986,7 +2009,7 @@ function botField(d, T, pool, rnd) {   // 400 simulated GMs: some stand pat, mos
 function dTune(d, T, pool) {
   const one = pool.map((x, i) => [x, lineScore(d, T, [i], pool)]).filter(a => a[1]), mx = f => Math.max(-1e9, ...one.map(f));
   if (d.kind === 'cut') { const b = mx(([x, r]) => d.pay0 - r.pay); if (b < 3) return false; d.amt = Math.max(3, Math.min(d.amt, Math.floor(b * .9))); return true }
-  if (d.kind === 'next') { const b = mx(([x, r]) => -r.nx); if (b < 4) return false; d.amt = Math.max(4, Math.min(d.amt, Math.floor(b * .9))); return true }
+  if (d.kind === 'next') { const b = mx(([x, r]) => -r.nx); return b >= d.amt }   // the ask is what it takes to open real room: no discount
   if (d.kind === 'exp') { const b = mx(([x, r]) => r.pki > 0 ? -r.nx : -1); if (b < 4) return false; d.amt = Math.max(4, Math.min(d.amt, Math.floor(b * .9))); return true }
   if (d.kind === 'up' || d.kind === 'bench' || d.kind === 'depth' || d.kind === 'hard') { const g = mx(([x, r]) => (r.low || 0) - d.low); if (g < 2) return false; d.need = Math.min(d.need || 3, g); return true }
   if (d.kind === 'cons') { const b = mx(([x]) => x.out.length >= 2 ? x.im || 0 : 0); if (b < Math.max(78, d.low + 1)) return false; d.tg = Math.min(d.tg, b); return true }
@@ -2000,8 +2023,9 @@ async function pickDaily(tries, id, rnd, say) {   // the first situation our sea
     G = { team: c.team, began: D.asof, date: D.asof, seed: 'daily' + id, events: [], offers: [], results: {}, done: false, daily: d }; T0 = JSON.parse(JSON.stringify(T));
     say(`${NM[c.team]}: checking the market…`);
     lineScore.wc = liveRoster(c.team).map(p => moveVal({ mine: { sur: waiveInfo(p).sur, pkv: 0, mon: 0 } })).sort((a, b) => b - a);
+    d.seed = (PRACTICE ? 'p' : 'd') + id + c.team + c.kind + (c.v || 0);   // set before the market search, so each version calls different teams
     const pool = await dailyPool(d, s => say(`${NM[c.team]}: ${s}`));
-    d.wc = lineScore.wc; d.seed = (PRACTICE ? 'p' : 'd') + id + c.team;
+    d.wc = lineScore.wc;
     if (!dTune(d, T, pool)) { const W = (pickDaily.why = pickDaily.why || {}); W.tune = (W.tune || 0) + 1; continue }
     const { tree, leaves } = mcTree(d, T, pool), sol = leaves.filter(l => l.solved).sort((a, b) => b.v - a.v);
     const W = (pickDaily.why = pickDaily.why || {}); if (!sol.length || dScore(sol[0].v, true) < ({ tax: 0, cut: 0, a1: 0, a2: 0 }[c.kind] ?? 75)) {   /* salary dumps always cost something; grades are relative anyway */ W[sol.length ? 'low' : 'nosol'] = (W[sol.length ? 'low' : 'nosol'] || 0) + 1; if (!sol.length) W['ns_' + c.kind] = (W['ns_' + c.kind] || 0) + 1; continue }
@@ -2014,13 +2038,15 @@ async function pickDaily(tries, id, rnd, say) {   // the first situation our sea
 function dailyTries(id) { const rnd = rngf(hashStr('wr-daily-' + id)), all = dailyCands();
   if (!PRACTICE) {   // the daily walks a fixed shuffled order of the daily-only set, so nothing repeats until the whole set has been used
     const L = shuf(all.filter(dIsDaily).sort((a, b) => dKey(a) < dKey(b) ? -1 : 1), rngf(hashStr('wr-rot'))), n = L.length || 1;
-    const TM = shuf(E.TEAMS.slice().sort(), rngf(hashStr('wr-teamrot'))), t0 = id % TM.length;   // 12/6 Jacob: each team 1 day in 30, then its situations
-    return { tries: TM.map((_, k) => TM[(t0 + k) % TM.length]).flatMap(t => L.filter(c => c.team === t)).slice(0, 40), rnd } }
+    // 12/6 Jacob: every type of situation about equally often, then a team, with lots of variety. Kinds rotate in a fixed order,
+    // and each kind walks its own shuffled list, so nothing repeats until that kind's list runs out
+    const KS = shuf([...new Set(L.map(c => c.kind))].sort(), rngf(hashStr('wr-kindrot'))), nk = KS.length || 1;
+    return { tries: KS.map((_, k) => KS[(id + k) % nk]).flatMap(k => { const Lk = L.filter(c => c.kind === k); return [0, 1, 2].map(j => Lk[(Math.floor(id / nk) * 7 + j) % Lk.length]) }).filter(Boolean).slice(0, 40), rnd } }
   let seen = []; try { seen = JSON.parse(localStorage.getItem('dsco-gm-pseen') || '[]') } catch (e) { }
   let P = all.filter(c => !dIsDaily(c)); const fresh = P.filter(c => !seen.includes(dKey(c)));
   if (fresh.length < 3) { seen = []; try { localStorage.setItem('dsco-gm-pseen', '[]') } catch (e) { } } else P = fresh;   // seen them all: start over
-  const TM = shuf(E.TEAMS.slice(), rnd);   // 12/6 Jacob: every team equally likely (1 in 30), then one of its situations
-  return { tries: TM.flatMap(t => shuf(P.filter(c => c.team === t), rnd)).slice(0, 40), rnd } }
+  const KS = shuf([...new Set(P.map(c => c.kind))], rnd);   // 12/6 Jacob: each type about equally likely, then a random team for it
+  return { tries: KS.flatMap(k => shuf(P.filter(c => c.kind === k), rnd).slice(0, 3)).slice(0, 40), rnd } }
 async function dailyLab(id) { const g0 = G, t0 = T0; try { const { tries, rnd } = dailyTries(id); return await pickDaily(tries, id, rnd, () => { }) } finally { G = g0; T0 = t0 } }   // test hook: build a situation without starting it
 async function startDaily(id) {
   $('#gm').innerHTML = `<div class="gx"><section class="gx-card gx-dload"><h2>${PRACTICE ? '🎲 War Room practice' : `📅 War Room Daily #${id}`}</h2><p id="gm-dl">Setting up ${PRACTICE ? 'a random' : 'today\'s'} situation…</p></section></div>`;
@@ -2133,10 +2159,10 @@ function mcWhy(d, pre, i, extra) {
   else { const x = d.pool[i], pt = (x.parts || []).map(([k, v, t]) => `${k.replace(/ \(.*\)/, '')} ${t}`).join(' · ');
     li.push(`<li><b>Value for you: ${vm(x.v)}</b>${pt ? `<small>${esc(pt)}</small>` : ''}</li>`);
     // 12/6 Jacob: show each contract's future, not just the payroll totals. We know this season, next season and when the deal ends
-    const con = p => (p.years || 1) <= 1 ? `${m1(p.sal)}, expiring` : `${m1(p.sal)} this season, ${m1(p.next || p.sal)} next${p.opt ? ` (${p.opt} option)` : ''}${p.years > 2 ? `, through ${2025 + p.years}-${String(2026 + p.years).slice(2)}` : ''}`;
-    const pl = (b, a, w) => a.map(g => { const p = b === G.team ? liveRoster(G.team).find(q => g.startsWith(q.name + ' (')) : mcPl(b, g); return p ? `${w} ${esc(p.name)}: ${con(p)}` : '' }).filter(Boolean);
+    // 12/6 Jacob: only what the cards show. Future salaries aren't on the cards, so the Why only names expiring deals
+    const pl = (b, a, w) => a.map(g => { const p = b === G.team ? liveRoster(G.team).find(q => g.startsWith(q.name + ' (')) : mcPl(b, g); return p && (p.years || 1) <= 1 ? `${w} ${esc(p.name)}: ${m1(p.sal)}, expiring (off the books after this season)` : '' }).filter(Boolean);
     const cl = pl(G.team, x.give, 'Out:').concat(pl(x.b, x.get, 'In:'));
-    li.push(`<li><b>Money:</b> payroll ${m1(L0.pay)} → ${m1(L1.pay)}${x.nxt ? `, next season ${x.nxt < 0 ? '−' : '+'}${m1(Math.abs(x.nxt))}` : ''}${cl.length ? `<small>${cl.join('<br>')}</small>` : ''}</li>`);
+    li.push(`<li><b>Money:</b> payroll ${m1(L0.pay)} → ${m1(L1.pay)}${x.nxt && (d.kind === 'exp' || d.kind === 'next') ? `, next season ${x.nxt < 0 ? '−' : '+'}${m1(Math.abs(x.nxt))}` : ''}${cl.length ? `<small>${cl.join('<br>')}</small>` : ''}</li>`);
     const c = mcCba(x); if (c) li.push(`<li><b>CBA:</b> ${esc(c)}</li>`) }
   li.push(`<li><b>The job:</b> ${p1 >= 1 && p0 < 1 ? 'this finishes it ✅' : p1 > p0 ? `gets you ${Math.round(100 * (p1 - p0))}% closer` : p1 >= 1 ? 'already done' : 'no progress'} (${esc(K.goal(d))})</li>`);
   return `<details class="gx-whyd gx-mcwhy"><summary>Why</summary><ul>${li.join('')}${extra || ''}</ul></details>` }
@@ -2161,7 +2187,7 @@ function mcScreen() {
   const opts = (d.mc.tree[path.join(',')] || []).concat([-1]);
   $('#gm').innerHTML = `<div class="gx"><div class="gx-mcg" style="--tc:${col}"><aside class="gx-mcl1">${mcSide(d, path)}</aside><aside class="gx-mcr1" id="gx-mcprev"><p class="gx-sub">Tap “See new lineup” on a trade to see your team after it.</p></aside><div class="gx-mc">
 <div class="gx-mc-h"><span class="gx-logo">${G.team}</span><div><b>${esc(NM[G.team])}</b><small>${d.prac ? '<i class="gx-pracc">🎲 PRACTICE</i>' : dLab(d)} · ${K.ic} ${K.t}</small></div>${STAGE[T.stance] ? `<div class="gx-stg ${T.stance}"><b>${STAGE[T.stance][1]}</b><ul>${STAGE[T.stance][2].map(v => `<li>${v}</li>`).join('')}</ul></div>` : ''}</div>
-<p class="gx-mc-story">${esc(K.story(d, Object.assign({}, T, { pay: d.pay0 })))}</p>
+<p class="gx-mc-story">${(DWHY[d.kind] || [])[d.v || 0] ? esc(DWHY[d.kind][d.v || 0]) + ' ' : ''}${esc(K.story(d, Object.assign({}, T, { pay: d.pay0 })))}</p>
 <div class="gx-mc-goal${st.solved ? ' ok' : ''}">${STAGE[T.stance] ? `<em class="gx-tag ${T.stance} gx-stage">${STAGE[T.stance][0]}</em>` : ''}<span>🎯 Your job</span><b>${st.solved ? '✅ ' : ''}${esc(K.goal(d))}${ti({ tax: 'tax', a2: 'a2', cut: 'match', star: 'req', over: 'dead', sell: 'stepien', up: 'match', bench: 'agg', cons: 'agg', depth: 'roster', exp: 'room', young: 'elig', picks: 'stepien', a1: 'a1', hard: 'hard', roster: 'roster', next: 'room' }[d.kind])}</b><i>${esc(st.now)}</i></div>
 <div class="gx-rulechip">📜 Today's rule: <b>${esc(DLESSON[d.kind][0])}</b><small>Full lesson after round ${DMAX}</small></div>
 <div class="gx-mc-r"><b>Round ${rd + 1} of ${DMAX}</b><span class="gx-dmv">${Array.from({ length: DMAX }, (_, i) => `<i class="${i < rd ? 'on' : ''}"></i>`).join('')}</span><small>Pick one. Grades show at the end.</small></div>
