@@ -360,7 +360,8 @@ const mineOf = r => ({ sur: r.sur, pkv: r.pkv, mon: (r.taxB - r.taxA) + r.cash }
 
 function gmCounter(st) {   // what the other GM asks for on a far off deal: up to 2 changes (your player, your pick, or taking back their bad salary)
   const me = G.team, others = st.teams.filter(t => t !== me);
-  const ok = (s2, r) => legalAll(s2, r) && others.every(t => E.okFor(r, t)), lo = r => Math.min(...others.map(t => r[t].gain.total));
+  const ok = (s2, r) => legalAll(s2, r) && others.every(t => E.okFor(r, t)) && !userBlock(s2, r),   // 12/6: a counter must pass the same rules your own offer would
+    lo = r => Math.min(...others.map(t => r[t].gain.total));
   const opts = cur => { const c = [];
     (E.PL[me] || []).forEach(p => { if (p.dead || (p.elig && p.elig > G.date)) return; const k = E.key('p', me + '~' + p.name); if (!cur.sel[k]) c.push([k, `${p.name}`, 0]) });
     (D.picks[me] || []).filter(q => !q.frozen).forEach(q => { const k = E.key('k', q.id); if (!cur.sel[k]) c.push([k, `your ${shortPick(q.label)}`, 0]) });
@@ -372,20 +373,24 @@ function gmCounter(st) {   // what the other GM asks for on a far off deal: up t
     for (const [k, label] of opts(cur)) { const s2 = E.clone(cur); s2.sel[k] = 1; let r; try { r = E.evaluate(s2) } catch (e) { continue }
       if (ok(s2, r)) { if (!win || r[me].gain.total > win.r[me].gain.total) win = { s2, r, label } }
       else { const sc = lo(r) + (legalAll(s2, r) ? .05 : 0); if (!best || sc > best.sc) best = { s2, r, label, sc } } }
-    if (win) { asks.push(win.label); return win.r[me].gain.total > -.6 ? { st: win.s2, r: win.r, add: asks.join(' and ') } : null }
+    if (win) { asks.push(win.label); return win.r[me].gain.total > -.6 ? { st: win.s2, r: win.r, add: askPhrase(asks) } : null }
     if (!best || best.sc <= lo(E.evaluate(cur))) return null; cur = best.s2; asks.push(best.label);
   }
   return null;
 }
+// 12/6 Jacob: "Add take back Isaac Okoro" isn't English. Adds and take backs read as one sentence
+function askPhrase(L) { const tb = L.filter(x => x.startsWith('take back')), ad = L.filter(x => !x.startsWith('take back')), parts = [];
+  if (ad.length) parts.push('add ' + ad.join(' and ')); tb.forEach(x => parts.push(x)); const t = parts.join(', '); return t[0].toUpperCase() + t.slice(1) }
+const selKey = st => Object.keys(st.sel).sort().join('|');
 function counter(st) {   // smallest add from your picks that gets every other team to yes (fixes the team furthest short first)
   const me = G.team; let cur = E.clone(st); const adds = [];
   for (let round = 0; round < 3; round++) {
     const res = E.evaluate(cur), short = cur.teams.filter(t => t !== me && !E.okFor(res, t)).sort((a, b) => res[a].gain.total - res[b].gain.total);
-    if (!short.length) return adds.length ? { st: cur, r: res, add: adds.join(' and ') } : null;
+    if (!short.length) return adds.length ? { st: cur, r: res, add: askPhrase(adds) } : null;
     if (round === 2) return null;
     const t = short[0], picks = (D.picks[me] || []).filter(p => !p.frozen && !cur.sel[E.key('k', p.id)]).sort((a, b) => a.value - b.value);
     let got = null;
-    for (const p of picks) { const s2 = E.clone(cur); s2.sel[E.key('k', p.id)] = 1; if (s2.teams.length > 2) s2.dest[E.key('k', p.id)] = t; const r2 = E.evaluate(s2); if (legalAll(s2, r2) && E.okFor(r2, t)) { got = { s2, p }; break } }
+    for (const p of picks) { const s2 = E.clone(cur); s2.sel[E.key('k', p.id)] = 1; if (s2.teams.length > 2) s2.dest[E.key('k', p.id)] = t; const r2 = E.evaluate(s2); if (legalAll(s2, r2) && E.okFor(r2, t) && !userBlock(s2, r2)) { got = { s2, p }; break } }
     if (!got) return null;
     cur = got.s2; adds.push(`your ${got.p.label.split(' ·')[0]}${cur.teams.length > 2 ? ` to ${t}` : ''}`);
   }
@@ -516,6 +521,10 @@ async function start(t) {
 .gx-dres-p{margin:4px 0 6px;color:var(--muted)}.gx-dres-p b{color:var(--fg)}.gx-curve{width:100%;height:auto;color:var(--muted);margin-bottom:6px}
 .gx-dres-k{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:13px;margin:8px 0}.gx-dres-k span{color:var(--muted)}
 .gx-best{margin-top:12px;padding:10px 12px;border:1px dashed var(--ln);border-radius:12px}.gx-best summary{cursor:pointer;font-weight:700}
+.gx-drules{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:0 0 14px}@media(max-width:900px){.gx-drules{grid-template-columns:1fr 1fr}}
+.gx-drules>div{padding:12px 14px;border-radius:14px;border:1px solid var(--ln);background:var(--pn);display:flex;flex-direction:column;gap:3px}
+.gx-drules>div.ok{border-color:var(--good)}.gx-drules span{font:800 11px var(--sans);text-transform:uppercase;letter-spacing:.07em;color:var(--o)}
+.gx-drules b{font:800 17px/1.2 var(--sans)}.gx-drules i{font-style:normal;font-size:12.5px;color:var(--muted)}.gx-drules small{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.35}
 .gx-dwarn{margin:8px 0;padding:8px 10px;border-radius:10px;background:var(--bad-bg);color:var(--bad);font-size:13px}
 .gx-dload{max-width:520px;margin:30px auto;text-align:center}
 .gx-blk{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:9px;font-size:11px;font-weight:700;background:rgba(245,166,35,.18);color:#f5a623;vertical-align:middle}
@@ -1241,6 +1250,7 @@ function offer(st) {
   const me = G.team, res = E.evaluate(st), others = st.teams.filter(t => t !== me);
   const dk = JSON.stringify([Object.keys(st.sel).sort(), st.prot, st.swap, st.cash, st.tpe, st.dest, G.date]);
   const mad = others.filter(madAt); if (mad.length) { G.answer = mad.map(t => hangHtml(t, false).replace('hung up.', 'isn\'t taking your calls.')).join(''); render(true); return }
+  const pc = window.__counter; if (pc && pc.st && selKey(pc.st) === selKey(st) && pc.st.teams.join() === st.teams.join()) { window.__counter = null; G.answer = ''; commitTrade(st, `${others.join(' and ')} countered and you made their deal.`); toast(`Deal done: ${describeTrade(st, res)}`, 'good'); return }   // 12/6 Jacob: building their counter yourself must get the same yes
   if (st.theirs && st.theirs === Object.keys(st.sel).sort().join('|')) { G.answer = ''; commitTrade(st, `Accepted ${others.join(' and ')}'s offer.`); toast(`Deal done: ${describeTrade(st, res)}`, 'good'); return }   // their own offer, as is
   const blk = userBlock(st, res); if (blk) { G.answer = blk; render(true); return }   // 12/4 "make it harder": the same realism rules AI deals follow
   const no = others.filter(t => rngf(hashStr(G.seed + t + dk))() >= chance(res[t].gain.total));   // same deal, same day: same answer
@@ -1251,11 +1261,11 @@ function offer(st) {
   if (!far.length && no.every(t => E.okFor(res, t))) { G.answer = `<div class="gx-reply close"><b>${no.map(t => esc(NM[t])).join(' and ')}: "We like it, but we're passing for now."</b><p class="gx-sub">It was a fair deal for them (${no.map(t => `${Math.round(chance(res[t].gain.total) * 100)}% yes chance`).join(', ')}), and this time they said no. Sweeten it a little${DAILY ? '' : ', or try again after you advance a week'}.</p></div>`; render(true); return }
   if (!far.length) {
     const c = counter(st);
-    if (c) { window.__counter = c; G.answer = `<div class="gx-reply close"><b>${no.join(' and ')} counter${no.length > 1 ? '' : 's'}:</b> "Add ${esc(c.add)} and we have a deal."<p class="gx-sub">With it: ${others.map(t => `${t} ${vm(c.r[t].gain.total)}`).join(', ')}, you ${vm(c.r[me].gain.total)} by your goal.</p><div class="gx-row"><button class="gx-btn pri" type="button" data-act="acc">Accept the counter</button><button class="gx-btn ghost" type="button" data-act="dec">Keep working</button></div></div>`; render(true); return }
+    if (c) { window.__counter = c; G.answer = `<div class="gx-reply close"><b>${no.join(' and ')} counter${no.length > 1 ? '' : 's'}:</b> "${esc(c.add)} and we have a deal."<p class="gx-sub">With it: ${others.map(t => `${t} ${vm(c.r[t].gain.total)}`).join(', ')}, you ${vm(c.r[me].gain.total)} by your goal.</p><div class="gx-row"><button class="gx-btn pri" type="button" data-act="acc">Accept the counter</button><button class="gx-btn ghost" type="button" data-act="dec">Keep working</button></div></div>`; render(true); return }
     G.answer = `<div class="gx-reply close"><b>${no.join(' and ')}: "We're close, but not there."</b><p class="gx-sub">No single pick from your side gets it done. Try a better pick or a player.</p></div>`; render(true); return;
   }
   const gc = gmCounter(st);
-  if (gc) { window.__counter = gc; G.answer = `<div class="gx-reply close gx-call"><div class="gx-callh">📞 <b>${far.map(t => esc(NM[t])).join(' and ')} GM is calling</b></div><p>"Not like that. <b>Add ${esc(gc.add)}</b> and we have a deal."</p><ul class="gx-notes2"><li>${others.map(t => `${t}: ${vm(gc.r[t].gain.total)}`).join(' · ')}</li><li>You: ${vm(gc.r[me].gain.total)} by your goal · ${dealWord(gc.r[me].gain.total)}</li></ul><div class="gx-row"><button class="gx-btn pri" type="button" data-act="acc">Accept</button><button class="gx-btn ghost" type="button" data-act="dec">No thanks</button></div><details class="gx-math"><summary>Why they said no</summary>${far.map(t => reasonHtml(res[t], t)).join('')}</details></div>`; render(true); return }
+  if (gc) { window.__counter = gc; G.answer = `<div class="gx-reply close gx-call"><div class="gx-callh">📞 <b>${far.map(t => esc(NM[t])).join(' and ')} GM is calling</b></div><p>"Not like that. <b>${esc(gc.add)}</b> and we have a deal."</p><ul class="gx-notes2"><li>${others.map(t => `${t}: ${vm(gc.r[t].gain.total)}`).join(' · ')}</li><li>You: ${vm(gc.r[me].gain.total)} by your goal · ${dealWord(gc.r[me].gain.total)}</li></ul><div class="gx-row"><button class="gx-btn pri" type="button" data-act="acc">Accept</button><button class="gx-btn ghost" type="button" data-act="dec">No thanks</button></div><details class="gx-math"><summary>Why they said no</summary>${far.map(t => reasonHtml(res[t], t)).join('')}</details></div>`; render(true); return }
   G.answer = far.map(t => `<div class="gx-reply no"><b>${esc(NM[t])}: "No thanks. Nothing close works for us."</b><details class="gx-whyd"><summary>Why</summary>${reasonHtml(res[t], t)}</details><p class="gx-sub">Try a different player, or 🔎 Find deals with them.</p></div>`).join(''); render(true);
 }
 function commitTrade(st, how) {
@@ -1667,7 +1677,7 @@ ${(() => { const got = Object.keys(G.cards || {}); return `<div class="gx-reveal
 function pickScreen() {
   teamTheme(null);
   const by = s => E.TEAMS.filter(t => D.teams[t].stance === s).sort((a, b) => (D.teams[b].w - D.teams[b].l) - (D.teams[a].w - D.teams[a].l));
-  $('#gm').innerHTML = `<div class="gx"><a class="gx-dcta" href="play.html?daily"><span>📅</span><b>Daily challenge #${dailyId()}</b><small>One situation, the same for everyone today. ${DMAX} moves, graded on the spot. About 5 minutes.</small><i>Play ▸</i></a><div class="gx-pick"><h2>Pick your team</h2><p>You take over on ${fmtD(D.asof)} with real rosters, contracts, picks and cap rules, locked in so later data can't change your run. Trade, sign and waive, then play the weeks out to the deadline (${fmtD(D.deadline)}). Every move is final, and you're graded on your team's own goal.</p></div>
+  $('#gm').innerHTML = `<div class="gx"><a class="gx-dcta" href="play.html?daily"><span>📅</span><b>Daily challenge #${dailyId()}</b><small>One situation, the same for everyone today. ${DMAX} moves, graded on the spot. About 5 minutes.</small><i>Play ▸</i></a><div class="gx-pick"><h2>🏀 Deadline Run: pick your team</h2><p>You take over on ${fmtD(D.asof)} with real rosters, contracts, picks and cap rules, locked in so later data can't change your run. Trade, sign and waive, then play the weeks out to the deadline (${fmtD(D.deadline)}). Every move is final, and you're graded on your team's own goal.</p></div>
 ${['Buy', 'Hold', 'Sell'].map(s => `<h4 class="gx-h4">${{ Buy: 'Contenders: win now', Hold: 'In the middle: stay flexible', Sell: 'Rebuilding: build for later' }[s]}</h4><div class="gx-teams big">${by(s).map(t => `<button class="gx-team ${s}" type="button" data-act="take" data-t="${t}"><span class="gx-logo sm">${t}</span><span><b>${esc(NM[t])}</b><small>${D.teams[t].w}-${D.teams[t].l} · ${pc(D.teams[t].title)} title odds</small>${(b => b ? `<small class="gx-star">${badge(b)} ${esc(b.name)}</small>` : '')((E.PL[t] || []).filter(p => !p.dead).sort((a, b) => ov(b) - ov(a))[0])}</span></button>`).join('')}</div>`).join('')}</div>`;
 }
 function newRun() { try { localStorage.removeItem(SKEY); localStorage.removeItem(SNAP); sessionStorage.removeItem('gx-tab') } catch (e) { } location.reload() }
@@ -1680,9 +1690,10 @@ const DAILY_EPOCH = '2026-12-06', DMAX = 3, DBONUS = 10, MOVE_K = ['trade', 'sig
 const localDay = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') };
 const dailyId = () => Math.max(1, days(DAILY_EPOCH, localDay()) + 1);
 const shuf = (a, rnd) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a };
-const dMoves = () => G.events.filter(e => !e.ai && MOVE_K.includes(e.kind)).length;
+const isMove = e => e.kind === 'trade' || e.kind === 'buyout' || (e.kind === 'sign' && e.how !== 'min');   // 12/6 Jacob got stuck at 20 players: waivers and minimum signings are free roster cleanup (their value still counts)
+const dMoves = () => G.events.filter(e => !e.ai && isMove(e)).length;
 const dLeft = () => Math.max(0, DMAX - dMoves());
-function dGuard() { if (!DAILY || G.done) return false; if (dLeft() > 0) return false; toast(`That's all ${DMAX} moves for today. Lock in your grade, or start today's challenge over.`, 'bad'); return true }
+function dGuard() { if (!DAILY || G.done) return false; if (dLeft() > 0) return false; toast(`That's all ${DMAX} moves for today. You can still waive players or sign them to the minimum to fix your roster, then lock in.`, 'bad'); return true }
 function moveVal(e) { if (e.dv != null) return e.dv; const g = E.GW[T0.stance] || E.GW.Hold, m = e.mine || { sur: 0, pkv: 0, mon: 0 }; return (g.sur * m.sur + g.money * m.mon) / E.FIRST_M + g.pick * m.pkv }
 const dScore = (v, solved) => { const b = Math.round(curve(v)); return solved ? Math.min(100, b + DBONUS) : Math.min(55, b) };
 const DKIND = {
@@ -1726,7 +1737,7 @@ function lineScore(d, T, ix, pool) {   // a set of trades from the pool, plus mi
   let v = 0, pay = T.pay, ros = T.roster; const out = new Set();
   for (const i of ix) { const x = pool[i]; if (x.out.some(n => out.has(n))) return null; x.out.forEach(n => out.add(n)); v += x.v; pay += x.dPay; ros += x.ros }
   const fill = Math.max(0, 14 - ros), mx = Math.max(15, T.ros_max || 15), cut = Math.max(0, ros - mx), wc = lineScore.wc || [];
-  if (ix.length + fill + cut > DMAX || cut > wc.length) return null; for (let i = 0; i < cut; i++) v += wc[i];   // over the max: waive the cheapest guys (their pay stays on the cap)
+  if (ix.length > DMAX || cut > wc.length) return null; for (let i = 0; i < cut; i++) v += wc[i];   // over the max: waive the cheapest guys (their pay stays on the cap)
   pay += fill * minHit(); if (T.hard_cap && pay > T.hard_cap + 1e-9) return null;
   const st = dStatus(d, { pay, roster: ros }), solved = d.kind === 'star' ? ix.some(i => pool[i].out.includes(d.star)) : st.solved;
   return { v, solved, fill, cut, score: dScore(v, solved) };
@@ -1759,13 +1770,13 @@ async function startDaily(id) {
     const T = D.teams[c.team], d = Object.assign({ id, day: localDay(), pay0: T.pay }, c); if (c.kind === 'cut') d.amt = [8, 10, 12, 15][Math.floor(rnd() * 4)];
     G = { team: c.team, began: D.asof, date: D.asof, seed: 'daily' + id, events: [], offers: [], results: {}, done: false, daily: d }; T0 = JSON.parse(JSON.stringify(T));
     say(`${NM[c.team]}: checking the market…`);
-    lineScore.wc = liveRoster(c.team).filter(p => p.sal <= 5).map(p => moveVal({ mine: { sur: waiveInfo(p).sur, pkv: 0, mon: 0 } })).sort((a, b) => b - a);
+    lineScore.wc = liveRoster(c.team).map(p => moveVal({ mine: { sur: waiveInfo(p).sur, pkv: 0, mon: 0 } })).sort((a, b) => b - a);
     const pool = await dailyPool(d, s => say(`${NM[c.team]}: ${s}`)), best = bestLine(d, T, pool);
     if (!best.solved || best.score < 75) continue;
     d.best = { score: best.score, v: best.v, fill: best.fill, cut: best.cut || 0, moves: best.ix.map(i => ({ text: pool[i].text, v: pool[i].v })) };
     d.field = botField(d, T, pool, rngf(hashStr('wr-bots-' + id))); pickD = d; break;
   }
-  if (!pickD) { $('#gm').innerHTML = `<div class="gx"><section class="gx-card"><p>No daily today: nothing in the market can fix any of today's situations. Try a full run instead.</p><a class="gx-btn pri" href="play.html">Full run</a></section></div>`; return }
+  if (!pickD) { $('#gm').innerHTML = `<div class="gx"><section class="gx-card"><p>No daily today: nothing in the market can fix any of today's situations. Try a Deadline Run instead.</p><a class="gx-btn pri" href="play.html">🏀 Deadline Run</a></section></div>`; return }
   let locked = false;
   try { const txt = await (await fetch('trade_data.js', { cache: 'no-store' })).text(); localStorage.setItem(SNAP, txt.slice(txt.indexOf('=') + 1).trim().replace(/;$/, '')); locked = true } catch (e) { }
   G.locked = locked; save(); location.reload();
@@ -1787,10 +1798,16 @@ function dailyHome(sc) {
   const line = d.kind === 'tax' ? D.tax : d.kind === 'a2' ? D.a2 : null;
   const help = line && !st.solved ? capHelp(line) : d.kind === 'star' && !st.solved ? `<div class="gx-row"><button class="gx-btn pri" type="button" data-act="dshop" data-n="${esc(d.star)}">🔎 Shop ${esc(d.star)}</button></div>` : '';
   const rmx = Math.max(15, T.ros_max || 15), rfix = T.roster > rmx ? T.roster - rmx : T.roster < 14 ? 14 - T.roster : 0;
-  const rwarn = rfix ? `<p class="gx-dwarn">⚠️ Roster is at ${T.roster}: you need ${T.roster > rmx ? `to waive ${rfix}` : `to sign ${rfix}`} before you can lock in, and each one uses a move${rfix > dLeft() ? `. You only have ${dLeft()} left, so start over or trade for fewer players` : ''}.</p>` : '';
+  const rwarn = rfix ? `<p class="gx-dwarn">⚠️ Roster is at ${T.roster}: ${T.roster > rmx ? `waive ${rfix}` : `sign ${rfix} (the minimum is fine)`} before you lock in. That doesn't use a move, but ${T.roster > rmx ? 'the dead money and the value you give up still count' : 'it still counts toward your value'}.</p>` : '';
+  const plan = { Buy: ['🏆 Win now', 'Title odds and this season\'s wins count most. Picks and future money only count as the price you pay.'], Hold: ['⚖️ Stay flexible', 'This season and the future count about the same. Don\'t overpay either way.'], Sell: ['🌱 Build for later', 'Picks, young players on good contracts and saving money count most. This season\'s wins don\'t count.'] }[T0.stance] || ['', ''];
   return `<div class="gx-dhero"><span class="gx-dk">${K.ic}</span><div><h2>${K.t}</h2><p>${esc(K.story(d, Object.assign({}, T, { pay: d.pay0 })))}</p></div></div>
-<div class="gx-two"><div>${card('The job', `<div class="gx-goal${st.solved ? ' ok' : ''}"><div class="gx-gh"><span>${st.solved ? '✅' : K.ic}</span><b>${esc(K.goal(d))}</b><i>${esc(st.now)}</i></div></div>${rwarn}${help}
-<ul class="gx-notes2"><li>🎯 You have <b>${DMAX} moves</b>: trades, signings, waivers and buyouts all count. No games get played.</li><li>📈 Your score is the value your moves add, judged by your plan (<b>${GOAL_SHORT[T0.stance].toLowerCase()}</b>), on the same 0 to 100 curve as a full run.</li><li>✅ Fixing the problem adds ${DBONUS}. If it isn't fixed, the most you can get is 55.</li><li>🔒 Your roster still has to end at 14 or 15.</li></ul>`)}</div>
+<div class="gx-drules">
+<div class="${st.solved ? 'ok' : ''}"><span>1 · Your job</span><b>${st.solved ? '✅ ' : ''}${esc(K.goal(d))}</b><i>${esc(st.now)}</i><small>Fixing it adds ${DBONUS} points. Not fixed? Your score can't go above 55.</small></div>
+<div><span>2 · Moves</span><b>${dLeft()} of ${DMAX} left</b><i>trades, buyouts, signings above the minimum</i><small>Waivers and minimum signings are free, so you can always fix your roster.</small></div>
+<div><span>3 · Graded on</span><b>${plan[0]}</b><i>your team's plan</i><small>${plan[1]}</small></div>
+<div><span>4 · Before you lock in</span><b>${14}–${rmx} players</b><i>now ${T.roster}</i><small>No games get played. Your score is the value your moves add, on the same 0 to 100 scale as a full run.</small></div>
+</div>
+<div class="gx-two"><div>${card('The job', `<div class="gx-goal${st.solved ? ' ok' : ''}"><div class="gx-gh"><span>${st.solved ? '✅' : K.ic}</span><b>${esc(K.goal(d))}</b><i>${esc(st.now)}</i></div></div>${rwarn}${help}`)}</div>
 <div>${card('Your moves', mv.length ? `<div class="gx-feed">${mv.map(e => `<div class="gx-fi"><span>${vChip(moveVal(e))}</span><p>${esc(e.text)}</p></div>`).join('')}</div><div class="gx-kv"><span>Value so far</span><b class="${v > .005 ? 'pos' : v < -.005 ? 'neg' : ''}">${vBoth(v)}</b></div>` : '<p class="gx-sub">No moves yet. Value is what your side comes out ahead, by your plan, in dollars ($20M is about one 1st).</p>', `<span class="gx-sub">${dMoves()} of ${DMAX}</span>`)}
 ${card('Your team', `<div class="gx-kv"><span>Payroll</span><b>${m1(d.pay0)} → ${m1(T.pay)}</b><span>Status</span><b>${E.status(T.pay)}</b><span>Roster</span><b>${T.roster} of ${Math.max(15, T.ros_max || 15)}</b><span>Title odds</span><b>${pc(sims().all.title1)}</b></div>`)}</div></div>`;
 }
@@ -1806,8 +1823,8 @@ function dailyScreen() {
   const d = G.daily, K = DKIND[d.kind], T = D.teams[G.team], st = dStatus(), mv = G.events.filter(e => !e.ai && MOVE_K.includes(e.kind));
   const v = mv.reduce((a, e) => a + moveVal(e), 0), score = dScore(v, st.solved), L = scoreLetter(score), f = d.field || [], col = TCOL[G.team] ? tLift(G.team) : '#ff8a3d';
   const pct = f.length ? Math.round(100 * (f.filter(x => x < score).length + .5 * f.filter(x => x === score).length) / f.length) : null, bs = d.best ? d.best.score : null;
-  const sq = mv.map(e => { const x = moveVal(e); return x >= .15 ? '🟩' : x >= -.05 ? '🟨' : '🟥' }).join('') || '⬜';
-  const share = `War Room Daily #${d.id} 🏀\n${K.ic} ${K.t}: ${NM[G.team]}\n${score}/100 (${L}) ${st.solved ? '✅ fixed' : '❌ not fixed'} in ${mv.length} move${mv.length === 1 ? '' : 's'}\n${sq}${pct != null ? `\nBetter than ${pct}% of simulated GMs` : ''}\njacob-segal.github.io/war-room/play.html?daily`;
+  const fr = mv.filter(e => !isMove(e)).length, sq = (mv.filter(isMove).map(e => { const x = moveVal(e); return x >= .15 ? '🟩' : x >= -.05 ? '🟨' : '🟥' }).join('') || '⬜') + (fr ? ` ✂️${fr}` : '');
+  const share = `War Room Daily #${d.id} 🏀\n${K.ic} ${K.t}: ${NM[G.team]}\n${score}/100 (${L}) ${st.solved ? '✅ fixed' : '❌ not fixed'} in ${dMoves()} move${dMoves() === 1 ? '' : 's'}\n${sq}${pct != null ? `\nBetter than ${pct}% of simulated GMs` : ''}\njacob-segal.github.io/war-room/play.html?daily`;
   $('#gm').innerHTML = `<div class="gx"><div class="gx-dres" style="--tc:${col}">
 <div class="gx-dres-h"><span class="gx-logo">${G.team}</span><div><b>War Room Daily #${d.id}</b><small>${K.ic} ${K.t} · ${esc(NM[G.team])}</small></div></div>
 <div class="gx-dres-s"><b>${score}</b><i>/100</i><span class="gx-letter g-${L[0]}">${L}</span></div>
@@ -1815,7 +1832,7 @@ ${pct != null ? `<p class="gx-dres-p">Better than <b>${pct}%</b> of 400 simulate
 <div class="gx-dres-k"><span>The job</span><b class="${st.solved ? 'pos' : 'neg'}">${st.solved ? '✅' : '❌'} ${esc(K.goal(d))} · ${esc(st.now)}</b><span>Value added</span><b class="${v > .005 ? 'pos' : v < -.005 ? 'neg' : ''}">${vBoth(v)} → ${Math.round(curve(v))}</b><span>Fix bonus</span><b>${st.solved ? `+${DBONUS}` : 'none (capped at 55)'}</b><span>Payroll</span><b>${m1(d.pay0)} → ${m1(T.pay)}</b></div>
 <h4 class="gx-h4">Your moves</h4>${mv.length ? `<div class="gx-feed">${mv.map(e => `<div class="gx-fi"><span>${vChip(moveVal(e))}</span><p>${esc(e.text)}</p></div>`).join('')}</div>` : '<p class="gx-sub">You stood pat.</p>'}
 ${d.best ? `<details class="gx-best"${score < bs ? '' : ' open'}><summary>🏆 The best line we found: <b>${bs}</b>${score >= bs ? ' · you matched it' : ` · ${bs - score} more than you`}</summary><div class="gx-feed">${d.best.moves.map(m => `<div class="gx-fi"><span>${vChip(m.v)}</span><p>${esc(m.text)}</p></div>`).join('')}${d.best.fill ? `<div class="gx-fi"><span>➕</span><p>Sign ${d.best.fill} free agent${d.best.fill > 1 ? 's' : ''} to the minimum to get back to 14.</p></div>` : ''}${d.best.cut ? `<div class="gx-fi"><span>✂️</span><p>Waive your ${d.best.cut} cheapest player${d.best.cut > 1 ? 's' : ''} to get back under the roster max.</p></div>` : ''}</div><p class="gx-sub">Our search tried every combo of up to ${DMAX} fair offers teams would make for your players today. Your own trades can beat it: it doesn't build deals for other teams' players.</p></details>` : ''}
-<div class="gx-row" style="justify-content:center;gap:10px;margin-top:14px"><button class="gx-btn pri" type="button" data-act="share" data-s="${esc(share)}">📋 Copy result</button><a class="gx-btn" href="play.html">Full run ▸</a></div>
+<div class="gx-row" style="justify-content:center;gap:10px;margin-top:14px"><button class="gx-btn pri" type="button" data-act="share" data-s="${esc(share)}">📋 Copy result</button><a class="gx-btn" href="play.html">🏀 Deadline Run ▸</a></div>
 <p class="gx-sub" style="text-align:center">A new situation every day. Come back tomorrow for #${d.id + 1}.</p></div></div>`;
 }
 
@@ -1873,7 +1890,7 @@ function onClick(ev) {
     rosterOpen = null; save(); render(true); buyoutBox(p, b, pre); return;
   }
   if (act === 'waive') {
-    ev.stopPropagation(); if (dGuard()) return; const p = E.findP(me, a.dataset.n), w = waiveInfo(p);
+    ev.stopPropagation(); const p = E.findP(me, a.dataset.n), w = waiveInfo(p);
     applyWaive(me, p.name);
     G.events.push({ kind: 'waive', name: p.name, date: G.date, text: `Waived ${p.name} (${m1(p.sal)} stays on the cap).`, note: `${f1(w.dNet)} per 100 on paper. Value ${sm(w.sur)}: you still pay him and get nothing back.`, mine: { sur: w.sur, pkv: 0, mon: 0 } });
     rosterOpen = null; save(); render(true); waiveBox(p); return;
@@ -1894,7 +1911,7 @@ function onClick(ev) {
   if (act === 'tog') { const k = a.dataset.k; if (desk.sel[k]) { delete desk.sel[k]; delete desk.prot[k]; delete desk.swap[k]; delete desk.dest[k] } else desk.sel[k] = 1; G.answer = ''; render(true); return }
   if (act === 'drop3') { const t = desk.teams.pop(); Object.keys(desk.sel).forEach(k => { if (k.startsWith('p:' + t + '~') || (k[0] === 'k' && E.PK[k.slice(2)].owner === t)) delete desk.sel[k] }); desk.dest = {}; desk.cashTo = {}; delete desk.cash[t]; render(true); return }
   if (act === 'propose') { offer(desk); return }
-  if (act === 'acc') { const c = window.__counter, no = c.st.teams.filter(t => t !== me); commitTrade(c.st, `${no.join(' and ')} countered (add ${c.add}) and you accepted.`); toast('Deal done.', 'good'); return }
+  if (act === 'acc') { const c = window.__counter, no = c.st.teams.filter(t => t !== me); commitTrade(c.st, `${no.join(' and ')} countered (${c.add[0].toLowerCase() + c.add.slice(1)}) and you accepted.`); toast('Deal done.', 'good'); return }
   if (act === 'dec') { G.answer = ''; render(true); return }
   if (act === 'find') { findPackages(); return }
   if (act === 'fmode') { finderMode = a.dataset.s; finderOut = ''; render(true); return }
@@ -1936,7 +1953,7 @@ function findPackages() {
   }, 20);
 }
 function doSign() {
-  if (dGuard()) return;
+  if (signing && signing.how !== 'min' && dGuard()) return;
   const me = G.team, T = D.teams[me], f = D.fa.find(x => x.name === signing.name), msg = $('#gm-smsg');
   if (signing.how !== 'min' && signing.salary < f.ask - 1e-9) { msg.innerHTML = `<p class="neg">${esc(f.name)} turns it down: he wants ${m1(f.ask)} a year.</p>`; return }
   if (signing.how === 'min' && f.ask > f.full + .01) { msg.innerHTML = `<p class="neg">${esc(f.name)} turns down the minimum: he wants ${m1(f.ask)} a year.</p>`; return }

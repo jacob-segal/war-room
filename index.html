@@ -48,7 +48,7 @@ h1.big span{background:linear-gradient(180deg,#ffb36b,#ff7a1f);-webkit-backgroun
 .st{display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:999px;padding:7px 14px 7px 8px;font:600 13.5px var(--sans)}
 .st i{font-style:normal;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--gold);color:#1a1404;font:800 12px var(--sans)}
 .ar{color:var(--faint)}
-.cta2{display:inline-flex;margin-left:10px;font:800 15px var(--sans);color:var(--fg,#e8edf7);text-decoration:none;padding:14px 24px;border-radius:999px;border:1.5px solid rgba(255,138,61,.6);background:rgba(255,138,61,.08)}.cta2:hover{background:rgba(255,138,61,.16)}
+.ctas{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}.cta.pulse{animation:ctaP 1.6s ease-in-out infinite}@keyframes ctaP{0%,100%{box-shadow:0 12px 34px rgba(255,138,61,.35),0 0 0 0 rgba(255,138,61,.7)}55%{box-shadow:0 12px 34px rgba(255,138,61,.5),0 0 0 12px rgba(255,138,61,0)}}@media(prefers-reduced-motion:reduce){.cta.pulse{animation:none}}
 .cta{display:inline-flex;align-items:center;gap:10px;font:800 17px var(--sans);color:#1b0e04;text-decoration:none;background:linear-gradient(180deg,#ffa760,#f07a2a);padding:15px 30px;border-radius:999px;box-shadow:0 12px 34px rgba(255,138,61,.35),inset 0 1px 0 rgba(255,255,255,.35)}
 .cta:hover{filter:brightness(1.06);transform:translateY(-1px)}
 .small{display:block;margin-top:12px;color:var(--faint);font-size:12.5px}
@@ -89,7 +89,7 @@ footer{max-width:1120px;margin:56px auto 0;padding:18px 20px 40px;display:flex;f
 <p class="tag">Think you can run an NBA front office? Every answer tells you why.</p>
 <p class="lede">Take over any team with real data through the games of Dec 5. Make trades, sign free agents and waive players under the real cap rules, then play the weeks out to the deadline. You're graded on what your team is actually trying to do.</p>
 <div class="steps"><span class="lbl">START HERE</span><span class="st"><i>1</i>Pick your team</span><span class="ar">→</span><span class="st"><i>2</i>Trade, sign, waive</span><span class="ar">→</span><span class="st"><i>3</i>Sim games to the deadline</span><span class="ar">→</span><span class="st"><i>4</i>Get your grade</span></div>
-<a class="cta" href="play.html">Pick a team and play <span aria-hidden="true">→</span></a> <a class="cta2" href="play.html?daily">📅 Today's daily challenge</a>
+<div class="ctas"><a class="cta pulse" href="play.html?daily">📅 Today's daily challenge</a><a class="cta" href="play.html">🏀 Deadline Run <span aria-hidden="true">→</span></a></div>
 <span class="small">Free. Best on a laptop. Your run saves in your browser.</span>
 </section>
 
@@ -113,6 +113,6 @@ footer{max-width:1120px;margin:56px auto 0;padding:18px 20px 40px;display:flex;f
 <div class="w"><h3>Graded by simulation</h3><p>Each grade compares 4,000 simulated seasons with and without your moves: title odds, playoff odds, contract value, picks and money, weighted by your team's goal.</p></div>
 </div></div>
 
-<div class="end"><h2>Your team is on the clock.</h2><a class="cta" href="play.html">Pick a team and play <span aria-hidden="true">→</span></a></div>
+<div class="end"><h2>Your team is on the clock.</h2><div class="ctas"><a class="cta pulse" href="play.html?daily">📅 Today's daily challenge</a><a class="cta" href="play.html">🏀 Deadline Run <span aria-hidden="true">→</span></a></div></div>
 <footer><span>Sources: NBA play by play and box scores through Dec 5, 2026 · Basketball Reference transactions and contracts · Spotrac cap details · free agent list from the NBA.com tracker via <a href="https://databallr.com">databallr</a>. Player impact is my own RAPM model.</span><span>A personal, non-commercial project. Not affiliated with the NBA, its teams or the NBPA. Cap figures, prorating and dead money are approximate.</span></footer>
 </body></html>
