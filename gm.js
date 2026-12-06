@@ -1689,7 +1689,7 @@ function newRun() { try { localStorage.removeItem(SKEY); localStorage.removeItem
 const DAILY_EPOCH = '2026-12-06', DMAX = 3, DBONUS = 10, MOVE_K = ['trade', 'sign', 'waive', 'buyout'];
 const localDay = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') };
 const dLab = d => d.prac ? '🎲 Practice' : `📅 Daily #${d.id}`;   // 12/6 Jacob: practice = a random situation any time, its own save
-const dailyId = () => Math.max(1, days(DAILY_EPOCH, localDay()) + 1);
+const dailyId = (asof = D.asof) => Math.max(1, days(DAILY_EPOCH, asof) + 1);   // 12/6 Jacob: the daily changes when the data does (about 10:30 AM ET), not at midnight, so everyone that day gets the same puzzle
 const shuf = (a, rnd) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a };
 const isMove = e => e.kind === 'trade' || e.kind === 'buyout' || (e.kind === 'sign' && e.how !== 'min');   // 12/6 Jacob got stuck at 20 players: waivers and minimum signings are free roster cleanup (their value still counts)
 const dMoves = () => G.events.filter(e => !e.ai && isMove(e)).length;
@@ -1992,7 +1992,10 @@ function rotSwap(a, b) {
 })();
 document.addEventListener('click', onClick); document.addEventListener('change', onChange); document.addEventListener('toggle', onToggle, true);
 G = load();
-if (DAILY && (!G || !G.daily || (!PRACTICE && G.daily.id !== dailyId()))) { if (localStorage.getItem(SNAP)) { try { localStorage.removeItem(SNAP); localStorage.removeItem(SKEY) } catch (e) { } location.reload(); return } startDaily(PRACTICE ? Math.floor(Math.random() * 1e9) : dailyId()); return }
+if (DAILY && (!G || !G.daily)) { if (localStorage.getItem(SNAP)) { try { localStorage.removeItem(SNAP); localStorage.removeItem(SKEY) } catch (e) { } location.reload(); return } startDaily(PRACTICE ? Math.floor(Math.random() * 1e9) : dailyId()); return }
+if (DAILY && !PRACTICE) fetch('daily.json', { cache: 'no-store' }).then(r => r.json()).then(j => {   // a new daily is out: move to it, unless you're in the middle of this one
+  const n = j && j.asof ? dailyId(j.asof) : 0; let tried = ''; try { tried = sessionStorage.getItem('gx-dnew') } catch (e) { }
+  if (n > G.daily.id && tried !== String(n) && (G.done || !G.events.some(e => !e.ai))) { try { sessionStorage.setItem('gx-dnew', String(n)); localStorage.removeItem(SNAP); localStorage.removeItem(SKEY) } catch (e) { } location.reload() } }).catch(() => { });   // once per new daily, so a slow data file can't loop
 if (!G || !D.teams[G.team]) { try { localStorage.removeItem(SNAP) } catch (e) { } pickScreen(); return }
 T0 = JSON.parse(JSON.stringify(D.teams[G.team]));
 if (G.dir && G.dir !== T0.stance) { T0.hold = true; T0.stance = G.dir; D.teams[G.team].stance = G.dir }   // a middle team that picked a direction is graded (and trades) on it
