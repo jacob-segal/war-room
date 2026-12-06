@@ -2062,7 +2062,7 @@ function mcLuDiff(d, path, i) {   // what an option does to your starting five: 
   return `<small class="gx-mcl">🏀 ${ins.length || outs.length ? ins.concat(outs).join(' · ') : 'Starting five stays the same'}</small>` }
 function mcOpt(d, i, n) {   // one option card
   if (i < 0) return `<button class="gx-mco stay" type="button" data-act="mcpick" data-i="-1"><span class="gx-mcn">${n}</span><span><b>🧘 Stay put</b><small>Keep the team as it is this round.</small></span></button>`;
-  const x = d.pool[i], pz = (b, a) => a.map(g => { const p = b === G.team ? liveRoster(G.team).find(q => g.startsWith(q.name + ' (')) : mcPl(b, g); return p ? g.replace(/ \((\d+)\)$/, ` (${primary(p)}, $1${p.out ? ', 🚑 ' + outWhen(p).toLowerCase() : ''})`) : g });
+  const x = d.pool[i], pz = (b, a) => a.map(g => { const p = b === G.team ? liveRoster(G.team).find(q => g.startsWith(q.name + ' (')) : mcPl(b, g); return p ? g.replace(/ \((\d+)\)$/, ` (${primary(p)}, $1${(p.years || 1) <= 1 ? ', expiring' : ''}${p.out ? ', 🚑 ' + outWhen(p).toLowerCase() : ''})`) : g });
   const give = pz(G.team, x.give), get = pz(x.b, x.get);
   return `<button class="gx-mco" type="button" data-act="mcpick" data-i="${i}"><span class="gx-mcn">${n}</span><span><b>Trade ${esc(give.join(' + '))} to ${esc(city(x.b))}</b><small>You get: ${esc(get.join(' + ') || 'nothing but cap space')}</small><small class="gx-mcp">Payroll ${sm(x.dPay)}</small></span></button>`.replace(/^/, '<div class="gx-mcwrap">') + `<button class="gx-mcpv" type="button" data-act="mcprev" data-i="${i}" aria-label="See your lineup after this trade">See new lineup ▸</button></div>`;
 }
