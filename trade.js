@@ -7,6 +7,7 @@ const TEAMS = Object.keys(D.teams).sort();
 const PL = {}, PK = {};
 function reindex() {   // rebuild the roster and pick lookups from D (GM mode calls this after it moves players and picks)
   Object.keys(PL).forEach(k => delete PL[k]); Object.keys(PK).forEach(k => delete PK[k]);
+  D.players.forEach(p => { if (p.out && p.mpg0 == null) { p.mpg0 = p.mpg; p.mpg = Math.round((p.mpg || 0) * (p.play_frac || 0) * 10) / 10 } });   // 12/6: out long term plays only the share of the season he'll be back for
   D.players.filter(p => !p.dead).forEach(p => { (PL[p.team] = PL[p.team] || []).push(p) });
   Object.values(PL).forEach(a => a.sort((x, y) => y.sal - x.sal));
   Object.entries(D.picks).forEach(([t, a]) => a.forEach(p => PK[p.id] = Object.assign({ owner: t }, p)));

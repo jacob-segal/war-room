@@ -5,7 +5,7 @@
 // and signings with the mid-level, bi-annual exception or cap room.
 (function () {
 const E = window.TE, D = E.D, NM = window.NAMES, $ = s => document.querySelector(s);
-window.__gm = { get tierOf() { return tierOf }, get offer() { return offer }, get bestOffer() { return bestOffer }, get mcBots() { return mcBots }, get mcTree() { return mcTree }, get dRel() { return dRel }, get goodOffer() { return goodOffer }, get patOf() { return patOf }, get sideWorth() { return sideWorth }, get counterOpts() { return counterOpts }, get doCounter() { return doCounter }, get chance() { return chance }, get G() { return G }, get rngf() { return rngf }, get hashStr() { return hashStr }, get runScore() { return runScore }, get scoreOf() { return scoreOf }, get goalList() { return goalList }, get reportCard() { return reportCard }, get dailyPool() { return dailyPool }, get lineScore() { return lineScore }, get bestLine() { return bestLine }, get dailyLab() { return dailyLab }, get dScore() { return dScore }, get scoreLetter() { return scoreLetter }, get advance() { return advance }, setDesk: d => { desk = d } };   // test hook
+window.__gm = { get dailyCands() { return dailyCands }, get dIsDaily() { return dIsDaily }, get pickDaily() { return pickDaily }, get E() { return E }, get D() { return D }, get userBlock() { return userBlock }, get legalAll() { return legalAll }, get tierOf() { return tierOf }, get offer() { return offer }, get bestOffer() { return bestOffer }, get mcBots() { return mcBots }, get mcTree() { return mcTree }, get dRel() { return dRel }, get goodOffer() { return goodOffer }, get patOf() { return patOf }, get sideWorth() { return sideWorth }, get counterOpts() { return counterOpts }, get doCounter() { return doCounter }, get chance() { return chance }, get G() { return G }, get rngf() { return rngf }, get hashStr() { return hashStr }, get runScore() { return runScore }, get scoreOf() { return scoreOf }, get goalList() { return goalList }, get reportCard() { return reportCard }, get dailyPool() { return dailyPool }, get lineScore() { return lineScore }, get bestLine() { return bestLine }, get dailyLab() { return dailyLab }, get dScore() { return dScore }, get scoreLetter() { return scoreLetter }, get advance() { return advance }, setDesk: d => { desk = d } };   // test hook
 const PRACTICE = /[?&]practice\b/.test(location.search), DAILY = PRACTICE || /[?&]daily\b/.test(location.search) || /\/daily(\.html)?$/.test(location.pathname), SKEY = PRACTICE ? 'dsco-gm-prac-v1' : DAILY ? 'dsco-gm-daily-v1' : 'dsco-gm-run-v2', SNAP = PRACTICE ? 'dsco-gm-psnap-v1' : DAILY ? 'dsco-gm-dsnap-v1' : 'dsco-gm-snap-v2', NSIM = 4000, SIGN_MPG = 12, DAY = 864e5;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const m1 = v => '$' + v.toFixed(1) + 'M', sm = v => (v >= 0 ? '+' : '−') + '$' + Math.abs(v).toFixed(1) + 'M';
@@ -21,7 +21,7 @@ const hashStr = s => { let h = 7; for (const c of s) h = Math.imul(h, 31) + c.ch
 // ---------- run state: events are the save; the world is rebuilt by replaying them on the locked data ----------
 let REPLAY = false, G = null, T0 = null, desk = null, DA = {}, DI = {}, simCache = {};
 const START_DATE = D.asof, DEADLINE = D.deadline;
-function save() { try { localStorage.setItem(SKEY, JSON.stringify(G, (k, v) => k === '_opts' ? undefined : v)) } catch (e) { } }
+function save() { try { localStorage.setItem(SKEY, JSON.stringify(G, (k, v) => k === '_opts' || k === '_lc' ? undefined : v)) } catch (e) { } }
 function load() { try { return JSON.parse(localStorage.getItem(SKEY) || 'null') } catch (e) { return null } }
 function bump(delta, t, dNet) { const d = delta[t] || [0, 0]; delta[t] = [d[0] + dNet, Math.sqrt(d[1] * d[1] + 0.25 * dNet * dNet)] }
 function bumpAll(t, dNet, ai) { bump(DA, t, dNet); if (ai) bump(DI, t, dNet); simCache = {} }
@@ -236,7 +236,7 @@ function realDeal(st, res, b, seller) {
 }
 // an offer worth your time: they like it, you come out about even or better, and you get something real back
 // an offer a real GM would actually make (12/4): no cornerstones, at most 3 pieces back, and not a steal for you (over 0.8 of a first)
-function saneOffer(r, b) { const me = G.team, s = r[me].s, n = s.inP.length + s.pkIn.length, core = coreOf(b); return n > 0 && n <= 3 && r[me].gain.total <= 0.8 && !s.inP.some(p => core.has(p.name)) && posCheck(b, r[b].s.inP, r[b].s.outP).ok }
+function saneOffer(r, b) { const me = G.team, s = r[me].s, n = s.inP.length + s.pkIn.length, core = coreOf(b); return n > 0 && n <= 3 && r[me].gain.total <= 0.8 && !s.inP.some(p => core.has(p.name) || p.out) && posCheck(b, r[b].s.inP, r[b].s.outP).ok }
 // 12/4 Jacob "make it harder": your offers now face the rules AI to AI deals do. Before this, a team would hand you its core young
 // player if the value math said yes (bot playtest: 100 on all three plans). Returns a reply to show, or '' if the deal can be considered
 const POS_PAY = 0.5;
@@ -487,7 +487,7 @@ details.gx-db-why summary{cursor:pointer;font-weight:700;font-size:13px;color:va
 .gx-tiphi{outline:2px solid #f08a3c;outline-offset:4px;border-radius:10px}
 .gx-mc{max-width:640px;margin:0 auto}.gx-mc-h{display:flex;gap:12px;align-items:center;margin-bottom:10px}.gx-mc-h b{display:block;font-size:18px}.gx-mc-h small{color:var(--muted)}
 .gx-mc-story{font-size:15px;line-height:1.5;margin:0 0 12px}
-.gx-mc-goal{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:baseline;padding:10px 14px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--l2);border-left:4px solid var(--tc,#ff8a3d);margin:0 0 14px}.gx-mc-goal span{grid-row:span 2;color:var(--muted);font-size:12px;font-weight:700}.gx-mc-goal b{font-size:15px}.gx-mc-goal i{font-style:normal;color:var(--muted);font-size:13px}.gx-mc-goal.ok{border-left-color:var(--good)}.gx-mc-lu{margin:0 0 14px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid var(--l2)}.gx-mc-lu h5{margin:0 0 8px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}.gx-mc-five{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.gx-mc-five>div{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;border-radius:9px;background:rgba(255,255,255,.04);min-width:0;text-align:center}.gx-mc-five>div.weak{background:rgba(255,90,90,.1);outline:1px dashed rgba(255,110,110,.55)}.gx-mc-five small{font-size:11px;font-weight:800;color:var(--muted)}.gx-mc-five b{font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gx-mc-five i{font-style:normal;font-size:10px;color:#ff8f8f;font-weight:700}.gx-mc-bench{margin:8px 0 0;font-size:12.5px;color:var(--muted)}.gx-mc-bench span{font-weight:800;margin-right:6px}.gx-mc-bench em,.gx-mcl em{font-style:normal;opacity:.75;font-size:11.5px}.gx-mco small.gx-mcl{display:block;margin-top:4px;color:var(--ink,#e8e8e8);opacity:.85}.gx-mco .gx-mcl b{display:inline;font-size:inherit;margin:0;font-weight:800}@media(max-width:520px){.gx-mc-five{gap:4px}.gx-mc-five b{font-size:11.5px}}
+.gx-mc-goal{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:baseline;padding:10px 14px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--l2);border-left:4px solid var(--tc,#ff8a3d);margin:0 0 14px}.gx-mc-goal span{grid-row:span 2;color:var(--muted);font-size:12px;font-weight:700}.gx-mc-goal b{font-size:15px}.gx-mc-goal i{font-style:normal;color:var(--muted);font-size:13px}.gx-mc-goal.ok{border-left-color:var(--good)}.gx-mcg{display:grid;grid-template-columns:minmax(0,640px);justify-content:center;gap:22px;align-items:start}.gx-mcl1,.gx-mcr1{display:none}@media(min-width:1180px){.gx-mcg{grid-template-columns:250px minmax(0,640px) 250px}.gx-mcl1,.gx-mcr1{display:block;position:sticky;top:76px;padding:12px;border-radius:14px;background:rgba(255,255,255,.03);border:1px solid var(--l2)}.gx-mcl1{grid-column:1;grid-row:1}.gx-mc{grid-column:2;grid-row:1}.gx-mcr1{grid-column:3;grid-row:1}}@media(min-width:1180px){.gx-mobl{display:none}}.gx-mcg h5{margin:0 0 8px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}.gx-mcg h6{margin:10px 0 6px;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}.gx-mcs{list-style:none;margin:0;padding:0;display:grid;gap:4px}.gx-mcs li{display:grid;grid-template-columns:28px auto 1fr auto;gap:7px;align-items:center;padding:4px 6px;border-radius:8px;background:rgba(255,255,255,.035);font-size:13px}.gx-mcs li small{font-size:10.5px;font-weight:800;color:var(--muted)}.gx-mcs li b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}.gx-mcs li i{font-style:normal;font-size:10px;font-weight:800;padding:1px 5px;border-radius:5px}.gx-mcs li.new{background:rgba(80,200,120,.12)}.gx-mcs li.new i{color:#7fe0a0}.gx-mcs li.weak{outline:1px dashed rgba(255,110,110,.5)}.gx-mcs li.weak i{color:#ff9d9d}.gx-mcgone{margin:8px 0;font-size:12.5px;color:#ff9d9d}.gx-mcwrap{position:relative}.gx-mcwrap .gx-mco{width:100%;padding-bottom:34px}.gx-mcpv{position:absolute;right:10px;bottom:9px;border:1px solid var(--l2);background:rgba(255,255,255,.06);color:inherit;border-radius:8px;font-size:12px;padding:3px 9px;cursor:pointer}.gx-mcpv.on{background:var(--tc,#ff8a3d);color:#111;border-color:transparent}.gx-mcin{margin:6px 0 4px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--l2)}.gx-outt{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;background:rgba(255,90,90,.14);color:#ff9d9d;font-size:11px;font-weight:700;white-space:nowrap}.gx-ovr.out{opacity:.45;filter:grayscale(1)}.gx-mc-lu{margin:0 0 14px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid var(--l2)}.gx-mc-lu h5{margin:0 0 8px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}.gx-mc-five{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.gx-mc-five>div{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;border-radius:9px;background:rgba(255,255,255,.04);min-width:0;text-align:center}.gx-mc-five>div.weak{background:rgba(255,90,90,.1);outline:1px dashed rgba(255,110,110,.55)}.gx-mc-five small{font-size:11px;font-weight:800;color:var(--muted)}.gx-mc-five b{font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gx-mc-five i{font-style:normal;font-size:10px;color:#ff8f8f;font-weight:700}.gx-mc-bench{margin:8px 0 0;font-size:12.5px;color:var(--muted)}.gx-mc-bench span{font-weight:800;margin-right:6px}.gx-mc-bench em,.gx-mcl em{font-style:normal;opacity:.75;font-size:11.5px}.gx-mco small.gx-mcl{display:block;margin-top:4px;color:var(--ink,#e8e8e8);opacity:.85}.gx-mco .gx-mcl b{display:inline;font-size:inherit;margin:0;font-weight:800}@media(max-width:520px){.gx-mc-five{gap:4px}.gx-mc-five b{font-size:11.5px}}
 .gx-mc-r{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:4px 0 10px}.gx-mc-r b{font-size:16px}.gx-mc-r small{color:var(--muted);margin-left:auto}
 .gx-mc-os{display:grid;gap:10px}
 .gx-mco{display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;padding:14px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--fg);font:inherit;cursor:pointer;transition:transform .08s,border-color .15s,background .15s}
@@ -647,7 +647,9 @@ const chance = v => 1 / (1 + Math.exp(-(v + 0.08) / 0.1));   // yes chance from 
 const OVR = imp => Math.max(50, Math.min(99, Math.round(75 + 3 * (imp || 0))));   // impact per 100 on a familiar scale: 0 (average) = 75, +5 = 90
 const ovrCls = o => o >= 86 ? 'e' : o >= 80 ? 'g' : o >= 73 ? 'm' : 'l';
 const ov = p => p.ovr != null ? p.ovr : OVR(p.imp);   // overall: how good he is, from box score production (build_ovr.py), ranked on a 0 to 99 scale
-const badge = p => { const o = ov(p); return `<span class="gx-ovr ${ovrCls(o)}" title="Overall ${o}: how good he is, from his production (scoring, efficiency, box score plus/minus) ranked against every player">${o}</span>` };
+const outWhen = p => !p.out ? '' : p.out === 'away' ? 'Stepped away' : p.out === 'season' || p.out > '2027-04-11' ? 'Out for season' : `Out until ${fmtD(p.out)}`;
+const outTag = p => p.out ? `<span class="gx-outt" title="${esc(outWhen(p))}${p.out_why ? ': ' + esc(p.out_why) : ''}. Valued by the games he'll actually play.">🚑 ${esc(outWhen(p))}</span>` : '';
+const badge = p => { const o = ov(p); return `<span class="gx-ovr ${ovrCls(o)}${p.out ? ' out' : ''}" title="Overall ${o}: how good he is, from his production (scoring, efficiency, box score plus/minus) ranked against every player">${o}</span>` };
 // need tags (Jacob 12/4): which of YOUR team's 3 weak spots a player is good at (top quarter of the league), shown under his name
 const NEEDW = { 'Shot quality': ['🎯', 'Good looks'], 'Shot making': ['🔥', 'Shot making'], 'Shot quality allowed': ['🛡️', 'Shot defense'], 'Three point volume': ['🏹', '3pt volume'], 'Turnovers': ['🤲', 'Low turnovers'], 'Offensive rebounding': ['🔁', 'Off. boards'], 'Defensive rebounding': ['🧱', 'Def. boards'], 'Getting to the line': ['🎟️', 'Gets to the line'], 'Fouling': ['🧊', 'Doesn\'t foul'], 'Forcing turnovers': ['🖐️', 'Forces turnovers'] };
 const needTags = p => { if (!G || !p || p.team === G.team || !p.skills) return ''; const nd = (D.teams[G.team].needs || []).filter(n => (p.skills[n.need] ?? 0) >= .75);
@@ -1219,7 +1221,7 @@ function assetList(t) {
   const fitT = t === G.team ? desk.teams.find(x => x !== t) : G.team;   // their players: fit for you; yours: fit for them
   const coreS = new Set();   // 12/5 Jacob: no core flag; core players just cost more (see E.coreCost)
   return tabs + `<div class="gx-asort">${segHtml(SORTS, aSort, 'asort')}</div>` + sortBy(ps, aSort, fitT).map(p => { const k = E.key('p', t + '~' + p.name), lock = p.elig && p.elig > st.date, isCore = t !== G.team && coreS.has(p.name);
-    return row(k, `${badge(p)}<span class="gx-an"><b>${esc(p.name)}${fire(p)}</b>${needTags(p)}<small>${primary(p)} · ${m1(p.sal)} ${thru(p)}${p.kick ? ` · <span class="gx-nw">💰 ${p.kick}% kicker</span>` : ''}${lock ? ` · locked until ${fmtD(p.elig)}` : p.box && !isCore ? ` · ${p.box.ppg} pts, ${p.box.rpg} reb, ${p.box.apg} ast` : ''}${aSort === 'fit' ? ` · fit ${Math.round(fitOf(p, fitT) * 100)}` : ''}</small></span>`, lock) }).join('');
+    return row(k, `${badge(p)}<span class="gx-an"><b>${esc(p.name)}${fire(p)}</b>${outTag(p)}${needTags(p)}<small>${primary(p)} · ${m1(p.sal)} ${thru(p)}${p.kick ? ` · <span class="gx-nw">💰 ${p.kick}% kicker</span>` : ''}${lock ? ` · locked until ${fmtD(p.elig)}` : p.box && !isCore ? ` · ${p.box.ppg} pts, ${p.box.rpg} reb, ${p.box.apg} ast` : ''}${aSort === 'fit' ? ` · fit ${Math.round(fitOf(p, fitT) * 100)}` : ''}</small></span>`, lock) }).join('');
 }
 function trayItems(res, t) {   // what team t receives
   const s = res[t].s, three = desk.teams.length > 2;
@@ -1609,7 +1611,7 @@ function statsTab() {
     ps.sort((a, b) => (val[k] || val.ovr)(b) - (val[k] || val.ovr)(a));
     const shown = v === 'mine' ? ps : ps.slice(0, 150);
     const filt = v === 'league' ? `<select class="gx-dest" id="gm-stteam"><option value="">All teams</option>${E.TEAMS.map(t => `<option value="${t}"${stTeam === t ? ' selected' : ''}>${t} · ${esc(NM[t])}</option>`).join('')}</select>` : '';
-    body = `${filt}<div class="gx-tw gx-stw"><table class="gx-t gx-stt"><thead><tr>${th('ovr', 'Ovr', 'l')}<th class="l">Player</th>${v === 'league' ? '<th class="l">Tm</th>' : ''}${th('age', 'Age', 'r hide-xs')}${th('gp', 'GP', 'r hide-xs', 'Games played')}${th('mpg', 'MIN')}${th('ppg', 'PTS')}${th('rpg', 'REB')}${th('apg', 'AST')}${th('spg', 'STL', 'r hide-s')}${th('bpg', 'BLK', 'r hide-s')}${th('tpm', '3PM', 'r hide-s', 'Threes made per game')}${th('tpp', '3P%', 'r hide-s')}${th('ts', 'TS%', 'r', 'True shooting: points per shot, counting threes and free throws')}${th('imp', 'Impact', 'r', 'Points per 100 possessions his team is better with him on the floor (RAPM)')}${th('fit', 'Fit', 'r hide-s', 'How well he covers your team weak spots')}${th('xc', 'Value ÷ $', 'r', 'Production divided by cost: 2.0x means he produces like a player paid twice his salary')}${th('sal', 'Salary')}</tr></thead><tbody>${shown.map(p => { const b = p.box || {}; return `<tr class="${p.team === me && v === 'league' ? 'me' : ''}"><td>${badge(p)}</td><td class="l"><b>${esc(p.name)}</b>${fire(p)}${needTags(p)}</td>${v === 'league' ? `<td class="l">${p.team}</td>` : ''}<td class="r hide-xs">${p.age ? Math.floor(p.age) : '·'}</td><td class="r hide-xs">${b.gp ?? '·'}</td><td class="r">${n1(b.mpg)}</td><td class="r">${n1(b.ppg)}</td><td class="r">${n1(b.rpg)}</td><td class="r">${n1(b.apg)}</td><td class="r hide-s">${n1(b.spg)}</td><td class="r hide-s">${n1(b.bpg)}</td><td class="r hide-s">${n1(b.tpm)}</td><td class="r hide-s">${pc(b.tpp)}</td><td class="r">${pc(b.ts)}</td><td class="r ${p.imp >= 0 ? 'pos' : 'neg'}">${p.imp >= 0 ? '+' : ''}${n1(p.imp)}</td><td class="r hide-s">${Math.round(fitOf(p, me) * 100)}</td><td class="r ${xCost(p) >= 1.5 ? 'pos' : xCost(p) < .8 ? 'neg' : ''}">${xCost(p).toFixed(1)}x</td><td class="r">${m1(p.sal)}</td></tr>` }).join('')}</tbody></table></div>${v === 'league' && ps.length > 150 ? `<p class="gx-sub">Showing the top 150 of ${ps.length}. Pick a team to see everyone on it.</p>` : ''}`;
+    body = `${filt}<div class="gx-tw gx-stw"><table class="gx-t gx-stt"><thead><tr>${th('ovr', 'Ovr', 'l')}<th class="l">Player</th>${v === 'league' ? '<th class="l">Tm</th>' : ''}${th('age', 'Age', 'r hide-xs')}${th('gp', 'GP', 'r hide-xs', 'Games played')}${th('mpg', 'MIN')}${th('ppg', 'PTS')}${th('rpg', 'REB')}${th('apg', 'AST')}${th('spg', 'STL', 'r hide-s')}${th('bpg', 'BLK', 'r hide-s')}${th('tpm', '3PM', 'r hide-s', 'Threes made per game')}${th('tpp', '3P%', 'r hide-s')}${th('ts', 'TS%', 'r', 'True shooting: points per shot, counting threes and free throws')}${th('imp', 'Impact', 'r', 'Points per 100 possessions his team is better with him on the floor (RAPM)')}${th('fit', 'Fit', 'r hide-s', 'How well he covers your team weak spots')}${th('xc', 'Value ÷ $', 'r', 'Production divided by cost: 2.0x means he produces like a player paid twice his salary')}${th('sal', 'Salary')}</tr></thead><tbody>${shown.map(p => { const b = p.box || {}; return `<tr class="${p.team === me && v === 'league' ? 'me' : ''}"><td>${badge(p)}</td><td class="l"><b>${esc(p.name)}</b>${fire(p)}${outTag(p)}${needTags(p)}</td>${v === 'league' ? `<td class="l">${p.team}</td>` : ''}<td class="r hide-xs">${p.age ? Math.floor(p.age) : '·'}</td><td class="r hide-xs">${b.gp ?? '·'}</td><td class="r">${n1(b.mpg)}</td><td class="r">${n1(b.ppg)}</td><td class="r">${n1(b.rpg)}</td><td class="r">${n1(b.apg)}</td><td class="r hide-s">${n1(b.spg)}</td><td class="r hide-s">${n1(b.bpg)}</td><td class="r hide-s">${n1(b.tpm)}</td><td class="r hide-s">${pc(b.tpp)}</td><td class="r">${pc(b.ts)}</td><td class="r ${p.imp >= 0 ? 'pos' : 'neg'}">${p.imp >= 0 ? '+' : ''}${n1(p.imp)}</td><td class="r hide-s">${Math.round(fitOf(p, me) * 100)}</td><td class="r ${xCost(p) >= 1.5 ? 'pos' : xCost(p) < .8 ? 'neg' : ''}">${xCost(p).toFixed(1)}x</td><td class="r">${m1(p.sal)}</td></tr>` }).join('')}</tbody></table></div>${v === 'league' && ps.length > 150 ? `<p class="gx-sub">Showing the top 150 of ${ps.length}. Pick a team to see everyone on it.</p>` : ''}`;
     notes = ['<b>Ovr</b>: how good he is, on a 0 to 99 scale. Career baseline, nudged by this season.', '🔥: his last 5 games (or 10) are well above his season averages. Hover or tap it for the numbers.', '<b>TS%</b>: true shooting, points per shot counting threes and free throws. League average is about 57%.', '<b>Impact</b>: how much better his team plays with him on the floor, per 100 possessions (RAPM). This is what trades run on.', '<b>Fit</b>: how well he covers your team weak spots, 0 to 100.', '<b>Value ÷ $</b>: production divided by cost, how front offices size up a contract. Over 1.0x is a good deal for the team.', 'Stats are per game, this season (last season for players who haven\'t played yet).', 'Click any column header to sort.'];
   }
   return card('Stats', `<div class="gx-row" style="margin:0 0 10px">${seg}</div>${body}<ul class="gx-why gx-notes">${notes.map(x => `<li>${x}</li>`).join('')}</ul>`);
@@ -1809,21 +1811,30 @@ const DKIND = {
   tax: { ic: '💸', t: 'Tax trouble', story: (d, T) => `The owner just saw the luxury tax bill. You're ${m1(T.pay - D.tax)} over the tax line, and he wants you under it today, without giving away the team.`, goal: () => `Get under the tax (${m1(D.tax)})` },
   a2: { ic: '⛔', t: 'Apron trap', story: (d, T) => `You're ${m1(T.pay - D.a2)} over the 2nd apron. Up there you can't combine salaries or send cash, and your future picks start to freeze. Get under it today.`, goal: () => `Get under the 2nd apron (${m1(D.a2)})` },
   cut: { ic: '✂️', t: 'Budget cut', story: d => `Ownership wants ${m1(d.amt)} off the payroll today. Find the money without selling low.`, goal: d => `Cut ${m1(d.amt)} of payroll` },
-  star: { ic: '📣', t: 'Trade request', story: d => `${d.star} just asked for a trade, and it leaked. Get the best deal you can for him today.`, goal: d => `Trade ${d.star}` } };
+  star: { ic: '📣', t: 'Trade request', story: d => `${d.star} just asked for a trade, and it leaked. Get the best deal you can for him today.`, goal: d => `Trade ${d.star}` },
+  up: { ic: '📈', t: 'Lineup upgrade', story: d => `Your weakest starter is ${d.who} at ${d.slot} (${d.low} overall). The coach wants a better starting five, today, without gutting the bench.`, goal: d => `Get your lowest starter to ${d.low + 3}+` } };
 // 12/6 Jacob: every daily teaches one CBA rule, explained on the results screen
 const DLESSON = {
   tax: ['Luxury tax', `Every $1 of payroll over the tax line (${m1(D.tax || 0)}) costs $1.50 or more in tax, and teams that pay it year after year pay even more. That's why owners push to get under it, even if it costs a little talent.`],
   a2: ['2nd apron', `Over the 2nd apron (${m1(D.a2 || 0)}) a team can't combine salaries in a trade, can't send cash, and its 1st round pick 7 years out gets frozen. Getting under it opens all of that back up.`],
   cut: ['Salary matching and dead money', 'Over the cap, the salary you take back in a trade has to roughly match what you send. Waived players still count on your books (dead money), so trading salary away is usually cleaner than cutting it.'],
+  up: ['Salary matching', 'Over the cap, a team has to send out salary close to what it takes in. That is why upgrading a starter usually costs a rotation player\'s contract plus a sweetener, not just a pick.'],
   star: ['Trade requests and salary matching', 'A star who wants out loses you leverage, since everyone knows you have to move him. Teams over the cap also have to send back salary close to what they take in, so a star trade usually brings back several contracts, not just picks.'] };
+// 12/6 Jacob: "there needs to be a ton" of situations, and practice must never hand you the daily. Candidates now: up to 3 trade
+// requests a team (80+ overall), a budget cut for every team not over the tax, tax and apron trouble, and a lineup upgrade for teams with
+// a starter under 80. Each one is split for good by a hash of its key: about a third are daily only, the rest practice only.
+const dKey = c => `${c.kind}:${c.team}:${c.star || ''}`;
+const dIsDaily = c => hashStr('wr-split-' + dKey(c)) % 3 === 0;
 function dailyCands() {
   const out = [];
   E.TEAMS.forEach(t => { const T = D.teams[t]; if (T.roster < 14 || T.roster > Math.max(15, T.ros_max || 15)) return;
     if (T.pay > D.a2 && T.pay - D.a2 < 20) out.push({ kind: 'a2', team: t });
     else if (T.pay > D.tax + 1 && T.pay - D.tax < 25) out.push({ kind: 'tax', team: t });
-    if (T.stance === 'Sell' && T.pay < D.tax) out.push({ kind: 'cut', team: t });
-    const star = (E.PL[t] || []).filter(p => !p.dead && !(p.elig && p.elig > D.asof) && ov(p) >= 82 && p.sal >= 10).sort((a, b) => (b.value || 0) - (a.value || 0))[0];
-    if (star && T.stance !== 'Buy') out.push({ kind: 'star', team: t, star: star.name }) });
+    if (T.pay < D.tax && T.stance !== 'Buy') out.push({ kind: 'cut', team: t, amt: [6, 8, 10, 12, 15][hashStr('wr-amt-' + t) % 5] });
+    (E.PL[t] || []).filter(p => !p.dead && !p.out && !(p.elig && p.elig > D.asof) && ov(p) >= 80 && p.sal >= 10).sort((a, b) => (b.value || 0) - (a.value || 0)).slice(0, 3)
+      .forEach(p => out.push({ kind: 'star', team: t, star: p.name }));
+    const f = bestFive(liveRoster(t)).st; if (f.length === 5) { const lo = f.reduce((m, p, i) => ov(p) < ov(f[m]) ? i : m, 0);
+      if (ov(f[lo]) < 80) out.push({ kind: 'up', team: t, slot: SLOTS[lo], who: f[lo].name, low: ov(f[lo]) }) } });
   return out;
 }
 function dStatus(d, T) {
@@ -1842,7 +1853,8 @@ async function dailyPool(d, say) {   // every fair offer for your players that a
     for (const b of E.TEAMS.filter(t => t !== me)) { let ds = []; try { ds = E.findDeals(b, p, true, true) } catch (e) { }
       for (const x of ds) { const st = E.clone(x.st); st.date = D.asof; st.cashTo = {}; let r; try { r = E.evaluate(st) } catch (e) { continue }
         if (!legalAll(st, r) || !E.okFor(r, b) || userBlock(st, r)) continue;
-        const s = r[me].s; mine.push({ b, v: r[me].gain.total, out: s.outP.map(q => q.name), dPay: r[me].after - T.pay, ros: r[me].ros - T.roster, text: describeTrade(st, r),
+        const s = r[me].s; if (!s.inP.length && !s.pkIn.length && !(s.cashIn > 0)) continue; if (s.inP.some(q => q.out)) continue;   // 12/6 Jacob (Cam Johnson to Memphis for nothing): every team gets something, you included
+        mine.push({ b, v: r[me].gain.total, out: s.outP.map(q => q.name), dPay: r[me].after - T.pay, ros: r[me].ros - T.roster, text: describeTrade(st, r),
           give: s.outP.map(q => `${q.name} (${ov(q)})`).concat(s.pkOut.map(e => shortPick(e.label.split(' ·')[0]))), get: s.inP.map(q => `${q.name} (${ov(q)})`).concat(s.pkIn.map(e => shortPick(e.label.split(' ·')[0]))) }) } }
     mine.sort((a, b) => b.v - a.v); const keep = mine.slice(0, 6); mine.slice().sort((a, b) => a.dPay - b.dPay).slice(0, 3).forEach(x => { if (!keep.includes(x)) keep.push(x) });
     pool.push(...keep);
@@ -1855,8 +1867,10 @@ function lineScore(d, T, ix, pool) {   // a set of trades from the pool, plus mi
   const fill = Math.max(0, 14 - ros), mx = Math.max(15, T.ros_max || 15), cut = Math.max(0, ros - mx), wc = lineScore.wc || [];
   if (ix.length > DMAX || cut > wc.length) return null; for (let i = 0; i < cut; i++) v += wc[i];   // over the max: waive the cheapest guys (their pay stays on the cap)
   pay += fill * minHit(); if (T.hard_cap && pay > T.hard_cap + 1e-9) return null;
-  const st = dStatus(d, { pay, roster: ros }), solved = d.kind === 'star' ? ix.some(i => pool[i].out.includes(d.star)) : st.solved;
-  return { v, solved, fill, cut, pay, ros: ros + fill - cut, score: dScore(v, solved) };
+  let low = null; if (d.kind === 'up') { const k = ix.slice().sort((a, b) => a - b).join(','), C = (d._lc = d._lc || {}); if (!(k in C)) { let ps = liveRoster(d.team).slice();
+      ix.forEach(i => { const x = pool[i], o = new Set(x.out); ps = ps.filter(p => !o.has(p.name)).concat(x.get.map(g => mcPl(x.b, g)).filter(Boolean)) }); const f = bestFive(ps).st; C[k] = f.length === 5 ? Math.min(...f.map(ov)) : 0 } low = C[k] }
+  const st = d.kind === 'up' ? { solved: low >= d.low + 3 } : dStatus(d, { pay, roster: ros }), solved = d.kind === 'star' ? ix.some(i => pool[i].out.includes(d.star)) : st.solved;
+  return { v, solved, fill, cut, pay, ros: ros + fill - cut, low, score: dScore(v, solved) };
 }
 function bestLine(d, T, pool) {
   let best = { score: dScore(0, false), ix: [], v: 0, solved: false, fill: 0 }; const n = pool.length;
@@ -1877,7 +1891,7 @@ function botField(d, T, pool, rnd) {   // 400 simulated GMs: some stand pat, mos
 }
 async function pickDaily(tries, id, rnd, say) {   // the first situation our search can fix well; sets G and T0 to it
   for (const c of tries) {
-    const T = D.teams[c.team], d = Object.assign({ id, day: localDay(), pay0: T.pay, prac: PRACTICE }, c); if (c.kind === 'cut') d.amt = [8, 10, 12, 15][Math.floor(rnd() * 4)];
+    const T = D.teams[c.team], d = Object.assign({ id, day: localDay(), pay0: T.pay, prac: PRACTICE }, c); if (c.kind === 'cut' && !d.amt) d.amt = [8, 10, 12, 15][Math.floor(rnd() * 4)];
     G = { team: c.team, began: D.asof, date: D.asof, seed: 'daily' + id, events: [], offers: [], results: {}, done: false, daily: d }; T0 = JSON.parse(JSON.stringify(T));
     say(`${NM[c.team]}: checking the market…`);
     lineScore.wc = liveRoster(c.team).map(p => moveVal({ mine: { sur: waiveInfo(p).sur, pkv: 0, mon: 0 } })).sort((a, b) => b - a);
@@ -1890,10 +1904,14 @@ async function pickDaily(tries, id, rnd, say) {   // the first situation our sea
   }
   return null;
 }
-function dailyTries(id) { const rnd = rngf(hashStr('wr-daily-' + id)), by = {}; dailyCands().forEach(c => (by[c.kind] = by[c.kind] || []).push(c));
-  const ks = shuf(Object.keys(by).sort(), rnd), lists = ks.map(k => shuf(by[k], rnd)), tries = [];
-  for (let i = 0; tries.length < 5 && lists.some(l => l[i]); i++) lists.forEach(l => { if (l[i] && tries.length < 5) tries.push(l[i]) });
-  return { tries, rnd } }
+function dailyTries(id) { const rnd = rngf(hashStr('wr-daily-' + id)), all = dailyCands();
+  if (!PRACTICE) {   // the daily walks a fixed shuffled order of the daily-only set, so nothing repeats until the whole set has been used
+    const L = shuf(all.filter(dIsDaily).sort((a, b) => dKey(a) < dKey(b) ? -1 : 1), rngf(hashStr('wr-rot'))), n = L.length || 1;
+    return { tries: Array.from({ length: Math.min(6, L.length) }, (_, i) => L[(id * 5 + i) % n]), rnd } }
+  let seen = []; try { seen = JSON.parse(localStorage.getItem('dsco-gm-pseen') || '[]') } catch (e) { }
+  let P = all.filter(c => !dIsDaily(c)); const fresh = P.filter(c => !seen.includes(dKey(c)));
+  if (fresh.length < 3) { seen = []; try { localStorage.setItem('dsco-gm-pseen', '[]') } catch (e) { } } else P = fresh;   // seen them all: start over
+  return { tries: shuf(P, rnd).slice(0, 8), rnd } }
 async function dailyLab(id) { const g0 = G, t0 = T0; try { const { tries, rnd } = dailyTries(id); return await pickDaily(tries, id, rnd, () => { }) } finally { G = g0; T0 = t0 } }   // test hook: build a situation without starting it
 async function startDaily(id) {
   $('#gm').innerHTML = `<div class="gx"><section class="gx-card gx-dload"><h2>${PRACTICE ? '🎲 War Room practice' : `📅 War Room Daily #${id}`}</h2><p id="gm-dl">Setting up ${PRACTICE ? 'a random' : 'today\'s'} situation…</p></section></div>`;
@@ -1903,6 +1921,7 @@ async function startDaily(id) {
   if (!pickD) { $('#gm').innerHTML = `<div class="gx"><section class="gx-card"><p>No daily today: nothing in the market can fix any of today's situations. Try a Deadline Run instead.</p><a class="gx-btn pri" href="play.html">🏀 Deadline Run</a></section></div>`; return }
   let locked = false;
   try { const txt = await (await fetch('trade_data.js', { cache: 'no-store' })).text(); localStorage.setItem(SNAP, txt.slice(txt.indexOf('=') + 1).trim().replace(/;$/, '')); locked = true } catch (e) { }
+  if (PRACTICE) try { const sn = JSON.parse(localStorage.getItem('dsco-gm-pseen') || '[]'); sn.push(dKey(pickD)); localStorage.setItem('dsco-gm-pseen', JSON.stringify(sn.slice(-500))) } catch (e) { }
   G.locked = locked; save(); location.reload();
 }
 // ---------- 12/6 multiple choice daily (Jacob + friends: "make the daily simple"). 3 rounds, 4 options a round, one always "Stay put".
@@ -1942,7 +1961,7 @@ const mcPl = (b, str) => { const n = String(str).replace(/ \([^)]*\)$/, ''); ret
 function mcRoster(d, path) { let ps = liveRoster(G.team).slice();
   mcIx(path).forEach(i => { const x = d.pool[i], out = new Set(x.out); ps = ps.filter(p => !out.has(p.name)).concat(x.get.map(g => mcPl(x.b, g)).filter(Boolean)) }); return ps }
 function bestFive(ps) {
-  const pool = ps.filter(p => !p.dead).sort((a, b) => (b.mpg || 0) - (a.mpg || 0)).slice(0, 10); let best = null;
+  const pool = ps.filter(p => !p.dead && !p.out).sort((a, b) => (b.mpg || 0) - (a.mpg || 0)).slice(0, 10); let best = null;
   const go = (i, picked, sc) => { if (i === 5) { if (!best || sc > best.sc) best = { sc, picked: picked.slice() }; return }
     pool.forEach(p => { if (picked.includes(p)) return; const dd = slotDist(p, i + 1); picked.push(p); go(i + 1, picked, sc + 2 * ov(p) + .5 * (p.mpg || 0) - (dd <= 1 ? 12 * dd : 200 + 40 * dd)); picked.pop() }) };
   go(0, [], 0); const st = best ? best.picked : [];
@@ -1953,33 +1972,43 @@ function mcLineup(d, path, title) { const { st, bench } = bestFive(mcRoster(d, p
   const weak = st.map((p, i) => ov(p) < 73 || slotDist(p, i + 1) > 1);
   return `<div class="gx-mc-lu"><h5>${title}</h5><div class="gx-mc-five">${st.map((p, i) => `<div class="${weak[i] ? 'weak' : ''}"><small>${SLOTS[i]}</small>${badge(p)}<b>${lnm(p)}</b>${weak[i] ? '<i>weak spot</i>' : ''}</div>`).join('')}</div>
 <p class="gx-mc-bench"><span>Bench</span>${bench.map(p => `${lnm(p)} <em>${primary(p)} ${ov(p)}</em>`).join(' · ') || 'nobody'}</p></div>` }
+// 12/6 Jacob: current team in the left margin, tap 👀 on an option to see the team after it in the right margin (stacked on phones)
+function mcSide(d, path, i) {
+  const now = bestFive(mcRoster(d, path)), aft = i == null ? null : bestFive(mcRoster(d, path.concat([i]))), T = aft || now, was = new Set([...now.st, ...now.bench].map(p => p.name));
+  const row = (p, sl, weak) => `<li class="${weak ? 'weak' : ''}${aft && !was.has(p.name) ? ' new' : ''}"><small>${sl}</small>${badge(p)}<b>${esc(p.name)}</b>${aft && !was.has(p.name) ? '<i>new</i>' : weak ? '<i>weak</i>' : ''}</li>`;
+  const gone = aft ? d.pool[i].out : [];
+  return `<h5>${aft ? '👀 After this trade' : path.length ? 'Your team now' : 'Your team'}</h5><ol class="gx-mcs">${T.st.map((p, k) => row(p, SLOTS[k], ov(p) < 73 || slotDist(p, k + 1) > 1)).join('')}</ol>
+<h6>Bench</h6><ol class="gx-mcs b">${T.bench.map(p => row(p, primary(p), false)).join('')}</ol>${gone.length ? `<p class="gx-mcgone">Leaving: ${gone.map(esc).join(', ')}</p>` : ''}${aft ? '<button class="gx-btn ghost sm" type="button" data-act="mcprev" data-i="x">Close</button>' : ''}`;
+}
 function mcLuDiff(d, path, i) {   // what an option does to your starting five: who joins it, who leaves (traded or to the bench)
   const a = bestFive(mcRoster(d, path)).st, b = bestFive(mcRoster(d, path.concat([i]))).st, an = new Set(a.map(p => p.name)), bn = new Set(b.map(p => p.name)), gone = new Set(d.pool[i].out);
   const ins = b.map((p, k) => an.has(p.name) ? '' : `<b>${lnm(p)}</b> starts at ${SLOTS[k]} <em>${ov(p)}</em>`).filter(Boolean), outs = a.filter(p => !bn.has(p.name)).map(p => `${lnm(p)} ${gone.has(p.name) ? 'traded' : 'to the bench'} <em>${ov(p)}</em>`);
   return `<small class="gx-mcl">🏀 ${ins.length || outs.length ? ins.concat(outs).join(' · ') : 'Starting five stays the same'}</small>` }
 function mcOpt(d, i, n) {   // one option card
   if (i < 0) return `<button class="gx-mco stay" type="button" data-act="mcpick" data-i="-1"><span class="gx-mcn">${n}</span><span><b>🧘 Stay put</b><small>Keep the team as it is this round.</small></span></button>`;
-  const x = d.pool[i], pz = (b, a) => a.map(g => { const p = b === G.team ? liveRoster(G.team).find(q => g.startsWith(q.name + ' (')) : mcPl(b, g); return p ? g.replace(/ \((\d+)\)$/, ` (${primary(p)}, $1)`) : g });
+  const x = d.pool[i], pz = (b, a) => a.map(g => { const p = b === G.team ? liveRoster(G.team).find(q => g.startsWith(q.name + ' (')) : mcPl(b, g); return p ? g.replace(/ \((\d+)\)$/, ` (${primary(p)}, $1${p.out ? ', 🚑 ' + outWhen(p).toLowerCase() : ''})`) : g });
   const give = pz(G.team, x.give), get = pz(x.b, x.get);
-  return `<button class="gx-mco" type="button" data-act="mcpick" data-i="${i}"><span class="gx-mcn">${n}</span><span><b>Trade ${esc(give.join(' + '))} to ${esc(city(x.b))}</b><small>You get: ${esc(get.join(' + ') || 'nothing but cap space')}</small><small class="gx-mcp">Payroll ${sm(x.dPay)}</small>${mcLuDiff(d, d.picks, i)}</span></button>`;
+  return `<button class="gx-mco" type="button" data-act="mcpick" data-i="${i}"><span class="gx-mcn">${n}</span><span><b>Trade ${esc(give.join(' + '))} to ${esc(city(x.b))}</b><small>You get: ${esc(get.join(' + ') || 'nothing but cap space')}</small><small class="gx-mcp">Payroll ${sm(x.dPay)}</small></span></button>`.replace(/^/, '<div class="gx-mcwrap">') + `<button class="gx-mcpv" type="button" data-act="mcprev" data-i="${i}" aria-label="See your lineup after this trade">👀 See new lineup</button></div>`;
 }
 function mcPicked(d, i) { if (i < 0) return '🧘 Stayed put'; const x = d.pool[i]; return `Traded ${x.give.join(' + ')} to ${city(x.b)} for ${x.get.join(' + ') || 'cap space'}` }
 function mcStatus(d, path) { const r = mcLine(d, path);
   if (d.kind === 'star') return { solved: r.solved, now: r.solved ? 'traded' : 'still on your roster', r };
+  if (d.kind === 'up') return { solved: r.solved, now: `lowest starter: ${r.low ?? d.low}`, r };
   const st = dStatus(d, { pay: r.pay, roster: r.ros }); return { solved: st.solved, now: st.now, r } }
 function mcScreen() {
+  if (!G.daily || !G.daily.picks || !G.daily.mc) return;   // still being built
   teamTheme(G.team); const d = G.daily, K = DKIND[d.kind], T = D.teams[G.team], path = d.picks, rd = path.length, st = mcStatus(d, path), col = TCOL[G.team] ? tLift(G.team) : '#ff8a3d';
   const opts = (d.mc.tree[path.join(',')] || []).concat([-1]);
-  $('#gm').innerHTML = `<div class="gx"><div class="gx-mc" style="--tc:${col}">
+  $('#gm').innerHTML = `<div class="gx"><div class="gx-mcg" style="--tc:${col}"><aside class="gx-mcl1">${mcSide(d, path)}</aside><aside class="gx-mcr1" id="gx-mcprev"><p class="gx-sub">Tap 👀 on a trade to see your lineup after it.</p></aside><div class="gx-mc">
 <div class="gx-mc-h"><span class="gx-logo">${G.team}</span><div><b>${esc(NM[G.team])}</b><small>${d.prac ? '<i class="gx-pracc">🎲 PRACTICE</i>' : dLab(d)} · ${K.ic} ${K.t}</small></div></div>
 <p class="gx-mc-story">${esc(K.story(d, Object.assign({}, T, { pay: d.pay0 })))}</p>
-<div class="gx-mc-goal${st.solved ? ' ok' : ''}"><span>🎯 Your job</span><b>${st.solved ? '✅ ' : ''}${esc(K.goal(d))}${ti({ tax: 'tax', a2: 'a2', cut: 'match', star: 'req' }[d.kind])}</b><i>${esc(st.now)}</i></div>
+<div class="gx-mc-goal${st.solved ? ' ok' : ''}"><span>🎯 Your job</span><b>${st.solved ? '✅ ' : ''}${esc(K.goal(d))}${ti({ tax: 'tax', a2: 'a2', cut: 'match', star: 'req', up: 'match' }[d.kind])}</b><i>${esc(st.now)}</i></div>
 <div class="gx-mc-r"><b>Round ${rd + 1} of ${DMAX}</b><span class="gx-dmv">${Array.from({ length: DMAX }, (_, i) => `<i class="${i < rd ? 'on' : ''}"></i>`).join('')}</span><small>Pick one. Grades show at the end.</small></div>
-${mcLineup(d, path, rd ? 'Your lineup now' : 'Your lineup')}
+<div class="gx-mobl">${mcLineup(d, path, rd ? 'Your lineup now' : 'Your lineup')}</div>
 <div class="gx-mc-os">${opts.map((i, n) => mcOpt(d, i, 'ABCD'[n])).join('')}</div>
 ${rd ? `<div class="gx-mc-so"><h5>So far</h5><ol>${path.map(i => `<li>${esc(mcPicked(d, i))}</li>`).join('')}</ol><small>Payroll ${m1(d.pay0)} → ${m1(st.r.pay)}</small></div>` : ''}
 <p class="gx-sub" style="text-align:center;margin-top:14px">${d.prac ? `<a href="daily.html?practice" data-act="newprac">🎲 New practice situation</a> · <a href="daily.html">📅 Today's daily</a>` : `Want more? <a href="daily.html?practice" data-act="newprac">🎲 Practice on a random situation</a>. Today's daily stays saved.`}</p>
-</div></div>`;
+</div></div></div>`;
 }
 function mcResult() {
   teamTheme(G.team); const d = G.daily, K = DKIND[d.kind], path = d.picks, st = mcStatus(d, path), r = st.r, vb = d.mc.vb;
@@ -2087,6 +2116,11 @@ function onClick(ev) {
   if (act === 'tipskip') { tipsEnd(); return }
   if (act === 'tipnext') { tipI = (tipI || 0) + 1; if (tipI >= TIPS.length) tipsEnd(); else tips(); return }
   if (act === 'simple') { SIMPLE = !SIMPLE; try { localStorage.setItem('dsco-gm-simple', SIMPLE ? '1' : '0') } catch (e) { } toast(SIMPLE ? 'Simple view on: the deep dive tabs and numbers are tucked away.' : 'Simple view off: every tab and number is back.', 'good'); render(true); return }
+  if (act === 'mcprev' && DAILY && G.daily && G.daily.mc) { const d = G.daily, box = $('#gx-mcprev'), raw = a.dataset.i, wide = window.innerWidth >= 1180;
+    document.querySelectorAll('.gx-mcwrap .gx-mcin').forEach(e => e.remove()); document.querySelectorAll('.gx-mcpv.on').forEach(e => e.classList.remove('on'));
+    if (raw === 'x' || a.classList.contains('was')) { box.innerHTML = '<p class="gx-sub">Tap 👀 on a trade to see your lineup after it.</p>'; document.querySelectorAll('.gx-mcpv.was').forEach(e => e.classList.remove('was')); return }
+    document.querySelectorAll('.gx-mcpv.was').forEach(e => e.classList.remove('was')); a.classList.add('on', 'was'); const h = mcSide(d, d.picks, +raw);
+    if (wide) box.innerHTML = h; else { const el = document.createElement('div'); el.className = 'gx-mcin'; el.innerHTML = h; a.parentNode.appendChild(el) } return }
   if (act === 'mcpick' && DAILY && G.daily && G.daily.mc && !G.done) { const d = G.daily, i = +a.dataset.i; if (i >= 0 && !(d.mc.tree[d.picks.join(',')] || []).includes(i)) return; d.picks.push(i); if (d.picks.length >= DMAX) G.done = true; save(); render(true); return }
   if (act === 'finish' && DAILY) { const T = D.teams[me], rmx = Math.max(15, T.ros_max || 15); if (T.roster < 14 || T.roster > rmx) { toast(`Roster is at ${T.roster}. End at 14 to ${rmx}: ${T.roster < 14 ? 'sign a free agent' : 'waive someone'} first.`, 'bad'); return }
     askBox(dStatus().solved ? 'Lock in your moves and see your score?' : `The job isn't done (${dStatus().now}), so your score is capped at 55. Lock in anyway?`, 'Lock in', () => { G.done = true; save(); render(); window.scrollTo(0, 0) }); return }
