@@ -248,7 +248,7 @@ function userBlock(st, res) {
     else if (res[me].gain.total > 1.2) out.push([t, 'Our analytics staff flagged this one. No.', 'You come out more than a 1st ahead by your own goals. Teams don\'t take deals that lopsided, even when the price looks fair to them.']);
     else { const pc = posCheck(t, s.inP, s.outP), main = s.inP.slice().sort((a, b) => ov(b) - ov(a))[0];   // 12/5 Jacob: a clear overpay (half a 1st+) gets them to take a player they don't need
       if (!pc.ok && res[t].gain.total < POS_PAY) out.push([t, `We don't need ${esc(main.name)}.`, `They ${esc(pc.why)}. Teams take a player they don't need only when they're paid for it: you'd have to beat their price by about half a 1st (you're at ${res[t].gain.total >= 0 ? '+' : ''}${res[t].gain.total.toFixed(1)}).`]) } }
-  return out.map(([t, q, why]) => `<div class="gx-reply no"><b>${esc(NM[t])}: "${q}"</b><p class="gx-sub">${why}</p></div>`).join('');
+  return out.map(([t, q, why]) => `<div class="gx-reply no"><b>${esc(NM[t])}: "${q}"</b><p class="gx-sub">${tiT(why)}</p></div>`).join('');
 }
 function goodOffer(r, b) { return E.okFor(r, b) && r[G.team].gain.total >= -0.05 && saneOffer(r, b) }
 // 12/6 Jacob: incoming offers were "usually pretty terrible". findDeals sorts by what's best for the BUYER, and we took the first one that
@@ -618,7 +618,18 @@ const GL = {
   min: ['Minimum contract', () => 'The smallest deal a player can sign. Any team can always sign a player to the minimum, even way over the cap.'],
   buyout: ['Buyout', () => 'The team and player agree to end the contract for less money. What the team still pays counts as dead money.'],
   stepien: ['Stepien rule', () => 'A team can never be without a 1st round pick in two drafts in a row, so some picks can\'t be traded.'],
-  req: ['Trade request', () => 'A player asks to be moved. Every team knows you have to deal him, so they offer less.'] };
+  req: ['Trade request', () => 'A player asks to be moved. Every team knows you have to deal him, so they offer less.'],
+  tpe: ['Trade exception', () => 'When a team sends out more salary than it takes back, it can get a trade exception for the difference. For a year it can use it to take in a player without sending salary back.'],
+  agg60: ['Recently traded players', () => 'A player a team just got in a trade can be flipped again by himself, but for 60 days he can\'t be packaged with other salaries.'],
+  elig: ['Recently signed players', () => 'A free agent who signs or re-signs can\'t be traded for 3 months, or until Dec 15, whichever is later.'],
+  cash: ['Cash in trades', () => `A team can send at most ${m1(D.cash_limit)} in cash in trades all season, and get at most that much. Teams over the 2nd apron can\'t send any.`],
+  deadline: ['Trade deadline', () => 'After the deadline, no more trades for the rest of the season. Teams can still sign free agents and waive players.'],
+  swap: ['Pick swap', () => 'The right to trade places with another team\'s pick if theirs lands higher. A team has to own its own pick that year to offer one.'] };
+// 12/6 Jacob: put the ⓘ on trade rejection lines too. Finds up to 2 terms in a rule message and puts the button right after each
+const TERMRX = [[/2nd apron/, 'a2'], [/1st apron/, 'a1'], [/Stepien rule/, 'stepien'], [/[Hh]ard capped|hard cap/, 'hard'], [/trade exception|the exception|exception/, 'tpe'],
+  [/in the last 60 days/, 'agg60'], [/signed this offseason/, 'elig'], [/swap/, 'swap'], [/trade deadline/, 'deadline'], [/[Cc]ash/, 'cash'], [/too much salary|salary matching/, 'match'], [/minimum deal/, 'min'], [/luxury tax/, 'tax']];
+const tiT = txt => { let n = 0, seen = {}; for (const [rx, k] of TERMRX) { if (n >= 2 || seen[k]) continue; const m = String(txt).match(rx); if (!m || /<button/.test(txt.slice(m.index, m.index + m[0].length))) continue;
+  const at = m.index + m[0].length; txt = txt.slice(0, at) + ti(k) + txt.slice(at); n++; seen[k] = 1 } return txt };
 const ti = k => GL[k] ? `<button type="button" class="gx-i" data-act="term" data-k="${k}" aria-label="What is ${GL[k][0]}?">i</button>` : '';
 const stKey = p => p >= D.a2 ? 'a2' : p >= D.a1 ? 'a1' : p >= D.tax ? 'tax' : 'cap';
 const stI = p => `${E.status(p)}${ti(stKey(p))}`;
@@ -1287,7 +1298,7 @@ ${any ? `<div class="gx-row gx-tact"><button class="gx-btn pri big" type="button
 <div id="gm-answer">${G.answer || ''}${G.answer && !/gx-hang/.test(G.answer) ? `<div class="gx-patrow">${desk.teams.filter(t => t !== G.team).map(t => `${esc(nick(t))} ${patBar(t)}`).join(' · ')}</div>` : ''}</div>
 ${any ? `<div class="gx-ans me">${meter(res[me].gain.total, 'Good for you?', true)}<details class="gx-whyd"><summary>Why</summary>${reasonHtml(res[me], me)}</details></div>
 ${!legal || told ? fixIdeas(res) : ''}
-<details class="gx-checks"${legal ? '' : ' open'}><summary>⚖️ Cap check: ${legal ? 'legal' : `${bad.filter(([, x]) => x.kind === 'bad').length} problem${bad.filter(([, x]) => x.kind === 'bad').length === 1 ? '' : 's'}`}</summary><div class="gx-bals">${desk.teams.map(balance).join('')}<small>Green = most salary each team can take back</small></div><div class="gx-legal ${legal ? 'ok' : 'bad'}"><span>${desk.teams.map(t => `${t}: ${sal(t)}`).join(' · ')}</span>${bad.length ? `<ul>${bad.map(([t, x]) => `<li class="${x.kind}">${t ? t + ': ' : ''}${x.txt}</li>`).join('')}</ul>` : ''}</div></details>` : ''}
+<details class="gx-checks"${legal ? '' : ' open'}><summary>⚖️ Cap check: ${legal ? 'legal' : `${bad.filter(([, x]) => x.kind === 'bad').length} problem${bad.filter(([, x]) => x.kind === 'bad').length === 1 ? '' : 's'}`}</summary><div class="gx-bals">${desk.teams.map(balance).join('')}<small>Green = most salary each team can take back</small></div><div class="gx-legal ${legal ? 'ok' : 'bad'}"><span>${desk.teams.map(t => `${t}: ${sal(t)}`).join(' · ')}</span>${bad.length ? `<ul>${bad.map(([t, x]) => `<li class="${x.kind}">${t ? t + ': ' : ''}${tiT(x.txt)}</li>`).join('')}</ul>` : ''}</div></details>` : ''}
 ${more}</div>`;
   return `<div class="gx-bhead"><button class="gx-btn ghost" type="button" data-act="close">← All teams</button><h3>${desk.teams.map(t => esc(NM[t])).join(' · ')}</h3>${others.length === 1 ? `<button class="gx-btn pri" type="button" data-act="tdeals" data-t="${others[0]}">🔎 Find deals with ${esc(nick(others[0]))}</button>` : ''}</div>${others.length === 1 ? teamDealsHtml(others[0]) : ''}
 <div class="gx-sidetabs" role="tablist">${desk.teams.map(t => `<button type="button" role="tab" class="${(desk.teams.includes(G.side) ? G.side : me) === t ? 'on' : ''}" data-act="side" data-t="${t}">${t === me ? 'Your team' : esc(nick(t))}</button>`).join('')}</div><div class="gx-board n${desk.teams.length}" data-side="${G.side && desk.teams.includes(G.side) ? G.side : me}">${desk.teams.map((t, i) => `<div class="gx-side${(desk.teams.includes(G.side) ? G.side : me) === t ? ' cur' : ''}" data-team="${t}" style="order:${i === 0 ? 0 : i + 1};--tc:${tLift(t)}"><div class="gx-sh"><span class="gx-logo sm tcl${_lum(tLift(t)) > .4 ? ' dk' : ''}">${t}</span><b>${t === me ? 'Your team' : esc(NM[t])}</b><span class="gx-tag ${D.teams[t].stance}">${STANCE[D.teams[t].stance]}</span></div><div class="gx-assets" data-keep="as-${t}">${assetList(t)}</div></div>`).join('')}<div class="gx-mid" style="order:1">${tray}</div></div>`;
