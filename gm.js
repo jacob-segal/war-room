@@ -5,7 +5,7 @@
 // and signings with the mid-level, bi-annual exception or cap room.
 (function () {
 const E = window.TE, D = E.D, NM = window.NAMES, $ = s => document.querySelector(s);
-window.__gm = { get tierOf() { return tierOf }, get offer() { return offer }, get bestOffer() { return bestOffer }, get goodOffer() { return goodOffer }, get patOf() { return patOf }, get sideWorth() { return sideWorth }, get counterOpts() { return counterOpts }, get doCounter() { return doCounter }, get chance() { return chance }, get G() { return G }, get rngf() { return rngf }, get hashStr() { return hashStr }, get runScore() { return runScore }, get scoreOf() { return scoreOf }, get goalList() { return goalList }, get reportCard() { return reportCard }, get dailyPool() { return dailyPool }, get lineScore() { return lineScore }, get bestLine() { return bestLine }, get dailyLab() { return dailyLab }, get dScore() { return dScore }, get scoreLetter() { return scoreLetter }, get advance() { return advance }, setDesk: d => { desk = d } };   // test hook
+window.__gm = { get tierOf() { return tierOf }, get offer() { return offer }, get bestOffer() { return bestOffer }, get mcBots() { return mcBots }, get mcTree() { return mcTree }, get dRel() { return dRel }, get goodOffer() { return goodOffer }, get patOf() { return patOf }, get sideWorth() { return sideWorth }, get counterOpts() { return counterOpts }, get doCounter() { return doCounter }, get chance() { return chance }, get G() { return G }, get rngf() { return rngf }, get hashStr() { return hashStr }, get runScore() { return runScore }, get scoreOf() { return scoreOf }, get goalList() { return goalList }, get reportCard() { return reportCard }, get dailyPool() { return dailyPool }, get lineScore() { return lineScore }, get bestLine() { return bestLine }, get dailyLab() { return dailyLab }, get dScore() { return dScore }, get scoreLetter() { return scoreLetter }, get advance() { return advance }, setDesk: d => { desk = d } };   // test hook
 const PRACTICE = /[?&]practice\b/.test(location.search), DAILY = PRACTICE || /[?&]daily\b/.test(location.search) || /\/daily(\.html)?$/.test(location.pathname), SKEY = PRACTICE ? 'dsco-gm-prac-v1' : DAILY ? 'dsco-gm-daily-v1' : 'dsco-gm-run-v2', SNAP = PRACTICE ? 'dsco-gm-psnap-v1' : DAILY ? 'dsco-gm-dsnap-v1' : 'dsco-gm-snap-v2', NSIM = 4000, SIGN_MPG = 12, DAY = 864e5;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const m1 = v => '$' + v.toFixed(1) + 'M', sm = v => (v >= 0 ? '+' : '−') + '$' + Math.abs(v).toFixed(1) + 'M';
@@ -477,7 +477,20 @@ async function start(t) {
 .gx-list{display:grid;gap:2px}
 .gx-li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--l2)}.gx-li:last-child{border-bottom:0}
 .gx-li>span:nth-child(2){flex:1;min-width:0}.gx-li b{display:block;font-size:14px}.gx-li small,.gx-t small{display:block;font-size:12px;color:var(--muted);font-weight:400}
-.gx-feed{display:grid;gap:0}.gx-fi{display:grid;grid-template-columns:58px minmax(0,1fr);gap:10px;padding:8px 0;border-bottom:1px solid var(--l2);font-size:13px}.gx-fi:last-child{border-bottom:0}.gx-fi>span{color:var(--faint);font-size:12px}.gx-mg{display:inline-block;min-width:26px;text-align:center;font:800 11px/1 var(--sans);padding:3px 5px;border-radius:6px;margin-right:7px;vertical-align:1px;background:rgba(255,255,255,.08);color:var(--fg)}.gx-mg.g-A{background:var(--good-bg);color:var(--good)}.gx-mg.g-B{background:rgba(110,168,255,.15);color:#9cc2ff}.gx-mg.g-C{background:rgba(243,207,107,.14);color:#f3cf6b}.gx-mg.g-D,.gx-mg.g-F{background:var(--bad-bg);color:var(--bad)}.gx-fi p{margin:0}.gx-fi small{display:block;color:var(--muted)}
+.gx-feed{display:grid;gap:0}.gx-fi{display:grid;grid-template-columns:58px minmax(0,1fr);gap:10px;padding:8px 0;border-bottom:1px solid var(--l2);font-size:13px}.gx-fi:last-child{border-bottom:0}.gx-fi>span{color:var(--faint);font-size:12px}.gx-mg{display:inline-block;min-width:26px;text-align:center;font:800 11px/1 var(--sans);padding:3px 5px;border-radius:6px;margin-right:7px;vertical-align:1px;background:rgba(255,255,255,.08);color:var(--fg)}.gx-mg.g-A{background:var(--good-bg);color:var(--good)}.gx-mg.g-B{background:rgba(110,168,255,.15);color:#9cc2ff}.gx-mg.g-C{background:rgba(243,207,107,.14);color:#f3cf6b}.gx-mg.g-D,.gx-mg.g-F{background:var(--bad-bg);color:var(--bad)}
+.gx-mc{max-width:640px;margin:0 auto}.gx-mc-h{display:flex;gap:12px;align-items:center;margin-bottom:10px}.gx-mc-h b{display:block;font-size:18px}.gx-mc-h small{color:var(--muted)}
+.gx-mc-story{font-size:15px;line-height:1.5;margin:0 0 12px}
+.gx-mc-goal{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:baseline;padding:10px 14px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--l2);border-left:4px solid var(--tc,#ff8a3d);margin:0 0 14px}.gx-mc-goal span{grid-row:span 2;color:var(--muted);font-size:12px;font-weight:700}.gx-mc-goal b{font-size:15px}.gx-mc-goal i{font-style:normal;color:var(--muted);font-size:13px}.gx-mc-goal.ok{border-left-color:var(--good)}
+.gx-mc-r{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:4px 0 10px}.gx-mc-r b{font-size:16px}.gx-mc-r small{color:var(--muted);margin-left:auto}
+.gx-mc-os{display:grid;gap:10px}
+.gx-mco{display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;padding:14px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--fg);font:inherit;cursor:pointer;transition:transform .08s,border-color .15s,background .15s}
+.gx-mco:hover{border-color:var(--tc,#ff8a3d);background:rgba(255,255,255,.06)}.gx-mco:active{transform:scale(.99)}
+.gx-mco b{display:block;font-size:15px;line-height:1.35}.gx-mco small{display:block;color:var(--muted);font-size:13px;margin-top:3px}.gx-mco .gx-mcp{color:var(--faint);font-size:12px}
+.gx-mcn{flex:none;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;font-weight:800;background:var(--tc,#ff8a3d);color:#111}
+.gx-mco.stay .gx-mcn{background:rgba(255,255,255,.12);color:var(--fg)}
+.gx-mc-so{margin-top:14px;padding:10px 14px;border-radius:12px;background:rgba(255,255,255,.03)}.gx-mc-so h5{margin:0 0 4px}.gx-mc-so ol{margin:0;padding-left:20px;font-size:13px}.gx-mc-so small{color:var(--muted)}
+.gx-lesson{margin:16px 0 4px;padding:12px 14px;border-radius:12px;background:rgba(255,138,61,.08);border:1px solid rgba(255,138,61,.25)}.gx-lesson span{display:block;font-size:12px;font-weight:700;color:var(--muted)}.gx-lesson b{font-size:15px}.gx-lesson p{margin:4px 0 6px;font-size:14px;line-height:1.5}.gx-lesson a{font-size:13px}
+.gx-mc-bp{margin:6px 0 0;padding-left:20px;font-size:14px}.gx-fi p{margin:0}.gx-fi small{display:block;color:var(--muted)}
 .gx-grade{display:flex;gap:14px;align-items:center;margin-bottom:10px}.gx-grade p{margin:4px 0 0}
 .gx-tw{overflow-x:auto}
 .gx-t{width:100%;border-collapse:collapse;font-size:13.5px}
@@ -1648,8 +1661,9 @@ function render(keepScroll) {
   try { if (G && D) cardScan() } catch (e) { }
   const y = window.scrollY, keep = {}; document.querySelectorAll('#gm [data-keep]').forEach(e => keep[e.dataset.keep] = e.scrollTop);
   const capKey = e => (e.querySelector('h3') || {}).textContent || '', capK = {}; document.querySelectorAll('#gm .gx-capped').forEach(e => capK[capKey(e)] = e.scrollTop);   // 12/4 Jacob: the rotation box scrolls inside itself; keep its place too
+  if (DAILY) { if (G.done) mcResult(); else mcScreen(); window.scrollTo(0, keepScroll ? y : 0); return }
   const sc = runScore();
-  if (G.done) { if (DAILY) dailyScreen(); else finalScreen(sc); return }
+  if (G.done) { finalScreen(sc); return }
   if (DAILY && !DTABS.includes(tab)) tab = 'home';
   const body = { home: DAILY ? dailyHome : homeTab, roster: rosterTab, trade: tradeTab, fa: faTab, cap: capTab, sched: schedTab, league: leagueTab, stats: statsTab }[tab] || homeTab;
   $('#gm').innerHTML = `<div class="gx">${DAILY ? dailyBar() : topBar(sc)}<div class="gx-body">${body(sc)}</div><div class="gx-foot"><button class="gx-btn ghost sm" type="button" data-act="quit">${PRACTICE ? '🎲 New random situation' : DAILY ? 'Start today\'s challenge over' : 'Quit and start over'}</button><span class="gx-sub">Run started ${fmtD(G.began)}, with data through the games of ${fmtD(addDays(G.began, -1))}, locked in${G.locked ? '' : ' (this browser could not save a copy, so a refresh may change it)'}.</span></div></div>`;
@@ -1730,6 +1744,12 @@ const DKIND = {
   a2: { ic: '⛔', t: 'Apron trap', story: (d, T) => `You're ${m1(T.pay - D.a2)} over the 2nd apron. Up there you can't combine salaries or send cash, and your future picks start to freeze. Get under it today.`, goal: () => `Get under the 2nd apron (${m1(D.a2)})` },
   cut: { ic: '✂️', t: 'Budget cut', story: d => `Ownership wants ${m1(d.amt)} off the payroll today. Find the money without selling low.`, goal: d => `Cut ${m1(d.amt)} of payroll` },
   star: { ic: '📣', t: 'Trade request', story: d => `${d.star} just asked for a trade, and it leaked. Get the best deal you can for him today.`, goal: d => `Trade ${d.star}` } };
+// 12/6 Jacob: every daily teaches one CBA rule, explained on the results screen
+const DLESSON = {
+  tax: ['Luxury tax', `Every $1 of payroll over the tax line (${m1(D.tax || 0)}) costs $1.50 or more in tax, and teams that pay it year after year pay even more. That's why owners push to get under it, even if it costs a little talent.`],
+  a2: ['2nd apron', `Over the 2nd apron (${m1(D.a2 || 0)}) a team can't combine salaries in a trade, can't send cash, and its 1st round pick 7 years out gets frozen. Getting under it opens all of that back up.`],
+  cut: ['Salary matching and dead money', 'Over the cap, the salary you take back in a trade has to roughly match what you send. Waived players still count on your books (dead money), so trading salary away is usually cleaner than cutting it.'],
+  star: ['Trade requests and salary matching', 'A star who wants out loses you leverage, since everyone knows you have to move him. Teams over the cap also have to send back salary close to what they take in, so a star trade usually brings back several contracts, not just picks.'] };
 function dailyCands() {
   const out = [];
   E.TEAMS.forEach(t => { const T = D.teams[t]; if (T.roster < 14 || T.roster > Math.max(15, T.ros_max || 15)) return;
@@ -1756,7 +1776,8 @@ async function dailyPool(d, say) {   // every fair offer for your players that a
     for (const b of E.TEAMS.filter(t => t !== me)) { let ds = []; try { ds = E.findDeals(b, p, true, true) } catch (e) { }
       for (const x of ds) { const st = E.clone(x.st); st.date = D.asof; st.cashTo = {}; let r; try { r = E.evaluate(st) } catch (e) { continue }
         if (!legalAll(st, r) || !E.okFor(r, b) || userBlock(st, r)) continue;
-        const s = r[me].s; mine.push({ b, v: r[me].gain.total, out: s.outP.map(q => q.name), dPay: r[me].after - T.pay, ros: r[me].ros - T.roster, text: describeTrade(st, r) }) } }
+        const s = r[me].s; mine.push({ b, v: r[me].gain.total, out: s.outP.map(q => q.name), dPay: r[me].after - T.pay, ros: r[me].ros - T.roster, text: describeTrade(st, r),
+          give: s.outP.map(q => `${q.name} (${ov(q)})`).concat(s.pkOut.map(e => shortPick(e.label.split(' ·')[0]))), get: s.inP.map(q => `${q.name} (${ov(q)})`).concat(s.pkIn.map(e => shortPick(e.label.split(' ·')[0]))) }) } }
     mine.sort((a, b) => b.v - a.v); const keep = mine.slice(0, 6); mine.slice().sort((a, b) => a.dPay - b.dPay).slice(0, 3).forEach(x => { if (!keep.includes(x)) keep.push(x) });
     pool.push(...keep);
   }
@@ -1764,12 +1785,12 @@ async function dailyPool(d, say) {   // every fair offer for your players that a
 }
 function lineScore(d, T, ix, pool) {   // a set of trades from the pool, plus minimum signings if they leave you short: null if it can't work
   let v = 0, pay = T.pay, ros = T.roster; const out = new Set();
-  for (const i of ix) { const x = pool[i]; if (x.out.some(n => out.has(n))) return null; x.out.forEach(n => out.add(n)); v += x.v; pay += x.dPay; ros += x.ros }
+  const tms = new Set(); for (const i of ix) { const x = pool[i]; if (x.out.some(n => out.has(n)) || tms.has(x.b)) return null; x.out.forEach(n => out.add(n)); tms.add(x.b); v += x.v; pay += x.dPay; ros += x.ros }
   const fill = Math.max(0, 14 - ros), mx = Math.max(15, T.ros_max || 15), cut = Math.max(0, ros - mx), wc = lineScore.wc || [];
   if (ix.length > DMAX || cut > wc.length) return null; for (let i = 0; i < cut; i++) v += wc[i];   // over the max: waive the cheapest guys (their pay stays on the cap)
   pay += fill * minHit(); if (T.hard_cap && pay > T.hard_cap + 1e-9) return null;
   const st = dStatus(d, { pay, roster: ros }), solved = d.kind === 'star' ? ix.some(i => pool[i].out.includes(d.star)) : st.solved;
-  return { v, solved, fill, cut, score: dScore(v, solved) };
+  return { v, solved, fill, cut, pay, ros: ros + fill - cut, score: dScore(v, solved) };
 }
 function bestLine(d, T, pool) {
   let best = { score: dScore(0, false), ix: [], v: 0, solved: false, fill: 0 }; const n = pool.length;
@@ -1794,10 +1815,12 @@ async function pickDaily(tries, id, rnd, say) {   // the first situation our sea
     G = { team: c.team, began: D.asof, date: D.asof, seed: 'daily' + id, events: [], offers: [], results: {}, done: false, daily: d }; T0 = JSON.parse(JSON.stringify(T));
     say(`${NM[c.team]}: checking the market…`);
     lineScore.wc = liveRoster(c.team).map(p => moveVal({ mine: { sur: waiveInfo(p).sur, pkv: 0, mon: 0 } })).sort((a, b) => b - a);
-    const pool = await dailyPool(d, s => say(`${NM[c.team]}: ${s}`)), best = bestLine(d, T, pool);
-    if (!best.solved || best.score < 75) continue;
-    d.best = { score: best.score, v: best.v, fill: best.fill, cut: best.cut || 0, moves: best.ix.map(i => ({ text: pool[i].text, v: pool[i].v })) };
-    d.field = botField(d, T, pool, rngf(hashStr('wr-bots-' + id))); return d;
+    const pool = await dailyPool(d, s => say(`${NM[c.team]}: ${s}`));
+    d.wc = lineScore.wc; d.seed = (PRACTICE ? 'p' : 'd') + id + c.team;
+    const { tree, leaves } = mcTree(d, T, pool), sol = leaves.filter(l => l.solved).sort((a, b) => b.v - a.v);
+    if (!sol.length || dScore(sol[0].v, true) < 75) continue;
+    d.pool = pool; d.picks = []; d.mc = { tree, leaves, vb: sol[0].v, best: sol[0].path };
+    d.field = mcBots(d, T, pool, tree, rngf(hashStr('wr-bots-' + id))); return d;
   }
   return null;
 }
@@ -1815,6 +1838,81 @@ async function startDaily(id) {
   let locked = false;
   try { const txt = await (await fetch('trade_data.js', { cache: 'no-store' })).text(); localStorage.setItem(SNAP, txt.slice(txt.indexOf('=') + 1).trim().replace(/;$/, '')); locked = true } catch (e) { }
   G.locked = locked; save(); location.reload();
+}
+// ---------- 12/6 multiple choice daily (Jacob + friends: "make the daily simple"). 3 rounds, 4 options a round, one always "Stay put".
+// Each round's options come from your last pick: 3 fair offers teams would really make (seeded, so everyone sees the same ones), picked to
+// mix a good one, a trap and something in between, plus one that fixes the problem when you haven't yet. Grades show at the end.
+const MC_N = 3;
+const mcIx = path => path.filter(i => i >= 0);
+function mcLine(d, path) { lineScore.wc = d.wc || []; return lineScore(d, D.teams[d.team], mcIx(path), d.pool) || { v: 0, solved: false, fill: 0, cut: 0, pay: D.teams[d.team].pay, ros: D.teams[d.team].roster, score: dScore(0, false) } }
+function mcNode(d, T, pool, path) {
+  const ix = mcIx(path), cur = lineScore(d, T, ix, pool) || { v: 0, solved: false }, rnd = rngf(hashStr(`wr-mc-${d.seed}-${path.join('.')}`));
+  const c = []; pool.forEach((x, i) => { if (ix.includes(i)) return; const r = lineScore(d, T, ix.concat([i]), pool); if (r && r.cut <= 2 && r.fill <= 2) c.push({ i, dv: r.v - cur.v, solved: r.solved, k: x.b + '|' + x.out.join('+'), o: x.out.join('+'), dPay: x.dPay }) });
+  const pick = [], add = o => { if (!o || pick.length >= MC_N || pick.some(p => p.k === o.k) || pick.filter(p => p.o === o.o).length >= 2) return; pick.push(o) };
+  const byV = c.slice().sort((a, b) => b.dv - a.dv), any = a => a[Math.floor(rnd() * a.length)];
+  if (!cur.solved) { const sol = byV.filter(o => o.solved);
+    if (sol.length) { add(any(sol.slice(0, 2))); if (sol.length > 2) add(sol[sol.length - 1]) }
+    else { const cuts = c.slice().sort((a, b) => a.dPay - b.dPay); add(any(cuts.slice(0, 3))) } }
+  add(any(byV.slice(0, 2))); add(byV[byV.length - 1]);
+  for (let t = 0; t < 40 && pick.length < MC_N && pick.length < c.length; t++) add(any(c));
+  return shuf(pick.map(o => o.i), rnd);
+}
+function mcTree(d, T, pool) { const tree = {}, leaves = [];
+  const go = path => { if (path.length >= DMAX) { const r = lineScore(d, T, mcIx(path), pool); leaves.push({ path, v: r ? r.v : 0, solved: !!(r && r.solved) }); return }
+    const o = mcNode(d, T, pool, path); tree[path.join(',')] = o; o.concat([-1]).forEach(i => go(path.concat([i]))) };
+  go([]); return { tree, leaves } }
+function mcBots(d, T, pool, tree, rnd) {   // 400 simulated GMs: a quarter play it sharp (with some noise), the rest go with their gut
+  const out = [];
+  for (let b = 0; b < 400; b++) { const sharp = rnd() < .25, path = [];
+    for (let r = 0; r < DMAX; r++) { const opts = tree[path.join(',')].concat([-1]);
+      if (sharp) { const sc = opts.map(i => { const x = lineScore(d, T, mcIx(path.concat([i])), pool); return (x ? x.score : 0) + rnd() * (mcBots.noise ?? 60) }); path.push(opts[sc.indexOf(Math.max(...sc))]) }
+      else path.push(rnd() < .15 ? -1 : opts[Math.floor(rnd() * (opts.length - 1))]) }
+    const x = lineScore(d, T, mcIx(path), pool); out.push(x ? [Math.round(x.v * 1000) / 1000, x.solved ? 1 : 0, sharp ? 1 : 0] : [0, 0, sharp ? 1 : 0]) }
+  return out;
+}
+function mcOpt(d, i, n) {   // one option card
+  if (i < 0) return `<button class="gx-mco stay" type="button" data-act="mcpick" data-i="-1"><span class="gx-mcn">${n}</span><span><b>🧘 Stay put</b><small>Keep the team as it is this round.</small></span></button>`;
+  const x = d.pool[i];
+  return `<button class="gx-mco" type="button" data-act="mcpick" data-i="${i}"><span class="gx-mcn">${n}</span><span><b>Trade ${esc(x.give.join(' + '))} to ${esc(city(x.b))}</b><small>You get: ${esc(x.get.join(' + ') || 'nothing but cap space')}</small><small class="gx-mcp">Payroll ${sm(x.dPay)}</small></span></button>`;
+}
+function mcPicked(d, i) { if (i < 0) return '🧘 Stayed put'; const x = d.pool[i]; return `Traded ${x.give.join(' + ')} to ${city(x.b)} for ${x.get.join(' + ') || 'cap space'}` }
+function mcStatus(d, path) { const r = mcLine(d, path);
+  if (d.kind === 'star') return { solved: r.solved, now: r.solved ? 'traded' : 'still on your roster', r };
+  const st = dStatus(d, { pay: r.pay, roster: r.ros }); return { solved: st.solved, now: st.now, r } }
+function mcScreen() {
+  teamTheme(G.team); const d = G.daily, K = DKIND[d.kind], T = D.teams[G.team], path = d.picks, rd = path.length, st = mcStatus(d, path), col = TCOL[G.team] ? tLift(G.team) : '#ff8a3d';
+  const opts = (d.mc.tree[path.join(',')] || []).concat([-1]);
+  $('#gm').innerHTML = `<div class="gx"><div class="gx-mc" style="--tc:${col}">
+<div class="gx-mc-h"><span class="gx-logo">${G.team}</span><div><b>${esc(NM[G.team])}</b><small>${d.prac ? '<i class="gx-pracc">🎲 PRACTICE</i>' : dLab(d)} · ${K.ic} ${K.t}</small></div></div>
+<p class="gx-mc-story">${esc(K.story(d, Object.assign({}, T, { pay: d.pay0 })))}</p>
+<div class="gx-mc-goal${st.solved ? ' ok' : ''}"><span>🎯 Your job</span><b>${st.solved ? '✅ ' : ''}${esc(K.goal(d))}</b><i>${esc(st.now)}</i></div>
+<div class="gx-mc-r"><b>Round ${rd + 1} of ${DMAX}</b><span class="gx-dmv">${Array.from({ length: DMAX }, (_, i) => `<i class="${i < rd ? 'on' : ''}"></i>`).join('')}</span><small>Pick one. Grades show at the end.</small></div>
+<div class="gx-mc-os">${opts.map((i, n) => mcOpt(d, i, 'ABCD'[n])).join('')}</div>
+${rd ? `<div class="gx-mc-so"><h5>So far</h5><ol>${path.map(i => `<li>${esc(mcPicked(d, i))}</li>`).join('')}</ol><small>Payroll ${m1(d.pay0)} → ${m1(st.r.pay)}</small></div>` : ''}
+<p class="gx-sub" style="text-align:center;margin-top:14px">${d.prac ? `<a href="daily.html?practice" data-act="newprac">🎲 New practice situation</a> · <a href="daily.html">📅 Today's daily</a>` : `Want more? <a href="daily.html?practice" data-act="newprac">🎲 Practice on a random situation</a>. Today's daily stays saved.`}</p>
+</div></div>`;
+}
+function mcResult() {
+  teamTheme(G.team); const d = G.daily, K = DKIND[d.kind], path = d.picks, st = mcStatus(d, path), r = st.r, vb = d.mc.vb;
+  const score = dRel(r.v, st.solved, vb), L = scoreLetter(score), f = (d.field || []).map(x => dRel(x[0], !!x[1], vb)), col = TCOL[G.team] ? tLift(G.team) : '#ff8a3d';
+  const pct = f.length ? Math.round(100 * (f.filter(x => x < score).length + .5 * f.filter(x => x === score).length) / f.length) : null;
+  const leafBest = pre => Math.max(...d.mc.leaves.filter(l => pre.every((x, j) => l.path[j] === x)).map(l => dRel(l.v, l.solved, vb)));
+  const rows = path.map((i, k) => { const pre = path.slice(0, k), dv = mcLine(d, pre.concat([i])).v - mcLine(d, pre).v, opts = d.mc.tree[pre.join(',')].concat([-1]);
+    const sc = opts.map(o => leafBest(pre.concat([o]))), bi = opts[sc.indexOf(Math.max(...sc))], mineBest = leafBest(pre.concat([i])) >= Math.max(...sc);
+    return { i, dv, bi, mineBest, sq: i < 0 ? '⬜' : dv >= .15 ? '🟩' : dv >= -.05 ? '🟨' : '🟥' } });
+  const share = `War Room ${d.prac ? 'practice' : `Daily #${d.id}`} 🏀\n${K.ic} ${K.t}: ${NM[G.team]}\n${score}/100 (${L}) ${st.solved ? '✅ fixed' : '❌ not fixed'}\n${rows.map(x => x.sq).join('')}${pct != null ? `\nBetter than ${pct}% of simulated GMs` : ''}\njacob-segal.github.io/war-room/daily.html`;
+  const les = DLESSON[d.kind], bp = d.mc.best;
+  $('#gm').innerHTML = `<div class="gx"><div class="gx-dres" style="--tc:${col}">
+<div class="gx-dres-h"><span class="gx-logo">${G.team}</span><div><b>War Room ${d.prac ? 'practice' : `Daily #${d.id}`}</b><small>${K.ic} ${K.t} · ${esc(NM[G.team])}</small></div></div>
+${d.prac ? '<p class="gx-pracb">🎲 PRACTICE RUN · random situation, just for you · not today\'s daily, so there\'s nothing to share</p>' : ''}<div class="gx-dres-s"><b>${score}</b><i>/100</i><span class="gx-letter g-${L[0]}">${L}</span></div>
+${pct != null ? `<p class="gx-dres-p">Better than <b>${pct}%</b> of 400 simulated GMs who got the same job</p>${curveSvg(f, score, 100, col)}` : ''}
+<div class="gx-mc-goal${st.solved ? ' ok' : ''}"><span>🎯 The job</span><b>${st.solved ? '✅' : '❌'} ${esc(K.goal(d))}</b><i>${esc(st.now)}${st.solved ? '' : ' · not fixed, so the score caps at 55'}</i></div>
+<h4 class="gx-h4">Your picks</h4><div class="gx-feed">${rows.map((x, k) => `<div class="gx-fi"><span>Round ${k + 1}</span><p>${x.i < 0 ? '<span class="gx-mg">·</span>' : gTag(x.dv)}${esc(mcPicked(d, x.i))}${x.mineBest ? '<small>✅ The best pick here</small>' : `<small>Best here: ${esc(mcPicked(d, x.bi))}</small>`}</p></div>`).join('')}</div>
+${score < 100 ? `<details class="gx-best"><summary>🏆 The path to 100</summary><ol class="gx-mc-bp">${bp.map(i => `<li>${esc(mcPicked(d, i))}</li>`).join('')}</ol></details>` : ''}
+${r.fill || r.cut ? `<p class="gx-sub">Roster cleanup was done for you: ${r.fill ? `${r.fill} minimum signing${r.fill > 1 ? 's' : ''}` : ''}${r.fill && r.cut ? ' and ' : ''}${r.cut ? `${r.cut} waiver${r.cut > 1 ? 's' : ''} (their pay still counts)` : ''}, to land at 14 to 15 players.</p>` : ''}
+<div class="gx-lesson"><span>📜 Today's rule</span><b>${esc(les[0])}</b><p>${esc(les[1])}</p><a href="how.html#cba">More in the CBA guide ▸</a></div>
+<div class="gx-row" style="justify-content:center;gap:10px;margin-top:14px">${d.prac ? '' : `<button class="gx-btn pri" type="button" data-act="share" data-s="${esc(share)}">📋 Copy result</button>`}<button class="gx-btn" type="button" data-act="newprac">🎲 ${d.prac ? 'Another' : 'Practice a'} random situation</button><a class="gx-btn" href="play.html">🏀 Deadline Run ▸</a></div>
+<p class="gx-sub" style="text-align:center">${d.prac ? 'Practice runs are random and only for you. The daily is the one everyone gets.' : `A new situation every day. Come back tomorrow for #${d.id + 1}, or practice on random ones.`}</p></div></div>`;
 }
 function dailyBar() {
   teamTheme(G.team);
@@ -1894,6 +1992,7 @@ function onClick(ev) {
   if (act === 'game') { advance('game'); return }
   if (act === 'box') { boxOpen = boxOpen === a.dataset.k ? '' : a.dataset.k; render(true); return }
   if (act === 'sim') { askBox('Sim to the deadline? The games get played and the league keeps dealing. You make no more moves.', 'Sim it', () => advance('deadline')); return }
+  if (act === 'mcpick' && DAILY && G.daily && G.daily.mc && !G.done) { const d = G.daily, i = +a.dataset.i; if (i >= 0 && !(d.mc.tree[d.picks.join(',')] || []).includes(i)) return; d.picks.push(i); if (d.picks.length >= DMAX) G.done = true; save(); render(true); return }
   if (act === 'finish' && DAILY) { const T = D.teams[me], rmx = Math.max(15, T.ros_max || 15); if (T.roster < 14 || T.roster > rmx) { toast(`Roster is at ${T.roster}. End at 14 to ${rmx}: ${T.roster < 14 ? 'sign a free agent' : 'waive someone'} first.`, 'bad'); return }
     askBox(dStatus().solved ? 'Lock in your moves and see your score?' : `The job isn't done (${dStatus().now}), so your score is capped at 55. Lock in anyway?`, 'Lock in', () => { G.done = true; save(); render(); window.scrollTo(0, 0) }); return }
   if (act === 'dshop') { const n = a.dataset.n; rosterOpen = n; setTab('roster'); shopHim(n); return }
@@ -2027,10 +2126,10 @@ function rotSwap(a, b) {
 })();
 document.addEventListener('click', onClick); document.addEventListener('change', onChange); document.addEventListener('toggle', onToggle, true);
 G = load();
-if (DAILY && (!G || !G.daily)) { if (localStorage.getItem(SNAP)) { try { localStorage.removeItem(SNAP); localStorage.removeItem(SKEY) } catch (e) { } location.reload(); return } startDaily(PRACTICE ? Math.floor(Math.random() * 1e9) : dailyId()); return }
+if (DAILY && (!G || !G.daily || !G.daily.mc)) { if (localStorage.getItem(SNAP)) { try { localStorage.removeItem(SNAP); localStorage.removeItem(SKEY) } catch (e) { } location.reload(); return } startDaily(PRACTICE ? Math.floor(Math.random() * 1e9) : dailyId()); return }
 if (DAILY && !PRACTICE) fetch('daily.json', { cache: 'no-store' }).then(r => r.json()).then(j => {   // a new daily is out: move to it, unless you're in the middle of this one
   const n = j && j.asof ? dailyId(j.asof) : 0; let tried = ''; try { tried = sessionStorage.getItem('gx-dnew') } catch (e) { }
-  if (n > G.daily.id && tried !== String(n) && (G.done || !G.events.some(e => !e.ai))) { try { sessionStorage.setItem('gx-dnew', String(n)); localStorage.removeItem(SNAP); localStorage.removeItem(SKEY) } catch (e) { } location.reload() } }).catch(() => { });   // once per new daily, so a slow data file can't loop
+  if (n > G.daily.id && tried !== String(n) && (G.done || !(G.daily.picks || []).length)) { try { sessionStorage.setItem('gx-dnew', String(n)); localStorage.removeItem(SNAP); localStorage.removeItem(SKEY) } catch (e) { } location.reload() } }).catch(() => { });   // once per new daily, so a slow data file can't loop
 if (!G || !D.teams[G.team]) { try { localStorage.removeItem(SNAP) } catch (e) { } pickScreen(); return }
 T0 = JSON.parse(JSON.stringify(D.teams[G.team]));
 if (G.dir && G.dir !== T0.stance) { T0.hold = true; T0.stance = G.dir; D.teams[G.team].stance = G.dir }   // a middle team that picked a direction is graded (and trades) on it
