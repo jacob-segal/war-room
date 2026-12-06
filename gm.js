@@ -5,7 +5,7 @@
 // and signings with the mid-level, bi-annual exception or cap room.
 (function () {
 const E = window.TE, D = E.D, NM = window.NAMES, $ = s => document.querySelector(s);
-window.__gm = { get tierOf() { return tierOf }, get offer() { return offer }, get patOf() { return patOf }, get sideWorth() { return sideWorth }, get counterOpts() { return counterOpts }, get doCounter() { return doCounter }, get chance() { return chance }, get G() { return G }, get rngf() { return rngf }, get hashStr() { return hashStr }, get runScore() { return runScore }, get scoreOf() { return scoreOf }, get goalList() { return goalList }, get reportCard() { return reportCard }, get dailyPool() { return dailyPool }, get lineScore() { return lineScore }, get bestLine() { return bestLine }, get dailyLab() { return dailyLab }, get dScore() { return dScore }, get scoreLetter() { return scoreLetter }, get advance() { return advance }, setDesk: d => { desk = d } };   // test hook
+window.__gm = { get tierOf() { return tierOf }, get offer() { return offer }, get bestOffer() { return bestOffer }, get goodOffer() { return goodOffer }, get patOf() { return patOf }, get sideWorth() { return sideWorth }, get counterOpts() { return counterOpts }, get doCounter() { return doCounter }, get chance() { return chance }, get G() { return G }, get rngf() { return rngf }, get hashStr() { return hashStr }, get runScore() { return runScore }, get scoreOf() { return scoreOf }, get goalList() { return goalList }, get reportCard() { return reportCard }, get dailyPool() { return dailyPool }, get lineScore() { return lineScore }, get bestLine() { return bestLine }, get dailyLab() { return dailyLab }, get dScore() { return dScore }, get scoreLetter() { return scoreLetter }, get advance() { return advance }, setDesk: d => { desk = d } };   // test hook
 const PRACTICE = /[?&]practice\b/.test(location.search), DAILY = PRACTICE || /[?&]daily\b/.test(location.search), SKEY = PRACTICE ? 'dsco-gm-prac-v1' : DAILY ? 'dsco-gm-daily-v1' : 'dsco-gm-run-v2', SNAP = PRACTICE ? 'dsco-gm-psnap-v1' : DAILY ? 'dsco-gm-dsnap-v1' : 'dsco-gm-snap-v2', NSIM = 4000, SIGN_MPG = 12, DAY = 864e5;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const m1 = v => '$' + v.toFixed(1) + 'M', sm = v => (v >= 0 ? '+' : '−') + '$' + Math.abs(v).toFixed(1) + 'M';
@@ -251,6 +251,22 @@ function userBlock(st, res) {
   return out.map(([t, q, why]) => `<div class="gx-reply no"><b>${esc(NM[t])}: "${q}"</b><p class="gx-sub">${why}</p></div>`).join('');
 }
 function goodOffer(r, b) { return E.okFor(r, b) && r[G.team].gain.total >= -0.05 && saneOffer(r, b) }
+// 12/6 Jacob: incoming offers were "usually pretty terrible". findDeals sorts by what's best for the BUYER, and we took the first one that
+// cleared your floor, so every call was their lowball. Now: look at all their deals plus each one with a cheap sweetener pick, keep the ones
+// they'd still say yes to, and lead with the best for you (fewer junk pieces break ties).
+function bestOffer(b, p, date) {
+  const me = G.team, T = D.teams[b], firsts = T.stance === 'Buy' && T.buy_level === 'firsts'; let ds = [];
+  try { ds = E.findDeals(b, p, firsts, true, 8) } catch (e) { return null }
+  const c = [], seen = new Set();
+  const consider = st0 => { const st = E.clone(st0); st.date = date; st.cashTo = {}; const k = JSON.stringify(Object.keys(st.sel).filter(x => st.sel[x]).sort()); if (seen.has(k)) return null; seen.add(k);
+    let r; try { r = E.evaluate(st) } catch (e) { return null } if (!E.okFor(r, b)) return null; if (goodOffer(r, b) && legalAll(st, r) && !userBlock(st, r)) c.push({ st, r }); return { st, r } };
+  // they still come out ahead? let them add a cheap pick or two (2nds unless they're buying with firsts)
+  const sweeten = (st0, depth) => { if (!depth) return; (D.picks[b] || []).filter(q => !q.frozen && (firsts || q.rd === 2) && !st0.sel[E.key('k', q.id)]).sort((x, y) => x.value - y.value).slice(0, 3)
+      .forEach(q => { const st = E.clone(st0); st.sel[E.key('k', q.id)] = 1; const o = consider(st); if (o && o.r[b].gain.total > .04) sweeten(o.st, depth - 1) }) };
+  ds.forEach(d => { const o = consider(d.st); if (o && o.r[b].gain.total > .04) sweeten(o.st, 2) });
+  const sc = o => { const s = o.r[me].s; return Math.min(o.r[me].gain.total, .5) - .04 * (s.inP.length + s.pkIn.length) };
+  return c.sort((x, y) => sc(y) - sc(x))[0] || null;
+}
 function buyersFor(p, rnd, n = 3) {   // 12/5: a player in trade talks gets calls from 10 teams, not 3
   rnd = rnd || Math.random;
   const want = new Set((D.want[p.name] || []).map(x => x.team));
@@ -312,9 +328,8 @@ async function leagueWeek(from, to, progress) {
   for (const p of mine) {
     progress(`teams calling about ${p.name}…`); await new Promise(r => setTimeout(r, 0));
     for (const b of buyersFor(p, rnd, onBlock(p.name) ? 6 : 3)) {
-      const T = D.teams[b], d = E.findDeals(b, p, T.stance === 'Buy' && T.buy_level === 'firsts', true).find(x => goodOffer(x.r, b));
-      if (!d) continue;
-      const st = E.clone(d.st); st.date = to; st.cashTo = {}; offers.push({ from: b, player: p.name, st }); break;
+      const d = bestOffer(b, p, to); if (!d) continue;
+      offers.push({ from: b, player: p.name, st: d.st }); break;
     }
     if (offers.length >= cap) break;
   }
@@ -812,9 +827,8 @@ function surpriseCall() {
   const free = p => !(G.offers || []).some(o => o.player === p.name);
   const mine = blk.filter(free).sort(() => rnd() - .5).concat((E.PL[G.team] || []).filter(p => !p.dead && !onBlock(p.name) && !(p.elig && p.elig > G.date) && p.sal > 2.5 && free(p)).sort(() => rnd() - .5)).slice(0, 5);
   for (const p of mine) for (const b of buyersFor(p, null, onBlock(p.name) ? 6 : 3).filter(b => !madAt(b))) {
-    let d; try { const T = D.teams[b]; d = E.findDeals(b, p, T.stance === 'Buy' && T.buy_level === 'firsts', true).find(x => goodOffer(x.r, b)) } catch (e) { continue }
-    if (!d) continue;
-    const st = E.clone(d.st); st.date = G.date; st.cashTo = {}; G.callN = G.callWk === wkIdx() ? (G.callN || 1) + 1 : 1; G.callWk = wkIdx(); G.offers.unshift({ from: b, player: p.name, st, call: 1, rounds: 0, wk: wkIdx() }); save(); if (tab === 'home') render(true);
+    const d = bestOffer(b, p, G.date); if (!d) continue;
+    const st = d.st; G.callN = G.callWk === wkIdx() ? (G.callN || 1) + 1 : 1; G.callWk = wkIdx(); G.offers.unshift({ from: b, player: p.name, st, call: 1, rounds: 0, wk: wkIdx() }); save(); if (tab === 'home') render(true);
     ring(b, p.name); return;
   }
 }
@@ -1111,8 +1125,7 @@ async function shopHim(name) {
     found.sort((x, y) => y.r[me].gain.total - x.r[me].gain.total); found.splice(5);
   } else
   for (const b of buyersFor(p).concat(E.TEAMS.filter(t => t !== me && D.teams[t].stance === 'Buy')).filter((t, i, a) => a.indexOf(t) === i).slice(0, 6)) {
-    const T = D.teams[b], d = E.findDeals(b, p, T.stance === 'Buy' && T.buy_level === 'firsts', true).find(x => goodOffer(x.r, b));
-    if (d) { const st = E.clone(d.st); st.date = G.date; st.cashTo = {}; const r = E.evaluate(st); if (legalAll(st, r)) found.push({ b, st, r }) }
+    const d = bestOffer(b, p, G.date); if (d) found.push({ b, st: d.st, r: d.r });
     if (found.length >= 3) break;
   }
   shopOut = found.length ? `<div class="gx-offers">${found.map((o, i) => { const s = o.r[me].s, get = s.inP.map(x => `${x.name} (${ov(x)})`).concat(s.pkIn.map(e => shortPick(e.label))).join(' + ') || 'cap relief';

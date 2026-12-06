@@ -447,7 +447,7 @@ function costOf(st, B) {
   const picks = s.pkOut.reduce((a, e) => a + e.v, 0);
   return { r, cost: players + picks + Math.max(0, r.taxA - r.taxB) / 40, players, picks };
 }
-function findDeals(B, target, allowFirsts, offer) {   // offer: a call to the user's team, so the seller only has to be close to even (within CLOSE), the buyer must like it
+function findDeals(B, target, allowFirsts, offer, n = 3) {   // offer: a call to the user's team, so the seller only has to be close to even (within CLOSE), the buyer must like it
   const sOk = offer ? (r => r[target.team].gain.total >= -CLOSE) : (r => okFor(r, target.team));
   const Sx = target.team, base = { teams: [B, Sx], sel: {}, dest: {}, cash: {}, tpe: {}, date: D.asof, rep: {}, prot: {}, swap: {} };
   if (target.elig && target.elig > base.date) base.date = target.elig;
@@ -468,7 +468,7 @@ function findDeals(B, target, allowFirsts, offer) {   // offer: a call to the us
     for (const p of picks) { if (sOk(r)) break; const s2 = clone(st); s2.sel[key('k', p.id)] = 1; const r2 = evaluate(s2); if (r2[B].legal && r2[Sx].legal && r2[Sx].gain.total > r[Sx].gain.total) { st = s2; r = r2 } if (Object.keys(st.sel).filter(k => k[0] === 'k').length >= 3) break }
     if (sOk(r) && r[B].legal && r[Sx].legal) { const c = costOf(st, B); deals.push({ st, r, cost: c.cost, players: c.players, picks: c.picks }) }
   }
-  const seen = new Set(); return deals.sort((a, b) => (okFor(b.r, B) - okFor(a.r, B)) || (b.r[B].gain.total - a.r[B].gain.total) || (a.cost - b.cost)).filter(d => { const k = hashOf(d.st); if (seen.has(k)) return false; seen.add(k); return true }).slice(0, 3);
+  const seen = new Set(); return deals.sort((a, b) => (okFor(b.r, B) - okFor(a.r, B)) || (b.r[B].gain.total - a.r[B].gain.total) || (a.cost - b.cost)).filter(d => { const k = hashOf(d.st); if (seen.has(k)) return false; seen.add(k); return true }).slice(0, n);
 }
 function finder() {
   const box = $('#tm-find'); if (!box) return;
