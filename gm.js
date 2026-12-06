@@ -1930,8 +1930,7 @@ function dStatus(d, T) {
 function dumpDeals(me, p, b) {
   const base = { teams: [me, b], sel: {}, dest: {}, cash: {}, tpe: {}, date: D.asof, rep: {}, prot: {}, swap: {} }; base.sel[E.key('p', me + '~' + p.name)] = 1;
   const core = coreOf(b), cheap = (E.PL[b] || []).filter(q => !q.dead && !(q.elig && q.elig > D.asof) && q.sal > 0 && !core.has(q.name)).sort((x, y) => x.sal - y.sal).slice(0, 5);
-  const backs = [[]].concat(cheap.map(q => [q]), [[cheap[0], cheap[1]]].filter(c => c[1]));
-  if ((D.teams[b].tpe || []).length) backs.unshift('tpe');
+  const backs = cheap.map(q => [q]).concat([[cheap[0], cheap[1]]].filter(c => c[1]));   /* 12/6 Jacob: a dump still brings a cheaper player back, never nothing */
   const picks = (D.picks[me] || []).filter(q => !q.frozen).sort((x, y) => x.value - y.value), out = [];
   for (const c of backs) { const st = E.clone(base); if (c === 'tpe') st.tpe[b] = 0; else c.forEach(q => { st.sel[E.key('p', b + '~' + q.name)] = 1 });
     let r; try { r = E.evaluate(st) } catch (e) { continue } if (!r[me].legal || !r[b].legal || !(r[me].after < r[me].before - 2)) continue;
@@ -1943,7 +1942,7 @@ async function dailyPool(d, say) {   // every fair offer for your players that a
   const me = d.team, T = D.teams[me], ps = liveRoster(me).filter(p => !(p.elig && p.elig > D.asof) && p.sal > 1 && (p.name === d.star || !(T.stance === 'Sell' && (p.age || 30) <= 25.9)));   // a rebuilder never shops its young players, so don't call around about them
   const pool = [], add = (st0, b, mine) => { const st = E.clone(st0); st.date = D.asof; st.cashTo = {}; let r; try { r = E.evaluate(st) } catch (e) { return }
     if (!legalAll(st, r) || !E.okFor(r, b) || userBlock(st, r)) return;
-    const s = r[me].s; if (!add.mk && !s.inP.length && !s.pkIn.length && !(s.cashIn > 0)) return; /* a salary dump can return nothing but cap space */ if (s.inP.some(q => q.out || (E.PL[b] || []).some(z => z.name === q.name && (z.out || z.dead)))) return;   // 12/6 nightly scan caught Traoré (out to Jan 27): the trade copy has no injury flag, so check the live roster
+    const s = r[me].s; if (!s.inP.length && !s.pkIn.length) return; /* 12/6 Jacob (twice): never trade a guy for nothing. You get a player or a pick back, even in a salary dump; cap space or cash alone doesn't count */ if (s.inP.some(q => q.out || (E.PL[b] || []).some(z => z.name === q.name && (z.out || z.dead)))) return;   // 12/6 nightly scan caught Traoré (out to Jan 27): the trade copy has no injury flag, so check the live roster
     // 12/6 Jacob (Trey Murphy for VanVleet): situational realism. A rebuilder takes no 29+ vet on a multi year deal, and selling its star
     // must bring back picks or young players. A partner never gives up one of its starters unless the player it gets is clearly better.
     // And the worst offers stay plausible (no worse than about 0.6 of a 1st for you)
