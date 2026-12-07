@@ -2110,7 +2110,7 @@ function mcLine(d, path) { lineScore.wc = d.wc || []; return lineScore(d, D.team
 const mcOverlap = (x, y) => x.out.some(n => y.out.includes(n)) || (x.pk || []).some(k => (y.pk || []).includes(k)) || x.get.some(g => / \(\d+\)$/.test(g) && y.get.includes(g));
 function mcNode(d, T, pool, path, seen, prev) {
   const ix = mcIx(path), cur = lineScore(d, T, ix, pool) || { v: 0, solved: false }, rnd = rngf(hashStr(`wr-mc-${d.seed}-${path.join('.')}`));
-  const usedB = new Set(ix.map(i => pool[i].b)); const all = []; pool.forEach((x, i) => { if (ix.includes(i)) return; const r = lineScore(d, T, ix.concat([i]), pool); if (r && r.cut <= 2 && r.fill <= 2) all.push({ i, dv: r.v - cur.v, pr: dProg(d, r), solved: r.solved, k: x.b + '|' + x.out.join('+'), o: x.out.join('+'), dPay: x.dPay, seen: !!(seen && seen.has(i)), rep: usedB.has(x.b) }) });
+  const usedB = new Set(ix.map(i => pool[i].b)), pr0 = dProg(d, cur); const all = []; pool.forEach((x, i) => { if (ix.includes(i)) return; const r = lineScore(d, T, ix.concat([i]), pool); if (r && r.cut <= 2 && r.fill <= 2) all.push({ meh: r.v - cur.v < .05 && dProg(d, r) - pr0 < .15 && !(r.solved && !cur.solved),   /* 12/6 Jacob (Shannon for Bronny to save $0.5M, 66 for 66): options that add nothing only fill a round as a last resort */ i, dv: r.v - cur.v, pr: dProg(d, r), solved: r.solved, k: x.b + '|' + x.out.join('+'), o: x.out.join('+'), dPay: x.dPay, seen: !!(seen && seen.has(i)), rep: usedB.has(x.b) }) });
   // 12/6 Jacob: a deal you passed on comes back only about 1 time in 5, but every round still offers a way to do the job while it isn't done
   // 12/6 Jacob: once the job is done, repeats get much rarer (more variety), and while it isn't, deals that move the goal player show up more
   const c = all.filter(o => (!o.seen || rnd() >= (cur.solved ? .95 : .8)) && !o.rep), goalP = d.star && !cur.solved ? c.filter(o => pool[o.i].out.includes(d.star)) : [];
@@ -2121,7 +2121,10 @@ function mcNode(d, T, pool, path, seen, prev) {
     if (sol.length) { const fresh = sol.filter(o => !o.seen); add(any((fresh.length ? fresh : sol).slice(0, 2))); if (sol.length > 2) add(sol[sol.length - 1]) }
     if (goalP.length > 1) add(any(goalP.filter(o => !pick.includes(o))));   // the goal player shows up in a second option too
     else { const pc = c.length ? c : all, best = pc.slice().sort((a, b) => b.pr - a.pr || b.dv - a.dv); if (best.length && best[0].pr > dProg(d, cur)) add(any(best.slice(0, 2))) } }   // 12/6: no one trade does it, so show the one that gets you furthest (two step fixes)
-  add(any(byV.slice(0, 2))); add(byV[byV.length - 1]);
+  const cm = c.filter(o => !o.meh), am = all.filter(o => !o.meh), byM = byV.filter(o => !o.meh);
+  add(any(byM.slice(0, 2))); add(byM[byM.length - 1]);
+  for (let t = 0; t < 40 && pick.length < MC_N && cm.length; t++) add(any(cm));
+  for (let t = 0; t < 40 && pick.length < MC_N && am.length; t++) add(any(am));
   for (let t = 0; t < 40 && pick.length < MC_N && pick.length < c.length; t++) add(any(c));
   for (let t = 0; t < 40 && pick.length < MC_N && pick.length < all.length; t++) add(any(all));
   for (let t = 0; t < 40 && pick.length < MC_N && pick.length < all.length; t++) add(any(all), true);   // 12/6 Jacob: always 3 trades a round   // short round: let passed on deals fill it
