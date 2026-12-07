@@ -2055,7 +2055,8 @@ async function pickDaily(tries, id, rnd, say, prac = PRACTICE) {   // the first 
 // 12/6 Jacob: the 10:30 job builds and checks every situation (prebuild.py runs this page in hidden Chrome) and ships prebuilt.json.
 // Practice only picks from situations that passed today, and the daily starts with the one the check already built. Old file = ignored.
 let PB = null;
-async function pbLoad() { if (PB !== null) return PB; try { const j = await (await fetch('prebuilt.json', { cache: 'no-store' })).json(); PB = j && j.asof === D.asof ? j : false } catch (e) { PB = false } return PB }
+let DUSED = {};   // 12/7 Jacob: "the daily should definitely never repeat". team:job pairs already used as a daily, from daily_used.json (prebuild.py keeps it)
+async function pbLoad() { if (PB !== null) return PB; try { DUSED = (await (await fetch('daily_used.json', { cache: 'no-store' })).json()) || {} } catch (e) { DUSED = {} } try { const j = await (await fetch('prebuilt.json', { cache: 'no-store' })).json(); PB = j && j.asof === D.asof ? j : false } catch (e) { PB = false } return PB }
 function pbCheck(d) {   // the accuracy scan for one built situation: every name real and on the right team, nobody hurt coming in, every round full, clean text
   const T = D.teams[d.team], txt = DKIND[d.kind].story(d, Object.assign({}, T, { pay: d.pay0 })) + ' ' + DKIND[d.kind].goal(d);
   if (/NaN|undefined|null|Infinity/.test(txt)) return 'bad text';
@@ -2086,7 +2087,7 @@ async function prebuildRun() {
   document.body.innerHTML = '<pre id="pb">' + esc(JSON.stringify(out)) + '</pre>' }
 function dailyTries(id) { const rnd = rngf(hashStr('wr-daily-' + id)), all = dailyCands();
   if (!PRACTICE) {   // the daily walks a fixed shuffled order of the daily-only set, so nothing repeats until the whole set has been used
-    const L = shuf(all.filter(dIsDaily).sort((a, b) => dKey(a) < dKey(b) ? -1 : 1), rngf(hashStr('wr-rot'))), n = L.length || 1;
+    const L = shuf(all.filter(c => dIsDaily(c) && !(DUSED[c.team + ':' + c.kind] && DUSED[c.team + ':' + c.kind] !== id)).sort((a, b) => dKey(a) < dKey(b) ? -1 : 1), rngf(hashStr('wr-rot'))), n = L.length || 1;   // never a team and job that was already a daily
     // 12/6 Jacob: every type of situation about equally often, then a team, with lots of variety. Kinds rotate in a fixed order,
     // and each kind walks its own shuffled list, so nothing repeats until that kind's list runs out
     const KS = shuf([...new Set(L.map(c => c.kind))].sort(), rngf(hashStr('wr-kindrot'))), nk = KS.length || 1;
