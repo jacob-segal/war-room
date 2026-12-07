@@ -262,7 +262,7 @@ function bestOffer(b, p, date) {
   const consider = st0 => { const st = E.clone(st0); st.date = date; st.cashTo = {}; const k = JSON.stringify(Object.keys(st.sel).filter(x => st.sel[x]).sort()); if (seen.has(k)) return null; seen.add(k);
     let r; try { r = E.evaluate(st) } catch (e) { return null } if (!E.okFor(r, b)) return null; if (goodOffer(r, b) && legalAll(st, r) && !userBlock(st, r)) c.push({ st, r }); return { st, r } };
   // they still come out ahead? let them add a cheap pick or two (2nds unless they're buying with firsts)
-  const sweeten = (st0, depth) => { if (!depth) return; (D.picks[b] || []).filter(q => !q.frozen && (firsts || q.rd === 2) && !st0.sel[E.key('k', q.id)]).sort((x, y) => x.value - y.value).slice(0, 3)
+  const sweeten = (st0, depth) => { if (!depth) return; (D.picks[b] || []).filter(q => !q.frozen && !q.stub && (firsts || q.rd === 2) && !st0.sel[E.key('k', q.id)]).sort((x, y) => x.value - y.value).slice(0, 3)
       .forEach(q => { const st = E.clone(st0); st.sel[E.key('k', q.id)] = 1; const o = consider(st); if (o && o.r[b].gain.total > .04) sweeten(o.st, depth - 1) }) };
   ds.forEach(d => { const o = consider(d.st); if (o && o.r[b].gain.total > .04) sweeten(o.st, 2) });
   const sc = o => { const s = o.r[me].s; return Math.min(o.r[me].gain.total, .5) - .04 * (s.inP.length + s.pkIn.length) };
@@ -380,7 +380,7 @@ function gmCounter(st) {   // what the other GM asks for on a far off deal: up t
     lo = r => Math.min(...others.map(t => r[t].gain.total));
   const opts = cur => { const c = [];
     (E.PL[me] || []).forEach(p => { if (p.dead || (p.elig && p.elig > G.date)) return; const k = E.key('p', me + '~' + p.name); if (!cur.sel[k]) c.push([k, `${p.name}`, 0]) });
-    (D.picks[me] || []).filter(q => !q.frozen).forEach(q => { const k = E.key('k', q.id); if (!cur.sel[k]) c.push([k, `your ${shortPick(q.label)}`, 0]) });
+    (D.picks[me] || []).filter(q => !q.frozen && !q.stub).forEach(q => { const k = E.key('k', q.id); if (!cur.sel[k]) c.push([k, `your ${shortPick(q.label)}`, 0]) });
     others.forEach(t => (E.PL[t] || []).forEach(p => { if (p.dead || (p.elig && p.elig > G.date)) return; const k = E.key('p', t + '~' + p.name); if (!cur.sel[k]) c.push([k, `take back ${p.name} (${m1(p.sal)})`, 1]) }));
     return c };
   let cur = E.clone(st); const asks = [];
@@ -404,7 +404,7 @@ function counter(st) {   // smallest add from your picks that gets every other t
     const res = E.evaluate(cur), short = cur.teams.filter(t => t !== me && !E.okFor(res, t)).sort((a, b) => res[a].gain.total - res[b].gain.total);
     if (!short.length) return adds.length ? { st: cur, r: res, add: askPhrase(adds) } : null;
     if (round === 2) return null;
-    const t = short[0], picks = (D.picks[me] || []).filter(p => !p.frozen && !cur.sel[E.key('k', p.id)]).sort((a, b) => a.value - b.value);
+    const t = short[0], picks = (D.picks[me] || []).filter(p => !p.frozen && !p.stub && !cur.sel[E.key('k', p.id)]).sort((a, b) => a.value - b.value);
     let got = null;
     for (const p of picks) { const s2 = E.clone(cur); s2.sel[E.key('k', p.id)] = 1; if (s2.teams.length > 2) s2.dest[E.key('k', p.id)] = t; const r2 = E.evaluate(s2); if (legalAll(s2, r2) && E.okFor(r2, t) && !userBlock(s2, r2)) { got = { s2, p }; break } }
     if (!got) return null;
@@ -904,7 +904,7 @@ function ring(b, name) {
 function counterOpts(o) {
   const me = G.team, b = o.from, r0 = E.evaluate(o.st), out = [];
   const tryAdd = (k, label) => { const st = E.clone(o.st); st.sel[k] = 1; let r; try { r = E.evaluate(st) } catch (e) { return } if (legalAll(st, r) && r[me].gain.total > r0[me].gain.total + .02) out.push({ st, r, label }) };
-  const pk = (D.picks[b] || []).filter(q => !q.frozen && !o.st.sel[E.key('k', q.id)]).sort((x, y) => x.value - y.value);
+  const pk = (D.picks[b] || []).filter(q => !q.frozen && !q.stub && !o.st.sel[E.key('k', q.id)]).sort((x, y) => x.value - y.value);
   const p2 = pk.find(q => q.rd === 2), p1 = pk.filter(q => q.rd === 1).pop();
   if (p2) tryAdd(E.key('k', p2.id), `their ${shortPick(p2.label)}`);
   if (p1) tryAdd(E.key('k', p1.id), `their ${shortPick(p1.label)}`);
@@ -1246,7 +1246,7 @@ function fixIdeas(res) {
   const nameOf = k => k[0] === 'p' ? k.slice(2).split('~')[1] : (E.PK[k.slice(2)] ? shortPick(E.PK[k.slice(2)].label) : 'that pick');
   const cand = [];
   desk.teams.forEach(t => (E.PL[t] || []).forEach(p => { if (p.dead || (p.elig && p.elig > G.date)) return; const k = E.key('p', t + '~' + p.name); if (!desk.sel[k]) cand.push([k, t === me ? `Add ${p.name} (${m1(p.sal)})` : `Take ${p.name} (${m1(p.sal)}) too`]) }));
-  (D.picks[me] || []).filter(q => !q.frozen).forEach(q => { const k = E.key('k', q.id); if (!desk.sel[k]) cand.push([k, `Add your ${shortPick(q.label)}`]) });
+  (D.picks[me] || []).filter(q => !q.frozen && !q.stub).forEach(q => { const k = E.key('k', q.id); if (!desk.sel[k]) cand.push([k, `Add your ${shortPick(q.label)}`]) });
   Object.keys(desk.sel).forEach(k => cand.push([k, `Take out ${nameOf(k)}`, 1]));
   const ideas = [];
   cand.forEach(([k, label, rm]) => { const st = E.clone(desk); if (rm) { delete st.sel[k]; delete st.prot[k]; delete st.swap[k]; delete st.dest[k] } else st.sel[k] = 1;
@@ -1957,7 +1957,7 @@ function dumpDeals(me, p, b) {
   const base = { teams: [me, b], sel: {}, dest: {}, cash: {}, tpe: {}, date: D.asof, rep: {}, prot: {}, swap: {} }; base.sel[E.key('p', me + '~' + p.name)] = 1;
   const core = coreOf(b), cheap = (E.PL[b] || []).filter(q => !q.dead && !(q.elig && q.elig > D.asof) && q.sal > 0 && !core.has(q.name)).sort((x, y) => x.sal - y.sal).slice(0, 5);
   const backs = cheap.map(q => [q]).concat([[cheap[0], cheap[1]]].filter(c => c[1]));   /* 12/6 Jacob: a dump still brings a cheaper player back, never nothing */
-  const picks = (D.picks[me] || []).filter(q => !q.frozen).sort((x, y) => x.value - y.value), out = [];
+  const picks = (D.picks[me] || []).filter(q => !q.frozen && !q.stub).sort((x, y) => x.value - y.value), out = [];
   for (const c of backs) { const st = E.clone(base); if (c === 'tpe') st.tpe[b] = 0; else c.forEach(q => { st.sel[E.key('p', b + '~' + q.name)] = 1 });
     let r; try { r = E.evaluate(st) } catch (e) { continue } if (!r[me].legal || !r[b].legal || !(r[me].after < r[me].before - 2)) continue;
     for (const k of picks) { if (E.okFor(r, b)) break; if (Object.keys(st.sel).filter(x => x[0] === 'k').length >= 3) break; st.sel[E.key('k', k.id)] = 1; try { r = E.evaluate(st) } catch (e) { break } if (!r[me].legal || !r[b].legal) break }

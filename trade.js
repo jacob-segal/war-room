@@ -273,7 +273,7 @@ function suggestions(res) {
     r.R.filter(x => x.tag.startsWith('elig:')).forEach(x => { const d = x.tag.slice(5); const st = clone(S); st.date = d; push(`Set the trade date to ${d}, when he becomes tradeable.`, st) });
     if (!okFor(res, t)) {
       const opts = [];
-      S.teams.filter(u => u !== t).forEach(u => (D.picks[u] || []).forEach(p => { const k = key('k', p.id); if (!S.sel[k] && !p.frozen) opts.push({ u, p, k }) }));
+      S.teams.filter(u => u !== t).forEach(u => (D.picks[u] || []).forEach(p => { const k = key('k', p.id); if (!S.sel[k] && !p.frozen && !p.stub) opts.push({ u, p, k }) }));
       opts.sort((a, b) => a.p.value - b.p.value);
       let found = false;
       for (const o of opts) { const st = clone(S); st.sel[o.k] = 1; if (S.teams.length > 2) st.dest[o.k] = t; const r2 = evaluate(st); if (okFor(r2, t) && okFor(r2, o.u) && r2[o.u].legal && r2[t].legal) { push(`Add ${o.u}'s ${o.p.label}: ${t} goes ${fu(r.gain.total)} → ${fu(r2[t].gain.total)} and ${o.u} still comes out ahead (${fu(r2[o.u].gain.total)}). Both say yes.`, st); found = true; break } }
@@ -281,7 +281,7 @@ function suggestions(res) {
     }
     if (r.R.some(x => x.tag === 'plan')) {
       const f = r.s.pkOut.find(e => e.p.rd === 1 && e.kind === 'pick'); const partner = destOf(f.k);
-      const secs = (D.picks[t] || []).filter(p => p.rd === 2 && !p.frozen && !S.sel[key('k', p.id)]).sort((a, b) => b.value - a.value).slice(0, 2);
+      const secs = (D.picks[t] || []).filter(p => p.rd === 2 && !p.frozen && !p.stub && !S.sel[key('k', p.id)]).sort((a, b) => b.value - a.value).slice(0, 2);
       if (secs.length) { const st = clone(S); delete st.sel[f.k]; secs.forEach(p => { st.sel[key('k', p.id)] = 1 }); const r2 = evaluate(st); push(`Offer ${secs.map(p => p.label.split(' ·')[0] + ' 2nd').join(' + ')} instead of the first: ${partner} goes ${fu(res[partner].gain.total)} → ${fu(r2[partner].gain.total)}${okFor(r2, partner) ? ', still a yes for them' : ', not enough for them'}.`, st) }
       if (f && f.p.clean && !S.prot[f.k]) { const st = clone(S); st.prot[f.k] = 10; const r2 = evaluate(st); push(`Or protect the first (top 10): ${partner} goes ${fu(res[partner].gain.total)} → ${fu(r2[partner].gain.total)}${okFor(r2, partner) ? ', still a yes for them' : ', not enough for them'}.`, st) }
     }
@@ -475,7 +475,7 @@ function findDeals(B, target, allowFirsts, offer, n = 3) {   // offer: a call to
   const combos = [[]]; pool.forEach((p, i) => { pool.slice(i + 1).forEach((q, j) => { combos.push([p, q]); pool.slice(i + j + 2).forEach(r => combos.push([p, q, r])) }); combos.push([p]) });
   combos.forEach(c => { if (!c.length && salaryOpts.length) return; const st = clone(base); c.forEach(p => { st.sel[key('p', B + '~' + p.name)] = 1 }); if (tryState(st)) salaryOpts.push(st) });
   salaryOpts.sort((a, b) => costOf(a, B).cost - costOf(b, B).cost);
-  const picks = (D.picks[B] || []).filter(p => !p.frozen && (allowFirsts || p.rd === 2)).sort((a, b) => a.value - b.value);
+  const picks = (D.picks[B] || []).filter(p => !p.frozen && !p.stub && (allowFirsts || p.rd === 2)).sort((a, b) => a.value - b.value);
   const deals = [];
   for (const st0 of salaryOpts.slice(0, 60)) {
     let st = clone(st0), r = evaluate(st);
