@@ -1795,7 +1795,8 @@ const DAILY_EPOCH = '2026-12-06', DMAX = 3, DBONUS = 10, MOVE_K = ['trade', 'sig
 const localDay = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') };
 const dDate = d => new Date(Date.parse(DAILY_EPOCH + 'T12:00:00Z') + (d.id - 1) * 864e5).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });   /* 12/6 Jacob: the date, not #1 */
 const dLab = d => d.prac ? '🎲 Practice' : `📅 Daily ${dDate(d)}`;   // 12/6 Jacob: practice = a random situation any time, its own save
-const dailyId = (asof = D.asof) => Math.max(1, days(DAILY_EPOCH, asof) + 1);   // 12/6 Jacob: the daily changes when the data does (about 10:30 AM ET), not at midnight, so everyone that day gets the same puzzle
+const todayStr = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(Date.now() - 3 * 36e5));   /* 12/6 Jacob: a new daily at 3 AM Pacific for everyone */
+const dailyId = (dt = todayStr()) => Math.max(1, days(DAILY_EPOCH, dt) + 1);   /* 12/6 Jacob: the daily flips at 3 AM Pacific. The morning job builds and checks the next 7 days, so there is always one ready */   // 12/6 Jacob: the daily changes when the data does (about 10:30 AM ET), not at midnight, so everyone that day gets the same puzzle
 const shuf = (a, rnd) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a };
 const isMove = e => e.kind === 'trade' || e.kind === 'buyout' || (e.kind === 'sign' && e.how !== 'min');   // 12/6 Jacob got stuck at 20 players: waivers and minimum signings are free roster cleanup (their value still counts)
 const dMoves = () => G.events.filter(e => !e.ai && isMove(e)).length;
@@ -1817,7 +1818,7 @@ const dProg = (d, r) => { if (!r) return 0; const c = x => Math.max(0, Math.min(
   if (d.kind === 'cut') return c((d.pay0 - r.pay) / d.amt); if (d.kind === 'exp') return .6 * c(-(r.nx || 0) / d.amt) + .4 * ((r.pki || 0) > 0 ? 1 : 0); if (d.kind === 'up' || d.kind === 'bench' || d.kind === 'hard' || d.kind === 'depth') return c(((r.low ?? d.low) - d.low) / (d.need || 3));
   if (d.kind === 'roster') return (r.ros0 ?? 15) <= 14 ? 1 : 0; if (d.kind === 'next') return c(-(r.nx || 0) / d.amt); return r.solved ? 1 : 0 };   // star, sell, over, cons
 const dMiss = (v, p) => Math.max(8, Math.min(59, Math.round(12 + 34 * (p || 0) + .17 * curve(v))));
-const dRel = (v, solved, vb, p) => { if (!solved) return dMiss(v, p); if (vb == null) return dScore(v, true); const gap = vb - v; return gap <= DTOL ? 100 : Math.max(56, Math.round(99 - 24 * (gap - DTOL) / .9)) };
+const dRel = (v, solved, vb, p) => { if (!solved) return dMiss(v, p); if (vb == null) return dScore(v, true); const gap = vb - v; return gap <= 1e-6 ? 100 : Math.max(56, Math.min(99, Math.round(99 - 43 * gap / Math.max(.25, vb)))) };   /* 12/6 Jacob: one path to 100, every other path spread below it */
 const dScore = (v, solved, p) => { const b = Math.round(curve(v)); return solved ? Math.min(100, b + DBONUS) : dMiss(v, p) };
 const DWHY = {   // 12/6 Jacob: 3 versions of every situation, each with its own reason
   tax: ['The owner won\'t pay the tax for a team that isn\'t a favorite.', 'Paying the tax again starts the clock on the repeater tax, which costs far more.', 'Ownership would rather bank the savings than pay for a few extra wins.'],
@@ -1941,7 +1942,7 @@ async function dailyPool(d, say) {   // every fair offer for your players that a
   const me = d.team, T = D.teams[me], ps = liveRoster(me).filter(p => !(p.elig && p.elig > D.asof) && p.sal > 1 && (p.name === d.star || !(T.stance === 'Sell' && (p.age || 30) <= 25.9)));   // a rebuilder never shops its young players, so don't call around about them
   const pool = [], add = (st0, b, mine) => { const st = E.clone(st0); st.date = D.asof; st.cashTo = {}; let r; try { r = E.evaluate(st) } catch (e) { return }
     if (!legalAll(st, r) || !E.okFor(r, b) || userBlock(st, r)) return;
-    const s = r[me].s; if (!s.inP.length && !s.pkIn.length) return; /* 12/6 Jacob (twice): never trade a guy for nothing. You get a player or a pick back, even in a salary dump; cap space or cash alone doesn't count */ if (s.inP.some(q => q.out || (E.PL[b] || []).some(z => z.name === q.name && (z.out || z.dead)))) return;   // 12/6 nightly scan caught Traoré (out to Jan 27): the trade copy has no injury flag, so check the live roster
+    const s = r[me].s; if (!s.inP.length && !s.pkIn.length) return; /* 12/6 Jacob (twice): never trade a guy for nothing. You get a player or a pick back, even in a salary dump; cap space or cash alone doesn't count */ if (s.inP.some(q => q.out || (E.PL[b] || []).some(z => z.name === q.name && (z.out || z.dead || !(z.box && z.box.season === 2027 && z.box.gp > 0))))) return;   /* 12/6 Jacob (Gueye, 0 games): nobody who hasn't played this season */   // 12/6 nightly scan caught Traoré (out to Jan 27): the trade copy has no injury flag, so check the live roster
     // 12/6 Jacob (Trey Murphy for VanVleet): situational realism. A rebuilder takes no 29+ vet on a multi year deal, and selling its star
     // must bring back picks or young players. A partner never gives up one of its starters unless the player it gets is clearly better.
     // And the worst offers stay plausible (no worse than about 0.6 of a 1st for you)
@@ -2063,8 +2064,13 @@ async function prebuildRun() {
     if (!d) continue; const bad = pbCheck(d); if (bad) { out.fail[bad] = (out.fail[bad] || 0) + 1; continue }
     out.ok.push(dKey(c)); out.kinds[c.kind] = (out.kinds[c.kind] || 0) + 1 }
   out.why = pickDaily.why;
-  const id = dailyId(), { tries, rnd } = dailyTries(id); let dd = null; try { dd = await pickDaily(tries, id, rnd, () => { }, false) } catch (e) { out.errors.push('daily: ' + e.message) }
-  out.daily = dd ? { id, key: dKey(dd), kind: dd.kind, team: dd.team, check: pbCheck(dd) || 'ok' } : { id, key: null };
+  out.days = []; const id0 = dailyId();
+  for (let id = id0; id < id0 + 7; id++) { let { tries, rnd } = dailyTries(id), dd = null, chk = 'none built';
+    const used = new Set(out.days.map(x => x.key)), recent = out.days.slice(-3).map(x => x.team); const lastK = out.days.length ? out.days[out.days.length - 1].kind : null; tries = tries.filter(c => !used.has(dKey(c)) && !recent.includes(c.team) && c.kind !== lastK);   /* no repeats: a new situation and a new team each day */
+    for (let a = 0; a < 6 && tries.length; a++) { const g0 = G, t0 = T0; try { dd = await pickDaily(tries, id, rnd, () => { }, false) } catch (e) { out.errors.push('daily ' + id + ': ' + e.message); dd = null } finally { G = g0; T0 = t0 }
+      if (!dd) break; chk = pbCheck(dd) || 'ok'; if (chk === 'ok') break; const k = dKey(dd); tries = tries.filter(c => dKey(c) !== k); dd = null; rnd = rngf(hashStr('wr-daily-' + id + '-' + a)) }
+    out.days.push(dd ? { id, key: dKey(dd), kind: dd.kind, team: dd.team, check: 'ok' } : { id, key: null, check: chk }) }
+  out.daily = out.days[0];
   try { await fetch('/prebuild-result', { method: 'POST', body: JSON.stringify(out) }) } catch (e) { }
   document.body.innerHTML = '<pre id="pb">' + esc(JSON.stringify(out)) + '</pre>' }
 function dailyTries(id) { const rnd = rngf(hashStr('wr-daily-' + id)), all = dailyCands();
@@ -2073,7 +2079,7 @@ function dailyTries(id) { const rnd = rngf(hashStr('wr-daily-' + id)), all = dai
     // 12/6 Jacob: every type of situation about equally often, then a team, with lots of variety. Kinds rotate in a fixed order,
     // and each kind walks its own shuffled list, so nothing repeats until that kind's list runs out
     const KS = shuf([...new Set(L.map(c => c.kind))].sort(), rngf(hashStr('wr-kindrot'))), nk = KS.length || 1;
-    const pre = PB && PB.daily && PB.daily.id === id && PB.daily.key ? L.filter(c => dKey(c) === PB.daily.key) : [];   // today's daily, already built and checked
+    const pk = PB && (PB.days || [PB.daily]).find(x => x && x.id === id && x.key), pre = pk ? L.filter(c => dKey(c) === pk.key) : [];   // today's daily, already built and checked
     return { tries: pre.concat(KS.map((_, k) => KS[(id + k) % nk]).flatMap(k => { const Lk = L.filter(c => c.kind === k); return [0, 1, 2].map(j => Lk[(Math.floor(id / nk) * 7 + j) % Lk.length]) }).filter(Boolean)).slice(0, 40), rnd } }
   let seen = []; try { seen = JSON.parse(localStorage.getItem('dsco-gm-pseen') || '[]') } catch (e) { }
   let P = all.filter(c => !dIsDaily(c)); if (PB && PB.ok && PB.ok.length >= 20) { const okS = new Set(PB.ok); P = P.filter(c => okS.has(dKey(c))) }   // only situations that passed today's check
@@ -2111,7 +2117,7 @@ function mcNode(d, T, pool, path, seen, prev) {
   const par = path[path.length - 1] === -1 && prev && prev.length ? prev[prev.length - 1] : [];   // 12/6 Jacob: after Stay put, at most 1 of the same deals comes back
   const pick = [], add = (o, loose) => { if (!o || pick.length >= MC_N || pick.some(p => p.k === o.k) || (par.includes(o.i) && pick.some(p => par.includes(p.i))) || (!loose && (pick.filter(p => p.o === o.o).length >= 2 || pick.some(p => mcOverlap(pool[p.i], pool[o.i]))))) return; pick.push(o) };
   const byV = c.slice().sort((a, b) => b.dv - a.dv), any = a => a[Math.floor(rnd() * a.length)];
-  if (!cur.solved) { let sol = byV.filter(o => o.solved); if (!sol.length && (path.length < 2 || rnd() < .65)) sol = all.filter(o => o.solved).sort((a, b) => b.dv - a.dv);
+  if (!cur.solved && rnd() < (path.length ? .85 : .95)) { let sol = byV.filter(o => o.solved);   /* 12/6 Jacob: the daily should be hard. A deal that does the job shows up 95% of the time in round 1, about 85% after, never guaranteed */ if (!sol.length && (path.length < 2 || rnd() < .65)) sol = all.filter(o => o.solved).sort((a, b) => b.dv - a.dv);
     if (sol.length) { const fresh = sol.filter(o => !o.seen); add(any((fresh.length ? fresh : sol).slice(0, 2))); if (sol.length > 2) add(sol[sol.length - 1]) }
     if (goalP.length > 1) add(any(goalP.filter(o => !pick.includes(o))));   // the goal player shows up in a second option too
     else { const pc = c.length ? c : all, best = pc.slice().sort((a, b) => b.pr - a.pr || b.dv - a.dv); if (best.length && best[0].pr > dProg(d, cur)) add(any(best.slice(0, 2))) } }   // 12/6: no one trade does it, so show the one that gets you furthest (two step fixes)
@@ -2248,9 +2254,10 @@ ${rd ? `<div class="gx-mc-so"><h5>So far</h5><ol>${path.map(i => `<li>${esc(mcPi
 }
 function mcResult() {
   teamTheme(G.team); const d = G.daily, K = DKIND[d.kind], path = d.picks, st = mcStatus(d, path), r = st.r, vb = d.mc.vb;
-  const score = dRel(r.v, st.solved, vb, dProg(d, r)), L = scoreLetter(score), f = (d.field || []).map(x => dRel(x[0], !!x[1], vb, x[3])), col = TCOL[G.team] ? tLift(G.team) : '#ff8a3d';
+  const same = (a, b) => a.length === b.length && a.every((x, j) => x === b[j]), lS = l => { const x = dRel(l.v, l.solved, vb, l.p); return x === 100 && !same(l.path, d.mc.best) ? 99 : x };
+  const score = (x => x === 100 && !same(path, d.mc.best) ? 99 : x)(dRel(r.v, st.solved, vb, dProg(d, r))), L = scoreLetter(score), f = (d.field || []).map(x => dRel(x[0], !!x[1], vb, x[3])), col = TCOL[G.team] ? tLift(G.team) : '#ff8a3d';
   const pct = f.length ? Math.round(100 * (f.filter(x => x < score).length + .5 * f.filter(x => x === score).length) / f.length) : null;
-  const leafBest = pre => Math.max(...d.mc.leaves.filter(l => pre.every((x, j) => l.path[j] === x)).map(l => dRel(l.v, l.solved, vb, l.p)));
+  const leafBest = pre => Math.max(...d.mc.leaves.filter(l => pre.every((x, j) => l.path[j] === x)).map(lS));
   const rows = path.map((i, k) => { const pre = path.slice(0, k), L1 = mcLine(d, pre.concat([i])), L0 = mcLine(d, pre), dv = L1.v - L0.v + .35 * (dProg(d, L1) - dProg(d, L0)),   // 12/6 Jacob (Sabonis, Monk for the Kings were Fs): a move is graded on its value AND how much of the job it does
       opts = d.mc.tree[pre.join(',')].concat([-1]);
     const sc = opts.map(o => leafBest(pre.concat([o]))), top = Math.max(...sc), bi = opts[sc.indexOf(top)], mine = leafBest(pre.concat([i])), mineBest = mine >= top;
@@ -2258,9 +2265,11 @@ function mcResult() {
     // Best pick = A+, and each point of the best reachable score you gave up takes a point off
     const rs = Math.max(0, Math.min(100, 100 - (top - mine) * 1.3)), rl = scoreLetter(rs);
     const rank = sc.filter(x => x > mine + 1e-9).length;   /* 12/6 Jacob: Wordle blocks, green = best option that round, yellow = 2nd best, red = 3rd or worse */
-    return { i, pre, dv, bi, mineBest, mine, top, rl, sq: rank === 0 ? '🟩' : rank === 1 ? '🟨' : '🟥' } });
+    return { i, pre, dv, bi, mineBest, mine, top, rl, tie: sc.filter(x => x >= top - 1e-9).length, sq: rank === 0 ? '🟩' : rank === 1 ? '🟨' : '🟥' } });
   const blocks = rows.map(x => x.sq).join(''), share = `War Room Daily ${dDate(d)} 🏀\n${blocks} ${score}/100 (${L})\n${K.ic} ${K.t}: ${NM[G.team]} ${st.solved ? '✅' : '❌'}${pct != null ? `\nBetter than ${pct}% of GMs` : ''}\njacob-segal.github.io/war-room/daily.html`;
-  const les = DLESSON[d.kind], bp = d.mc.best;
+  const les = DLESSON[d.kind], bp = (() => {   /* 12/6 Jacob: when several routes reach the top score, the path to 100 follows your picks as far as they stayed on one */
+    const sc0 = lS, top0 = Math.max(...d.mc.leaves.map(sc0)), pre = l => { let k = 0; while (k < path.length && l.path[k] === path[k]) k++; return k };
+    const c = d.mc.leaves.filter(l => sc0(l) >= top0 - 1e-9).sort((a, b) => pre(b) - pre(a) || b.v - a.v)[0]; return c ? c.path : d.mc.best })();
   $('#gm').innerHTML = `<div class="gx"><div class="gx-dres" style="--tc:${col}">
 <div class="gx-dres-h"><span class="gx-logo">${G.team}</span><div><b>War Room ${d.prac ? 'practice' : `Daily ${dDate(d)}`}</b><small>${K.ic} ${K.t} · ${esc(NM[G.team])}</small></div></div>
 ${d.prac ? '<p class="gx-pracb">🎲 PRACTICE RUN · random situation, just for you · not today\'s daily, so there\'s nothing to share</p>' : ''}<div class="gx-dres-s"><b>${score}</b><i>/100</i><span class="gx-letter g-${L[0]}">${L}</span></div>${d.prac ? '' : `<div class="gx-blocks" title="Each round: 🟩 best option, 🟨 2nd best, 🟥 3rd or worse">${blocks}</div><div class="gx-row gx-shr"><button class="gx-btn pri" type="button" data-act="share" data-s="${esc(share)}">📋 Copy</button>${navigator.share ? `<button class="gx-btn" type="button" data-act="dshare" data-s="${esc(share)}">📤 Share</button>` : ''}</div>`}
@@ -2268,7 +2277,7 @@ ${d.prac ? '<p class="gx-pracb">🎲 PRACTICE RUN · random situation, just for 
 ${pct != null ? `<p class="gx-dres-p">Better than <b>${pct}%</b> of 400 simulated GMs who got the same job</p>${curveSvg(f, score, 100, col)}` : ''}
 <div class="gx-mc-goal${st.solved ? ' ok' : ''}"><span>🎯 The job</span><b>${st.solved ? '✅' : '❌'} ${esc(K.goal(d))}</b><i>${esc(st.now)}${st.solved ? '' : ' · not fixed, so the score stays under 60'}</i></div>
 ${mcLineup(d, path, 'Your lineup after')}
-<h4 class="gx-h4">Your picks</h4><div class="gx-feed">${rows.map((x, k) => `<div class="gx-fi"><span>Round ${k + 1}</span><div class="gx-fib"><div class="gx-fih"><span class="gx-mg g-${x.rl[0]}" title="Round grade: your pick versus the best option this round">${x.rl}</span><b class="gx-fitt">${esc(mcPicked(d, x.i))}</b></div>${x.mineBest ? '<small>✅ You picked the best available option</small>' : ''}${x.mineBest ? '' : `<details class="gx-whyd gx-mcwhy gx-mcbest"><summary>Best available option: ${esc(mcPicked(d, x.bi))}</summary><p class="gx-sub">${esc(mcBetter(d, x.pre, x.i, x.bi))}</p>${mcWhy(d, x.pre, x.bi).replace('<details class="gx-whyd gx-mcwhy"><summary>Why</summary>', '<div>').replace(/<\/details>$/, '</div>')}</details>`}${mcWhy(d, x.pre, x.i, `<li><b>Grade:</b> ${x.mineBest ? `the best option this round. From here you could still reach ${x.top}.` : `the best option this round could still reach ${x.top}. After yours, the best you could reach was ${x.mine}.`}</li>`)}</div></div>`).join('')}</div>
+<h4 class="gx-h4">Your picks</h4><div class="gx-feed">${rows.map((x, k) => `<div class="gx-fi"><span>Round ${k + 1}</span><div class="gx-fib"><div class="gx-fih"><span class="gx-mg g-${x.rl[0]}" title="Round grade: your pick versus the best option this round">${x.rl}</span><b class="gx-fitt">${esc(mcPicked(d, x.i))}</b></div>${x.mineBest ? (x.tie > 1 ? `<small>✅ Tied for the best option: ${x.tie} picks this round could still reach 100, so the order you do things in can differ from the path to 100</small>` : '<small>✅ You picked the best available option</small>') : ''}${x.mineBest ? '' : `<details class="gx-whyd gx-mcwhy gx-mcbest"><summary>Best available option: ${esc(mcPicked(d, x.bi))}</summary><p class="gx-sub">${esc(mcBetter(d, x.pre, x.i, x.bi))}</p>${mcWhy(d, x.pre, x.bi).replace('<details class="gx-whyd gx-mcwhy"><summary>Why</summary>', '<div>').replace(/<\/details>$/, '</div>')}</details>`}${mcWhy(d, x.pre, x.i, `<li><b>Grade:</b> ${x.mineBest ? `the best option this round. From here you could still reach ${x.top}.` : `the best option this round could still reach ${x.top}. After yours, the best you could reach was ${x.mine}.`}</li>`)}</div></div>`).join('')}</div>
 ${score < 100 ? `<details class="gx-best"><summary>🏆 The path to 100</summary><div class="gx-feed gx-bpf">${bp.map((i, k) => `<div class="gx-fi"><span>Round ${k + 1}</span><div class="gx-fib"><div class="gx-fih"><b class="gx-fitt">${esc(mcPicked(d, i))}</b></div>${mcWhy(d, bp.slice(0, k), i)}</div></div>`).join('')}</div></details>` : ''}
 ${r.fill || r.cut ? `<p class="gx-sub">Roster cleanup was done for you: ${r.fill ? `${r.fill} minimum signing${r.fill > 1 ? 's' : ''}` : ''}${r.fill && r.cut ? ' and ' : ''}${r.cut ? `${r.cut} waiver${r.cut > 1 ? 's' : ''} (their pay still counts)` : ''}, to land at 14 to 15 players.</p>` : ''}
 <div class="gx-row" style="justify-content:center;gap:10px;margin-top:14px"><button class="gx-btn" type="button" data-act="newprac">🎲 ${d.prac ? 'Another' : 'Practice a'} random situation</button><a class="gx-btn" href="play.html">🏀 Deadline Run ▸</a></div>
@@ -2499,9 +2508,8 @@ document.addEventListener('click', onClick); document.addEventListener('change',
 if (PREBUILD) { prebuildRun(); return }
 G = load();
 if (DAILY && (!G || !G.daily || !G.daily.mc)) { if (localStorage.getItem(SNAP)) { try { localStorage.removeItem(SNAP); localStorage.removeItem(SKEY) } catch (e) { } location.reload(); return } startDaily(PRACTICE ? Math.floor(Math.random() * 1e9) : dailyId()); return }
-if (DAILY && !PRACTICE) fetch('daily.json', { cache: 'no-store' }).then(r => r.json()).then(j => {   // a new daily is out: move to it, unless you're in the middle of this one
-  const n = j && j.asof ? dailyId(j.asof) : 0; let tried = ''; try { tried = sessionStorage.getItem('gx-dnew') } catch (e) { }
-  if (n > G.daily.id && tried !== String(n) && (G.done || !(G.daily.picks || []).length)) { try { sessionStorage.setItem('gx-dnew', String(n)); localStorage.removeItem(SNAP); localStorage.removeItem(SKEY) } catch (e) { } location.reload() } }).catch(() => { });   // once per new daily, so a slow data file can't loop
+if (DAILY && !PRACTICE) { const n = dailyId(); let tried = ''; try { tried = sessionStorage.getItem('gx-dnew') } catch (e) { }   /* a new day: move to its daily, unless you're in the middle of this one */
+  if (n > G.daily.id && tried !== String(n) && (G.done || !(G.daily.picks || []).length)) { try { sessionStorage.setItem('gx-dnew', String(n)); localStorage.removeItem(SNAP); localStorage.removeItem(SKEY) } catch (e) { } location.reload(); return } }   // once per new daily, so a slow data file can't loop
 if (!G || !D.teams[G.team]) { try { localStorage.removeItem(SNAP) } catch (e) { } pickScreen(); return }
 T0 = JSON.parse(JSON.stringify(D.teams[G.team]));
 if (G.dir && G.dir !== T0.stance) { T0.hold = true; T0.stance = G.dir; D.teams[G.team].stance = G.dir }   // a middle team that picked a direction is graded (and trades) on it
