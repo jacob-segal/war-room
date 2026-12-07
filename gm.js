@@ -554,7 +554,7 @@ details.gx-db-why summary{cursor:pointer;font-weight:700;font-size:13px;color:va
 .gx-dres{max-width:640px;margin:10px auto;padding:20px 22px;border-radius:18px;border:1px solid var(--ln);background:linear-gradient(160deg,color-mix(in srgb,var(--tc) 18%,transparent),transparent 55%),var(--pn)}
 .gx-dres-h{display:flex;gap:12px;align-items:center}.gx-dres-h b{display:block;font:800 18px var(--sans)}.gx-dres-h small{color:var(--muted)}
 .gx-blocks{font-size:34px;letter-spacing:4px;margin:6px 0 8px}.gx-shr{gap:10px;margin-bottom:10px}.gx-dres-s{display:flex;align-items:baseline;gap:8px;margin:14px 0 2px}.gx-dres-s b{font:900 64px/1 var(--sans)}.gx-dres-s i{color:var(--muted);font-style:normal}.gx-dres-s .gx-letter{margin-left:10px;align-self:center}
-.gx-dres-p{margin:4px 0 6px;color:var(--muted)}.gx-dres-p b{color:var(--fg)}.gx-curve{width:100%;height:auto;color:var(--muted);margin-bottom:6px}
+.gx-streak{margin:0 0 10px;font-size:22px}.gx-streak b{font-size:24px}.gx-dres-p{margin:4px 0 6px;color:var(--muted)}.gx-dres-p b{color:var(--fg)}.gx-curve{width:100%;height:auto;color:var(--muted);margin-bottom:6px}
 .gx-dres-k{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:13px;margin:8px 0}.gx-dres-k span{color:var(--muted)}
 .gx-best{margin-top:12px;padding:10px 12px;border:1px dashed var(--ln);border-radius:12px}.gx-best summary{cursor:pointer;font-weight:700}
 .gx-drules{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:0 0 14px}@media(max-width:900px){.gx-drules{grid-template-columns:1fr 1fr}}
@@ -2262,6 +2262,10 @@ ${rd ? `<div class="gx-mc-so"><h5>So far</h5><ol>${path.map(i => `<li>${esc(mcPi
 <p class="gx-sub" style="text-align:center;margin-top:14px">${d.prac ? `<a href="daily?practice" data-act="newprac">🎲 New practice situation</a> · <a href="daily">📅 Today's daily</a>` : `Want more? <a href="daily?practice" data-act="newprac">🎲 Practice on a random situation</a>. Today's daily stays saved.`}</p>
 </div></div></div>`;
 }
+/* 12/7 Jacob: daily streak, like Wordle. Lives in this browser only (dsco-gm-streak) */
+function dStreak(id) { let s = { last: 0, cur: 0, best: 0, n: 0 }; try { s = Object.assign(s, JSON.parse(localStorage.getItem('dsco-gm-streak') || '{}')) } catch (e) { }
+  if (id && s.last !== id) { s.cur = s.last === id - 1 ? s.cur + 1 : 1; s.last = id; s.n++; s.best = Math.max(s.best, s.cur); try { localStorage.setItem('dsco-gm-streak', JSON.stringify(s)) } catch (e) { } }
+  return s }
 function mcResult() {
   teamTheme(G.team); const d = G.daily, K = DKIND[d.kind], path = d.picks, st = mcStatus(d, path), r = st.r, vb = d.mc.vb;
   const same = (a, b) => a.length === b.length && a.every((x, j) => x === b[j]), lS = l => { const x = dRel(l.v, l.solved, vb, l.p); return x === 100 && !same(l.path, d.mc.best) ? 99 : x };
@@ -2276,13 +2280,13 @@ function mcResult() {
     const rs = Math.max(0, Math.min(100, 100 - (top - mine) * 1.3)), rl = scoreLetter(rs);
     const rank = sc.filter(x => x > mine + 1e-9).length;   /* 12/6 Jacob: Wordle blocks, green = best option that round, yellow = 2nd best, red = 3rd or worse */
     return { i, pre, dv, bi, mineBest, mine, top, rl, tie: sc.filter(x => x >= top - 1e-9).length, sq: rank === 0 ? '🟩' : rank === 1 ? '🟨' : '🟥' } });
-  const blocks = rows.map(x => x.sq).join(''), share = `War Room Daily ${dDate(d)} 🏀\n${blocks} ${score}/100 (${L})\n${K.ic} ${K.t}: ${NM[G.team]} ${st.solved ? '✅' : '❌'}${pct != null ? `\nBetter than ${pct}% of GMs` : ''}\nwarroomhoops.com/daily`;
+  const sk = d.prac ? null : dStreak(d.id), blocks = rows.map(x => x.sq).join(''), share = `War Room Daily ${dDate(d)} 🏀\n${blocks} ${score}/100 (${L})${sk && sk.cur > 1 ? ` 🔥${sk.cur}` : ''}\n${K.ic} ${K.t}: ${NM[G.team]} ${st.solved ? '✅' : '❌'}${pct != null ? `\nBetter than ${pct}% of GMs` : ''}\nwarroomhoops.com/daily`;
   const les = DLESSON[d.kind], bp = (() => {   /* 12/6 Jacob: when several routes reach the top score, the path to 100 follows your picks as far as they stayed on one */
     const sc0 = lS, top0 = Math.max(...d.mc.leaves.map(sc0)), pre = l => { let k = 0; while (k < path.length && l.path[k] === path[k]) k++; return k };
     const c = d.mc.leaves.filter(l => sc0(l) >= top0 - 1e-9).sort((a, b) => pre(b) - pre(a) || b.v - a.v)[0]; return c ? c.path : d.mc.best })();
   $('#gm').innerHTML = `<div class="gx"><div class="gx-dres" style="--tc:${col}">
 <div class="gx-dres-h"><span class="gx-logo">${G.team}</span><div><b>War Room ${d.prac ? 'practice' : `Daily ${dDate(d)}`}</b><small>${K.ic} ${K.t} · ${esc(NM[G.team])}</small></div></div>
-${d.prac ? '<p class="gx-pracb">🎲 PRACTICE RUN · random situation, just for you · not today\'s daily, so there\'s nothing to share</p>' : ''}<div class="gx-dres-s"><b>${score}</b><i>/100</i><span class="gx-letter g-${L[0]}">${L}</span></div>${d.prac ? '' : `<div class="gx-blocks" title="Each round: 🟩 best option, 🟨 2nd best, 🟥 3rd or worse">${blocks}</div><div class="gx-row gx-shr"><button class="gx-btn pri" type="button" data-act="share" data-s="${esc(share)}">📋 Copy</button>${navigator.share ? `<button class="gx-btn" type="button" data-act="dshare" data-s="${esc(share)}">📤 Share</button>` : ''}</div>`}
+${d.prac ? '<p class="gx-pracb">🎲 PRACTICE RUN · random situation, just for you · not today\'s daily, so there\'s nothing to share</p>' : ''}<div class="gx-dres-s"><b>${score}</b><i>/100</i><span class="gx-letter g-${L[0]}">${L}</span></div>${d.prac ? '' : `<div class="gx-blocks" title="Each round: 🟩 best option, 🟨 2nd best, 🟥 3rd or worse">${blocks}</div>${sk ? `<p class="gx-streak" title="Days in a row you've played the daily">🔥 <b>${sk.cur}</b></p>` : ''}<div class="gx-row gx-shr"><button class="gx-btn pri" type="button" data-act="share" data-s="${esc(share)}">📋 Copy</button>${navigator.share ? `<button class="gx-btn" type="button" data-act="dshare" data-s="${esc(share)}">📤 Share</button>` : ''}</div>`}
 <div class="gx-lesson big"><span>📜 Today's rule</span><b>${esc(les[0])}${ti({ 'Luxury tax': 'tax', '2nd apron': 'a2', '1st apron': 'a1', 'Hard cap': 'hard', 'Aggregation': 'agg', 'Roster limits': 'roster' }[les[0]] || '')}</b><p>${esc(les[1])}</p><a href="how#cba">More in the CBA guide ▸</a></div>
 ${pct != null ? `<p class="gx-dres-p">Better than <b>${pct}%</b> of 400 simulated GMs who got the same job</p>${curveSvg(f, score, 100, col)}` : ''}
 <div class="gx-mc-goal${st.solved ? ' ok' : ''}"><span>🎯 The job</span><b>${st.solved ? '✅' : '❌'} ${esc(K.goal(d))}</b><i>${esc(st.now)}${st.solved ? '' : ' · not fixed, so the score stays under 60'}</i></div>
