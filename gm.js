@@ -2030,6 +2030,8 @@ function dTune(d, T, pool) {
 /* 12/7 Jacob (Evans for Conwell, worth 0.00, sat on the path to 100): a trade has to earn its spot. Each trade costs a little
    when picking the path to 100, so Stay put beats a deal that adds about nothing */
 const dKeep = l => l.v - .03 * l.path.filter(i => i >= 0).length;
+/* 12/7 Jacob: the path to 100 can stay put once at most. Stay put is always an option, but the right answer is never two of them */
+const dStay2 = l => l.path.filter(i => i < 0).length > 1 ? 1 : 0;
 async function pickDaily(tries, id, rnd, say, prac = PRACTICE) {   // the first situation our search can fix well; sets G and T0 to it
   for (const c of tries) {
     const T = D.teams[c.team], d = Object.assign({ id, day: localDay(), pay0: T.pay, prac }, c); if (c.kind === 'cut' && !d.amt) d.amt = [8, 10, 12, 15][Math.floor(rnd() * 4)];
@@ -2040,7 +2042,7 @@ async function pickDaily(tries, id, rnd, say, prac = PRACTICE) {   // the first 
     const pool = await dailyPool(d, s => say(`${NM[c.team]}: ${s}`));
     d.wc = lineScore.wc;
     if (!dTune(d, T, pool)) { const W = (pickDaily.why = pickDaily.why || {}); W.tune = (W.tune || 0) + 1; continue }
-    const { tree, leaves } = mcTree(d, T, pool), sol = leaves.filter(l => l.solved).sort((a, b) => dKeep(b) - dKeep(a));
+    const { tree, leaves } = mcTree(d, T, pool), sol = leaves.filter(l => l.solved).sort((a, b) => (dStay2(a) - dStay2(b)) || dKeep(b) - dKeep(a));
     const W = (pickDaily.why = pickDaily.why || {}); if (!sol.length || dScore(sol[0].v, true) < ({ tax: 0, cut: 0, a1: 0, a2: 0, over: 0 }[c.kind] ?? 60)) {   /* salary dumps always cost something; grades are relative anyway */ W[sol.length ? 'low' : 'nosol'] = (W[sol.length ? 'low' : 'nosol'] || 0) + 1; if (!sol.length) W['ns_' + c.kind] = (W['ns_' + c.kind] || 0) + 1; continue }
     if (Object.values(tree).some(v => v.length < MC_N)) { W.short = (W.short || 0) + 1; Object.entries(tree).forEach(([k, v]) => { if (v.length < MC_N) { const r = 'r' + (k === '' ? 1 : k.split(',').length + 1); W[r] = (W[r] || 0) + 1 } }); continue }   // 12/6 Jacob: every round shows 3 trades plus Stay put, or we pick another situation
     d.pool = pool; d.picks = []; d.mc = { tree, leaves, vb: sol[0].v, best: sol[0].path };

@@ -74,7 +74,19 @@ function tax(over, rep) { if (over <= 0) return 0; const r = rep ? [2.5, 2.75, 3
 function status(p) { return p >= D.a2 ? 'Over 2nd apron' : p >= D.a1 ? 'Over 1st apron' : p >= D.tax ? 'Over tax' : p >= D.cap ? 'Over cap' : 'Under cap' }
 function share(p) { return Math.min(p.mpg || 0, 34) / 48 }
 // 12/5: team strength per player = 50% impact + 50% box score quality (gm_tools str, backtest/star_power_test.py). Falls back to impact
-function sv(p) { return p.str != null ? p.str : (p.imp || 0) }
+// 12/7 Jacob (eye test: Capela for Okongwu fair, Kalkbrenner for Thiero an F): the engine picked who plays by overall but scored them on
+// impact alone, so a 75 overall with a weak impact number made his new team worse. Now each player's strength is 50% str and 50% what his
+// overall says (str fit on overall among 15+ mpg players, r = .87), and a role check: a player in fewer than 20 minutes a night this season
+// (5+ games) is pulled toward replacement level by his share of 20. Team strength vs this season's net rating: r .715 -> .737
+let SVF = null;
+function svFit() { const r = PL_ALL().filter(p => !p.dead && (p.mpg || 0) >= 15 && p.str != null && p.ovr), n = r.length; if (n < 30) return { a: 0, b: 0, R: -1, ok: false };
+  const mx = r.reduce((s, p) => s + p.ovr, 0) / n, my = r.reduce((s, p) => s + p.str, 0) / n, a = r.reduce((s, p) => s + (p.ovr - mx) * (p.str - my), 0) / r.reduce((s, p) => s + (p.ovr - mx) ** 2, 0);
+  const st = r.map(p => p.str).sort((x, y) => x - y); return { a, b: my - a * mx, R: st[Math.floor(.1 * n)], ok: true } }
+function PL_ALL() { return D.players || [] }
+function sv(p) { let s = p.str != null ? p.str : (p.imp || 0); SVF = SVF || svFit();
+  if (SVF.ok && p.ovr) s = .5 * s + .5 * (SVF.a * p.ovr + SVF.b);
+  if (SVF.ok && s > SVF.R && (p.gp || 0) >= 5) s = SVF.R + (s - SVF.R) * Math.min(1, (p.mpg0 ?? p.mpg ?? 0) / 20);   // mpg0: real minutes before the injury discount
+  return s }
 // 12/5 Jacob: a trade used to count each player at his OLD team's minutes, so minutes weren't conserved (send out 148 a night, take back
 // 110, and the missing 38 counted as nothing). Now a team's strength is its full 240 minute rotation, built the way the Roster page
 // suggests minutes: top 10 players who play, by overall; each gets 70% from a ladder (34 for the best down to 8 for the 10th) and
@@ -83,7 +95,8 @@ const ROT_LADDER = [34, 33, 32, 31, 30, 24, 20, 16, 12, 8];
 function rotStr(ps) {
   const play = ps.filter(p => !p.dead && (p.mpg || 0) > 0).sort((a, b) => (b.ovr || 0) - (a.ovr || 0) || (b.mpg || 0) - (a.mpg || 0)).slice(0, 10);
   if (!play.length) return 0;
-  const realTot = play.reduce((a, p) => a + (p.mpg || 0), 0) || 1, w = play.map((p, i) => .7 * ROT_LADDER[i] + .3 * (p.mpg || 0) * 240 / realTot);
+  const w = play.map((p, i) => ROT_LADDER[i]);   // 12/7: minutes by rotation slot only. Using a newcomer's old team minutes let a 10th man
+  // who played 18 a night elsewhere take normalized minutes from the stars, so adding a better bench player could lower a team
   const k = 240 / w.reduce((a, b) => a + b, 0); return play.reduce((a, p, i) => a + sv(p) * Math.min(40, w[i] * k) / 48, 0);
 }
 // change in a team's strength when players leave and join it
