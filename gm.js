@@ -442,7 +442,7 @@ async function start(t) {
 .gx-letter{display:inline-grid;place-items:center;min-width:40px;height:40px;padding:0 6px;border-radius:10px;font:900 20px/1 var(--sans);background:rgba(255,255,255,.07);color:var(--fg)}
 .gx-letter.big{min-width:68px;height:68px;font-size:36px;border-radius:14px}
 .gx-letter.g-A{background:var(--good-bg);color:var(--good)}.gx-letter.g-B{background:rgba(110,168,255,.15);color:#9cc2ff}.gx-letter.g-D,.gx-letter.g-F{background:var(--bad-bg);color:var(--bad)}
-.gx-simple .gx-roster tr:not(.gx-pd)>:is(:nth-child(3),:nth-child(5),:nth-child(6),:nth-child(7)),.gx-simple .gx-fat tr>:nth-child(6){display:none}.gx-acts{margin-left:auto;display:flex;gap:6px;flex-wrap:nowrap}.gx-top .gx-acts .gx-btn{padding:7px 11px;font-size:13px;white-space:nowrap}@media(min-width:900px){.gx-top:not(.gx-dtop){flex-wrap:nowrap}}
+.gx-simple .gx-ntags{display:none}.gx-simple .gx-roster tr:not(.gx-pd)>:is(:nth-child(3),:nth-child(5),:nth-child(6),:nth-child(7)),.gx-simple .gx-fat tr>:nth-child(6){display:none}.gx-acts{margin-left:auto;display:flex;gap:6px;flex-wrap:nowrap}.gx-top .gx-acts .gx-btn{padding:7px 11px;font-size:13px;white-space:nowrap}@media(min-width:900px){.gx-top:not(.gx-dtop){flex-wrap:nowrap}}
 .gx-btn{display:inline-flex;align-items:center;gap:6px;font:700 13px/1 var(--sans);padding:10px 16px;border-radius:999px;border:1px solid var(--ln);background:rgba(255,255,255,.05);color:var(--fg);cursor:pointer;white-space:nowrap}
 .gx-btn:hover:not(:disabled){border-color:var(--muted)}.gx-btn:disabled{opacity:.45;cursor:not-allowed}
 .gx-btn.pri{background:linear-gradient(180deg,#ff9a52,#f07a2a);border-color:#f07a2a;color:#1b0e04;box-shadow:0 6px 18px rgba(255,138,61,.25)}
@@ -1091,8 +1091,8 @@ function homeTab(sc) {
     if (o.showC && !o._opts) o._opts = counterOpts(o);
     const cp = o.showC ? `<div class="gx-cpanel"><b>Counter: ask for one more thing</b>${o._opts.length ? o._opts.map((c, j) => `<button class="gx-btn" type="button" data-act="oc" data-i="${i}" data-j="${j}">+ ${esc(c.label)} <small>${TIERW[tierOf(c.r[o.from])]}</small></button>`).join('') : '<p class="gx-sub">Nothing more they could add that keeps it legal.</p>'}<button class="gx-btn gx-own" type="button" data-act="oopen" data-i="${i}">✏️ Make your own counter</button><small class="gx-sub">${patBar(o.from)} · insulting asks end the call, close ones barely cost patience</small></div>` : '';
     msgs.push(`<div class="gx-msg offer${o.call ? ' gx-call' : ''}" id="gx-off-${i}"><div class="gx-mfrom"><span class="gx-logo sm">${o.from}</span><b>${o.call ? '📞 ' : ''}Trade offer from ${esc(NM[o.from])}</b><span class="gx-tag">open until the week ends</span></div>
-${o.reply ? `<p class="gx-gmsay">💬 ${esc(o.reply)}</p>` : ''}<ul class="gx-notes2"><li>They want <b>${esc(o.player)}</b></li><li>They give <b>${esc(get)}</b></li></ul>${meter(res[t].gain.total, 'Good for you?', true)}${reasonHtml(res[t], t)}
-<div class="gx-row"><button class="gx-btn pri" type="button" data-act="oa" data-i="${i}">Accept</button><button class="gx-btn" type="button" data-act="ocshow" data-i="${i}">↩️ Counter</button><button class="gx-btn" type="button" data-act="oopen" data-i="${i}">Open in Trade</button><button class="gx-btn ghost" type="button" data-act="od" data-i="${i}">Decline</button></div>${cp}</div>`) });
+${o.reply ? `<p class="gx-gmsay">💬 ${esc(o.reply)}</p>` : ''}<ul class="gx-notes2"><li>They want <b>${esc(o.player)}</b></li><li>They give <b>${esc(get)}</b></li></ul>
+<div class="gx-row"><button class="gx-btn pri" type="button" data-act="oa" data-i="${i}">Accept</button><button class="gx-btn" type="button" data-act="ocshow" data-i="${i}">↩️ Counter</button><button class="gx-btn" type="button" data-act="oopen" data-i="${i}">See details</button><button class="gx-btn ghost" type="button" data-act="od" data-i="${i}">Decline</button></div>${cp}</div>`) });
   if (lw) msgs.push(`<div class="gx-msg"><div class="gx-mfrom"><span class="gx-logo sm lg">NBA</span><b>Week recap · ${fmtD(lw.date)}</b></div><ul class="gx-notes2">${lastWeek ? `<li>🏀 Went <b>${lastWeek}</b> · now ${T.w}-${T.l}</li>` : ''}<li>${lgN ? `🚨 <b>${lgN} trade${lgN > 1 ? 's' : ''}</b> around the league` : '😴 No trades around the league'}</li></ul><div class="gx-row"><button class="gx-btn" type="button" data-tab="league">League news</button><button class="gx-btn" type="button" data-tab="sched">Schedule</button></div></div>`);
   msgs.push(`<div class="gx-msg owner"><div class="gx-mfrom"><span class="gx-logo sm own">GM</span><b>From the owner</b><span class="gx-tag">${fmtD(G.began)}</span></div>
 <ul class="gx-notes2"><li>🎯 Plan: <b>${GOAL_SHORT[T0.stance].toLowerCase()}</b>${T0.hold ? ' (your call)' : ''}</li>${dirPick()}<li>📅 Deadline: <b>${fmtD(DEADLINE)}</b></li><li>📉 Fix these: ${T0.needs.map(n => `<span class="gx-chip">${esc(n.need)} · ${n.rank}${ord(n.rank)}</span>`).join(' ')}</li><li>📞 Other teams will call with offers</li><li>⚠️ Every move is final</li></ul></div>`);
@@ -1225,7 +1225,7 @@ function assetList(t) {
   const fitT = t === G.team ? desk.teams.find(x => x !== t) : G.team;   // their players: fit for you; yours: fit for them
   const coreS = new Set();   // 12/5 Jacob: no core flag; core players just cost more (see E.coreCost)
   return tabs + `<div class="gx-asort">${segHtml(SORTS, aSort, 'asort')}</div>` + sortBy(ps, aSort, fitT).map(p => { const k = E.key('p', t + '~' + p.name), lock = p.elig && p.elig > st.date, isCore = t !== G.team && coreS.has(p.name);
-    return row(k, `${badge(p)}<span class="gx-an"><b>${esc(p.name)}${fire(p)}</b>${outTag(p)}${needTags(p)}<small>${primary(p)} · ${m1(p.sal)} ${thru(p)}${p.kick ? ` · <span class="gx-nw">💰 ${p.kick}% kicker</span>` : ''}${lock ? ` · locked until ${fmtD(p.elig)}` : p.box && !isCore ? ` · ${p.box.ppg} pts, ${p.box.rpg} reb, ${p.box.apg} ast` : ''}${aSort === 'fit' ? ` · fit ${Math.round(fitOf(p, fitT) * 100)}` : ''}</small></span>`, lock) }).join('');
+    return row(k, `${badge(p)}<span class="gx-an"><b>${esc(p.name)}${fire(p)}</b>${outTag(p)}${needTags(p)}<small>${primary(p)} · ${m1(p.sal)} ${thru(p)}${p.kick ? ` · <span class="gx-nw">💰 ${p.kick}% kicker</span>` : ''}${lock ? ` · locked until ${fmtD(p.elig)}` : p.box && !isCore && !SIMPLE ? ` · ${p.box.ppg} pts, ${p.box.rpg} reb, ${p.box.apg} ast` : ''}${aSort === 'fit' ? ` · fit ${Math.round(fitOf(p, fitT) * 100)}` : ''}</small></span>`, lock) }).join('');
 }
 function trayItems(res, t) {   // what team t receives
   const s = res[t].s, three = desk.teams.length > 2;
@@ -1706,7 +1706,7 @@ function balanceCols() {
     }
     // still uneven (one giant card)? cap the tallest card on the long side so it scrolls inside its box
     const h = cols.map(c => c.getBoundingClientRect().height), hi = h[0] > h[1] ? 0 : 1, ex = h[hi] - h[1 - hi];
-    if (ex > 120) { const big = [...cols[hi].children].filter(k => k.matches('section.gx-card')).sort((a, b) => b.offsetHeight - a.offsetHeight)[0];
+    if (false && ex > 120) { const big = [...cols[hi].children].filter(k => k.matches('section.gx-card')).sort((a, b) => b.offsetHeight - a.offsetHeight)[0];
       if (big) { const tgt = Math.max(440, big.offsetHeight - ex); if (tgt < big.offsetHeight - 60) { big.style.maxHeight = tgt + 'px'; big.style.overflowY = 'auto'; big.classList.add('gx-capped') } } }
   });
 }
