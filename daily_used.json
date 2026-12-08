@@ -4,6 +4,6 @@
  "MIA:tax": 2,
  "TOR:star": 2,
  "key:2": "star:TOR:RJ Barrett:1",
- "DAL:bench": 3,
- "key:3": "bench:DAL:Caleb Martin:0"
+ "key:3": "roster:ATL::1",
+ "ATL:roster": 3
 }
