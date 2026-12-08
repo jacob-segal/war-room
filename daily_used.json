@@ -3,5 +3,7 @@
  "LAL:picks": 2,
  "MIA:tax": 2,
  "TOR:star": 2,
- "key:2": "star:TOR:RJ Barrett:1"
+ "key:2": "star:TOR:RJ Barrett:1",
+ "DAL:bench": 3,
+ "key:3": "bench:DAL:Caleb Martin:0"
 }
