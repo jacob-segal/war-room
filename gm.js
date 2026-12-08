@@ -793,8 +793,8 @@ const rotOn = () => G.rot && Object.keys(G.rot).length && rotTotal(rotCur()) ===
 const PP_FALL = { G: 'PG', 'G-F': 'SG', 'F-G': 'SF', F: 'SF', 'F-C': 'PF', 'C-F': 'C', C: 'C' };
 const primary = p => p.pp || PP_FALL[p.pos] || 'SF';
 const posNum = p => SLOTS.indexOf(primary(p)) + 1;
-const slotOk = (p, sl) => Math.abs(posNum(p) - (SLOTS.indexOf(sl) + 1)) <= 1 || (p.px || []).includes(sl);
-const slotDist = (p, sn) => (p.px || []).includes(SLOTS[sn - 1]) ? 1 : Math.abs(posNum(p) - sn);
+const slotOk = (p, sl) => !(p.pn || []).includes(sl) && (Math.abs(posNum(p) - (SLOTS.indexOf(sl) + 1)) <= 1 || (p.px || []).includes(sl));   // 12/8 Jacob: pn = spots he never plays (Jalen Johnson at C)
+const slotDist = (p, sn) => (p.pn || []).includes(SLOTS[sn - 1]) ? 5 : (p.px || []).includes(SLOTS[sn - 1]) ? 1 : Math.abs(posNum(p) - sn);
 function starters() {   // PG to C: your picks if still on the roster, else the best five that fit. 12/5 Jacob: best players start (Kawhi over Walter), minutes only break ties, nobody out of the rotation
   const ps = liveRoster(G.team), cur = rotCur(), out = {}, used = new Set(), byN = Object.fromEntries(ps.map(p => [p.name, p]));
   SLOTS.forEach(sl => { const n = (G.start || {})[sl], p = byN[n]; if (p && !used.has(n)) { out[sl] = n; used.add(n) } });
@@ -2623,7 +2623,7 @@ if (ok && (!SCHED.length || noOvr)) {   // a run started before the schedule or 
       const S = JSON.parse(localStorage.getItem(SNAP)), sm = {}; (F.players || []).concat(F.fa || []).forEach(p => { if (p.str != null) sm[p.name] = p.str });
       (S.players || []).concat(S.fa || []).forEach(p => { if (sm[p.name] != null) p.str = sm[p.name] }); S.strPatched = true;
       localStorage.setItem(SNAP, JSON.stringify(S)); location.reload(); return } catch (e) { } }
-    if (noOvr) { const m = {}; (F.players || []).concat(F.fa || []).forEach(p => { if (p.ovr != null) m[p.name] = p }); D.players.concat(D.fa).forEach(p => { const q = m[p.name]; if (q) { p.ovr = q.ovr; p.box = q.box; if (q.pp) { p.pp = q.pp; p.px = q.px } if (q.talk && q.team === p.team && !G.events.some(e => e.kind === 'trade' && e.text.includes(p.name))) { p.talk = 1; p.tc = q.tc } } }) }
+    if (noOvr) { const m = {}; (F.players || []).concat(F.fa || []).forEach(p => { if (p.ovr != null) m[p.name] = p }); D.players.concat(D.fa).forEach(p => { const q = m[p.name]; if (q) { p.ovr = q.ovr; p.box = q.box; if (q.pp) { p.pp = q.pp; p.pn = q.pn; p.px = q.px } if (q.talk && q.team === p.team && !G.events.some(e => e.kind === 'trade' && e.text.includes(p.name))) { p.talk = 1; p.tc = q.tc } } }) }
     if (!SCHED.length) {
       if (!G.schedFrom) { G.schedFrom = G.date; save() }
       SCHED = (F.sched || []).filter(g => g[0] > G.schedFrom); D.sched = SCHED;
