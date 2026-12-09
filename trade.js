@@ -216,6 +216,7 @@ function evaluate(st) {
     }
     if (hard && after >= hard - 1e-9) add('bad', `Hard capped at ${m1(hard)}${T.hard_cap ? ' (Spotrac: already hard capped this season, from signings or earlier trades)' : ''} and payroll after would be ${m1(after)}.`, 'hard');
     if (absorbedP && outM > 0 && incM <= 1e-9) add('info', `Sending ${m1(outM)} out without taking salary back for it creates a new ${m1(outM)} trade exception for a year (not tracked here).`);
+    s.outP.filter(p => p.ntc).forEach(p => add('warn', `${esc(p.name)} can veto this trade (${NTC_WHY[p.ntc] || 'no-trade rights'}). It only goes through if he agrees.`, 'ntc'));   /* 12/8 Jacob: no-trade clauses */
     s.outP.filter(p => p.elig && p.elig > st.date).forEach(p => add('bad', `${esc(p.name)} signed this offseason: not tradeable until ${p.elig}.`, 'elig:' + p.elig));
     if (s.cashOut > 0) { if (s.cashOut > D.cash_limit + 1e-9) add('bad', `Cash over the season limit (${m1(D.cash_limit)}).`, 'cash'); if (after > D.a2) add('bad', 'Over the 2nd apron after: can\'t send cash.', 'cash') }
     s.pkOut.filter(e => e.p.frozen).forEach(e => add('bad', `${esc(e.p.label)} is frozen (2nd apron penalty) and can't be traded.`, 'frozen'));
@@ -257,6 +258,7 @@ function evaluate(st) {
 }
 
 // ---------- suggestions: small changes that make the deal work, each one checked ----------
+const NTC_WHY = { clause: 'a no-trade clause in his contract', resign: 'he re-signed for one year with his own team, which gives him a veto for the season', offersheet: 'his team matched his offer sheet, which gives him a veto for a year' };
 function eligible(p, st) { return !(p.elig && p.elig > st.date) }
 function suggestions(res) {
   const out = [], seen = new Set(), legalAll = r => Object.values(r).every(x => x.legal);
@@ -337,7 +339,7 @@ function panels() {
     const T = D.teams[t], ps = PL[t] || [], pk = (D.picks[t] || []);
     const rows = ps.map(p => {
       const k = key('p', t + '~' + p.name), on = S.sel[k] ? ' checked' : '';
-      const fl = [p.elig && p.elig > S.date ? `<span class="flag p-lean" title="Signed as a free agent this offseason">tradeable ${p.elig.slice(5).replace('-', '/')}</span>` : '', p.agg && p.agg > S.date ? `<span class="flag p-lean" title="Acquired by trade within 60 days: can be traded alone but not combined with other salary">alone only until ${p.agg.slice(5).replace('-', '/')}</span>` : '', p.opt ? `<span class="flag" title="Option on next season">${p.opt} opt</span>` : ''].join('');
+      const fl = [p.elig && p.elig > S.date ? `<span class="flag p-lean" title="Signed as a free agent this offseason">tradeable ${p.elig.slice(5).replace('-', '/')}</span>` : '', p.agg && p.agg > S.date ? `<span class="flag p-lean" title="Acquired by trade within 60 days: can be traded alone but not combined with other salary">alone only until ${p.agg.slice(5).replace('-', '/')}</span>` : '', p.opt ? `<span class="flag" title="Option on next season">${p.opt} opt</span>` : '', p.ntc ? `<span class="flag p-lean" title="Can veto any trade: ${NTC_WHY[p.ntc]}">can veto</span>` : ''].join('');
       return `<tr class="${on ? 'selrow' : ''}"><td><input type="checkbox" data-k="${esc(k)}"${on} aria-label="Trade ${esc(p.name)}"></td><td class="nm">${esc(p.name)} ${fl}${destSel(k, t)}</td><td>${m1(p.sal)}</td>${three ? '' : `<td>${p.years}y</td>`}<td>${p.age ? Math.round(p.age) : '—'}</td><td class="${p.imp > .5 ? 'pos' : p.imp < -.5 ? 'neg' : ''}">${f1(p.imp)}</td>${three ? '' : `<td class="${p.surplus > 2 ? 'pos' : p.surplus < -2 ? 'neg' : ''}">${sm(p.surplus)}</td>`}</tr>`
     }).join('');
     const prow = pk.map(p => {

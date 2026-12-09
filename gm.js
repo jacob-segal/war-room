@@ -299,7 +299,7 @@ function aiFixRoster(t, date) {
 async function leagueWeek(from, to, progress) {
   const rnd = rngf(hashStr(G.seed + from)), offers = [], moved = new Set();
   E.TEAMS.forEach(t => aiFixRoster(t, to));   // teams that start the run over 15 (or short) get legal before anyone calls
-  const pool = D.players.filter(p => !p.dead && p.sal > 0 && !(p.elig && p.elig > to));
+  const pool = D.players.filter(p => !p.dead && p.sal > 0 && !(p.elig && p.elig > to) && !p.ntc);
   const want = tradeTarget(from, to, rnd); let made = 0, tries = 0;
   const cores = {}; E.TEAMS.forEach(t => cores[t] = coreOf(t));
   let cand = pool.filter(p => p.team !== G.team).map(p => ({ p, w: moveWeight(p, cores[p.team]) })).filter(x => x.w > 0);
@@ -624,6 +624,7 @@ const GL = {
   tpe: ['Trade exception', () => 'When a team sends out more salary than it takes back, it can get a trade exception for the difference. For a year it can use it to take in a player without sending salary back.'],
   agg60: ['Recently traded players', () => 'A player a team just got in a trade can be flipped again by himself, but for 60 days he can\'t be packaged with other salaries.'],
   elig: ['Recently signed players', () => 'A free agent who signs or re-signs can\'t be traded for 3 months, or until Dec 15, whichever is later.'],
+  ntc: ['No-trade rights', () => 'A few players can veto any trade. Some negotiated a no-trade clause into their contract. Others got one automatically: a player who re-signs with his own team for one year (or one year plus an option) can veto trades all season, and so can a player whose team matched his offer sheet, for a year. If he agrees to a trade, he keeps the veto with his new team.'],
   cash: ['Cash in trades', () => `A team can send at most ${m1(D.cash_limit)} in cash in trades all season, and get at most that much. Teams over the 2nd apron can\'t send any.`],
   deadline: ['Trade deadline', () => 'After the deadline, no more trades for the rest of the season. Teams can still sign free agents and waive players.'],
   agg: ['Aggregation', () => 'Combining two or more contracts to match one bigger salary in a trade. Not allowed over the 2nd apron, or with a player acquired by trade in the last 60 days.'],
@@ -632,7 +633,7 @@ const GL = {
   swap: ['Pick swap', () => 'The right to trade places with another team\'s pick if theirs lands higher. A team has to own its own pick that year to offer one.'] };
 // 12/6 Jacob: put the ⓘ on trade rejection lines too. Finds up to 2 terms in a rule message and puts the button right after each
 const TERMRX = [[/2nd apron/, 'a2'], [/1st apron/, 'a1'], [/Stepien rule/, 'stepien'], [/[Hh]ard capped|hard cap/, 'hard'], [/trade exception|the exception|exception/, 'tpe'],
-  [/in the last 60 days/, 'agg60'], [/signed this offseason/, 'elig'], [/swap/, 'swap'], [/trade deadline/, 'deadline'], [/[Cc]ash/, 'cash'], [/too much salary|salary matching/, 'match'], [/minimum deal/, 'min'], [/luxury tax/, 'tax']];
+  [/in the last 60 days/, 'agg60'], [/signed this offseason/, 'elig'], [/can veto/, 'ntc'], [/swap/, 'swap'], [/trade deadline/, 'deadline'], [/[Cc]ash/, 'cash'], [/too much salary|salary matching/, 'match'], [/minimum deal/, 'min'], [/luxury tax/, 'tax']];
 const tiT = txt => { let n = 0, seen = {}; for (const [rx, k] of TERMRX) { if (n >= 2 || seen[k]) continue; const m = String(txt).match(rx); if (!m || /<button/.test(txt.slice(m.index, m.index + m[0].length))) continue;
   const at = m.index + m[0].length; txt = txt.slice(0, at) + ti(k) + txt.slice(at); n++; seen[k] = 1 } return txt };
 const ti = k => GL[k] ? `<button type="button" class="gx-i" data-act="term" data-k="${k}" aria-label="What is ${GL[k][0]}?">i</button>` : '';
@@ -889,7 +890,7 @@ function surpriseCall() {
   const rnd = rngf(hashStr(G.seed + G.date + 'call' + (G.calls || 0))); G.calls = (G.calls || 0) + 1;
   if (rnd() > (blk.length ? CALL_RATE_BLOCK : CALL_RATE)) return;
   const free = p => !(G.offers || []).some(o => o.player === p.name);
-  const mine = blk.filter(free).sort(() => rnd() - .5).concat((E.PL[G.team] || []).filter(p => !p.dead && !onBlock(p.name) && !(p.elig && p.elig > G.date) && p.sal > 2.5 && free(p)).sort(() => rnd() - .5)).slice(0, 5);
+  const mine = blk.filter(free).sort(() => rnd() - .5).concat((E.PL[G.team] || []).filter(p => !p.dead && !onBlock(p.name) && !(p.elig && p.elig > G.date) && !p.ntc && p.sal > 2.5 && free(p)).sort(() => rnd() - .5)).slice(0, 5);
   for (const p of mine) for (const b of buyersFor(p, null, onBlock(p.name) ? 6 : 3).filter(b => !madAt(b))) {
     const d = bestOffer(b, p, G.date); if (!d) continue;
     const st = d.st; G.callN = G.callWk === wkIdx() ? (G.callN || 1) + 1 : 1; G.callWk = wkIdx(); G.offers.unshift({ from: b, player: p.name, st, call: 1, rounds: 0, wk: wkIdx() }); save(); if (tab === 'home') render(true);
@@ -909,7 +910,7 @@ function counterOpts(o) {
   const p2 = pk.find(q => q.rd === 2), p1 = pk.filter(q => q.rd === 1).pop();
   if (p2) tryAdd(E.key('k', p2.id), `their ${shortPick(p2.label)}`);
   if (p1) tryAdd(E.key('k', p1.id), `their ${shortPick(p1.label)}`);
-  (E.PL[b] || []).filter(p => !p.dead && !(p.elig && p.elig > G.date) && !o.st.sel[E.key('p', b + '~' + p.name)]).sort((x, y) => (y.value || 0) - (x.value || 0)).slice(0, 6).forEach(p => { if (out.length < 5) tryAdd(E.key('p', b + '~' + p.name), `${p.name} (${ov(p)})`) });
+  (E.PL[b] || []).filter(p => !p.dead && !(p.elig && p.elig > G.date) && !p.ntc && !o.st.sel[E.key('p', b + '~' + p.name)]).sort((x, y) => (y.value || 0) - (x.value || 0)).slice(0, 6).forEach(p => { if (out.length < 5) tryAdd(E.key('p', b + '~' + p.name), `${p.name} (${ov(p)})`) });
   return out.slice(0, 5);
 }
 function doCounter(i, j) { const o = G.offers[i]; counterOn(o, j, () => { const k = G.offers.indexOf(o); if (k >= 0) G.offers.splice(k, 1) }) }
@@ -975,6 +976,7 @@ const CARDS = [
   ['buyout', '✂️', 'Buyouts', ['A player gives back money to be released and pick his next team', 'Over the 1st apron? You can\'t sign one who made more than the mid-level']],
   ['room', '🏠', 'Room exception', ['Teams that sign with cap room lose the mid-level and bi-annual', `They get a smaller room exception (about ${m1(D.cap * 0.05678)}) instead`]],
   ['elig', '🆕', 'Newly signed', ['Players who signed this offseason can\'t be traded until Dec 15', 'Players signed in season wait 3 months']],
+  ['ntc', '✋', 'No-trade rights', ['A few players can veto any trade they\'re in', 'Some have it in their contract; one-year re-signs get it automatically']],
   ['roster', '👥', 'Roster size', ['14 to 15 players on standard deals', 'Fewer than 14 for too long is against the rules']],
 ];
 function unlockCard(id) {
@@ -1285,7 +1287,7 @@ function tradeBoard() {
   const legal = legalAll(desk, res);
   const bad = [...desk.teams.flatMap(t => res[t].R.filter(x => x.kind !== 'info').map(x => [t, x])), ...extraRules(desk, res).map(([t, txt]) => [t, { kind: 'bad', txt }])];
   const sal = t => `${m1(res[t].s.out)} out, ${m1(res[t].s.inc)} in`;
-  const TAGC = { match: 'match', agg: 'agg', agg60: 'agg', cash: 'cash', pick7: 'pick7', stepien: 'pick7', hard: 'hard1' };
+  const TAGC = { match: 'match', agg: 'agg', agg60: 'agg', cash: 'cash', pick7: 'pick7', stepien: 'pick7', hard: 'hard1', ntc: 'ntc' };
   bad.forEach(([t, x]) => { if (TAGC[x.tag]) unlockCard(TAGC[x.tag]); if (/^elig/.test(x.tag || '')) unlockCard('elig'); if (/1st apron/.test(x.txt || '')) unlockCard('apron1'); if (/2nd apron/.test(x.txt || '')) unlockCard('apron2'); if (/Roster drops|roster/i.test(x.txt || '') && /14|15/.test(x.txt || '')) unlockCard('roster') });
   if (desk.tpe[me] >= 0 && desk.tpe[me] != null) unlockCard('tpe'); if (Object.values(desk.cash).some(v => v > 0)) unlockCard('cash');
   const balance = t => { const r = res[t], o = r.s.out, inc = r.s.inc; if (!o && !inc) return '';
@@ -1623,7 +1625,7 @@ function statsTab() {
 }
 function leagueTab() {
   const lg = G.events.filter(e => e.ai).slice().reverse(), trades = lg.filter(e => e.kind === 'trade'), other = lg.filter(e => e.kind !== 'trade');
-  const block = D.players.filter(p => !p.dead && p.team !== G.team && (p.tc || 0) > 0 && !(p.elig && p.elig > G.date)).sort((a, b) => (b.talk || 0) - (a.talk || 0) || b.tc - a.tc).slice(0, 12);
+  const block = D.players.filter(p => !p.dead && p.team !== G.team && (p.tc || 0) > 0 && !(p.elig && p.elig > G.date) && !p.ntc).sort((a, b) => (b.talk || 0) - (a.talk || 0) || b.tc - a.tc).slice(0, 12);
   const open = days(G.date, DEADLINE) > 0;
   const blockRow = p => `<div class="gx-li">${badge(p)}<span><b>${esc(p.name)}${fire(p)}</b>${p.talk ? '<i class="gx-talk">📰&nbsp; in trade talks</i>' : ''}<small>${p.team} · ${m1(p.sal)} ${thru(p)} · ${Math.round(p.tc * 100)}% to move${(D.want[p.name] || []).length ? ` · fits ${(D.want[p.name] || []).slice(0, 3).map(x => x.team).join(', ')}` : ''}</small></span>${open ? `<button class="gx-btn sm" type="button" data-act="bid" data-t="${p.team}" data-n="${esc(p.name)}">Make an offer</button>` : ''}</div>`;
   // 12/4 polish: no league trades yet, so skip the empty news box and give the block list the full width
@@ -1909,10 +1911,10 @@ function dailyCands() {
     if (T.hard_cap && T.hard_cap - T.pay < 10 && T.hard_cap - T.pay > .5 && cont) { const f = bestFive(liveRoster(t)).st; if (f.length === 5) { const lo = f.reduce((m, p, i) => (p.age || 30) > 23 && !p.dpk && (m < 0 || ov(p) < ov(f[m])) ? i : m, -1); if (lo >= 0 && ov(f[lo]) < 78) out.push({ kind: 'hard', team: t, slot: SLOTS[lo], who: f[lo].name, low: ov(f[lo]), cap: T.hard_cap, need: 2 }) } }
     { const nx = liveRoster(t).reduce((a, p) => a + (p.years > 1 ? (p.next || 0) : 0), 0); if (T.stance !== 'Buy' && nx > D.cap - 25 && nx < D.cap + 5) out.push({ kind: 'next', team: t, nx: Math.round(nx * 10) / 10, amt: [6, 10, 15][hashStr('wr-nx-' + t) % 3] }) }
     if (T.pay <= D.tax + 1 && T.pay > D.tax - 4 && T.stance !== 'Buy') out.push({ kind: 'cut', team: t, amt: [5, 6, 8, 10, 12][hashStr('wr-amt-' + t) % 5] });   // 12/7 Jacob (Bucks, Mavericks way under the tax told to cut): only teams sitting right at the tax line, where a cushion matters
-    (E.PL[t] || []).filter(p => !p.dead && !p.out && !(p.elig && p.elig > D.asof) && ov(p) >= 78 && p.sal >= 10 && (p.age || 0) >= 26 && (p.years || 1) < 4 && !coreOf(t).has(p.name) && T.stance !== 'Buy')   // 12/6 Jacob (Mobley, McDaniels asking out): vets only, not core players, not fresh long deals, not on contenders
+    (E.PL[t] || []).filter(p => !p.dead && !p.out && !(p.elig && p.elig > D.asof) && !p.ntc && ov(p) >= 78 && p.sal >= 10 && (p.age || 0) >= 26 && (p.years || 1) < 4 && !coreOf(t).has(p.name) && T.stance !== 'Buy')   // 12/6 Jacob (Mobley, McDaniels asking out): vets only, not core players, not fresh long deals, not on contenders
      .sort((a, b) => (b.value || 0) - (a.value || 0)).slice(0, 4)
       .forEach(p => out.push({ kind: 'star', team: t, star: p.name, why: T.stance === 'Sell' && (p.age || 0) >= 29 ? 'ring' : (p.mpg || 0) < 28 ? 'role' : 'fresh', mpg: Math.round(p.mpg || 0) }));
-    (E.PL[t] || []).filter(p => !p.dead && !p.out && !(p.elig && p.elig > D.asof) && (p.surplus || 0) < -10 && ov(p) >= 74 && p.sal >= 12 && (p.age || 0) >= 24 && !coreOf(t).has(p.name) && (T.stance !== 'Buy' || T.pay > D.tax))   /* 12/7: a winning team under the tax has no reason to dump a starter */.sort((a, b) => a.surplus - b.surplus).slice(0, 3)
+    (E.PL[t] || []).filter(p => !p.dead && !p.out && !(p.elig && p.elig > D.asof) && !p.ntc && (p.surplus || 0) < -10 && ov(p) >= 74 && p.sal >= 12 && (p.age || 0) >= 24 && !coreOf(t).has(p.name) && (T.stance !== 'Buy' || T.pay > D.tax))   /* 12/7: a winning team under the tax has no reason to dump a starter */.sort((a, b) => a.surplus - b.surplus).slice(0, 3)
       .forEach(p => out.push({ kind: 'over', team: t, star: p.name, sal: p.sal, yrs: p.years || 1 }));   // 12/6 Jacob: "the owner thinks he's overpaid" 
     // 12/6 Jacob (Nets, Mikel Brown Jr.): rebuilders don't chase a better starting five, and a young player or recent pick is never "the problem"
     const vetLo = f => { let lo = -1; f.forEach((p, i) => { if ((p.age || 30) > 23 && !p.dpk && (lo < 0 || ov(p) < ov(f[lo]))) lo = i }); return lo };
@@ -1920,11 +1922,11 @@ function dailyCands() {
       if (lo >= 0 && ov(f[lo]) < 80) out.push({ kind: 'up', team: t, slot: SLOTS[lo], who: f[lo].name, low: ov(f[lo]) });
       const lo2 = f.reduce((m, p, i) => i !== lo && (p.age || 30) > 23 && !p.dpk && (m < 0 || ov(p) < ov(f[m])) ? i : m, -1);   // and the next weakest spot, as its own job
       if (lo2 >= 0 && ov(f[lo2]) < 78) out.push({ kind: 'up', team: t, slot: SLOTS[lo2], who: f[lo2].name, low: ov(f[lo2]), alt: 1 }) }
-    if (T.stance === 'Sell') (E.PL[t] || []).filter(p => !p.dead && !p.out && !(p.elig && p.elig > D.asof) && (p.age || 0) >= 27 && ov(p) >= 75 && p.sal >= 5 && !coreOf(t).has(p.name)).sort((a, b) => ov(b) - ov(a)).slice(0, 3)
+    if (T.stance === 'Sell') (E.PL[t] || []).filter(p => !p.dead && !p.out && !(p.elig && p.elig > D.asof) && !p.ntc && (p.age || 0) >= 27 && ov(p) >= 75 && p.sal >= 5 && !coreOf(t).has(p.name)).sort((a, b) => ov(b) - ov(a)).slice(0, 3)
       .forEach(p => out.push({ kind: 'sell', team: t, star: p.name, age: Math.floor(p.age), o: ov(p) }));
     const bn = bestFive(liveRoster(t)).bench[0]; if (cont && bn && ov(bn) < 80) out.push({ kind: 'bench', team: t, who: bn.name, low: ov(bn), need: 2 });   // contenders: a better 6th man
     { const r8 = liveRoster(t).filter(p => !p.out && !p.dead).map(ov).sort((a, b) => b - a)[7] || 0; if (T.stance !== 'Sell' && r8 && r8 < 77) out.push({ kind: 'depth', team: t, low: r8, need: 2 }) }   // 12/6 Jacob: "you want more depth"
-    if (T.stance !== 'Buy') { const vets = liveRoster(t).filter(p => !p.dead && !p.out && !(p.elig && p.elig > D.asof) && (p.age || 0) >= 28 && (p.years || 1) >= 2 && p.sal >= 8 && !coreOf(t).has(p.name)), owe = vets.reduce((a, p) => a + (p.next || p.sal), 0);
+    if (T.stance !== 'Buy') { const vets = liveRoster(t).filter(p => !p.dead && !p.out && !(p.elig && p.elig > D.asof) && !p.ntc && (p.age || 0) >= 28 && (p.years || 1) >= 2 && p.sal >= 8 && !coreOf(t).has(p.name)), owe = vets.reduce((a, p) => a + (p.next || p.sal), 0);
       if (vets.length && owe >= 10) out.push({ kind: 'exp', team: t, owe: Math.round(owe * 10) / 10, amt: Math.min([8, 12, 15][Math.abs(hashStr('wr-exp-' + t)) % 3], Math.floor(owe * .6)) }) }   // 12/6 Jacob: older guys for expirings and picks
     { const R = liveRoster(t).filter(p => !p.out && !p.dead), r8 = R.map(ov).sort((a, b) => b - a)[7] || 0;   // 12/6 Jacob: more kinds of situations
       if (T.stance !== 'Buy' && R.filter(p => (p.age || 30) < 24 && ov(p) >= 74).length < 3) out.push({ kind: 'young', team: t, tg: Math.max(72, r8 + 1) });   // 12/7 Jacob ("76+ seems kind of stupid"): the bar is your own top 8
@@ -1970,7 +1972,7 @@ function dumpDeals(me, p, b) {
 const dDown = s => { const outR = s.outP.filter(q => (q.mpg || 0) >= 12 && !q.out && !q.dead); if (!outR.length || s.pkIn.length) return false;
   const bo = Math.max(...outR.map(ov)), bi = s.inP.length ? Math.max(...s.inP.map(ov)) : 0; return bi <= bo - 5 };
 async function dailyPool(d, say) {   // every fair offer for your players that a team would make today
-  const me = d.team, T = D.teams[me], ps = liveRoster(me).filter(p => !(p.elig && p.elig > D.asof) && p.sal > 1 && (p.name === d.star || !(T.stance === 'Sell' && (p.age || 30) <= 25.9)));   // a rebuilder never shops its young players, so don't call around about them
+  const me = d.team, T = D.teams[me], ps = liveRoster(me).filter(p => !(p.elig && p.elig > D.asof) && !p.ntc && p.sal > 1 && (p.name === d.star || !(T.stance === 'Sell' && (p.age || 30) <= 25.9)));   // a rebuilder never shops its young players, so don't call around about them
   const pool = [], add = (st0, b, mine) => { const st = E.clone(st0); st.date = D.asof; st.cashTo = {}; let r; try { r = E.evaluate(st) } catch (e) { return }
     if (!legalAll(st, r) || !E.okFor(r, b) || userBlock(st, r)) return;
     const s = r[me].s; if (!s.inP.length && !s.pkIn.length) return;
@@ -1998,7 +2000,7 @@ async function dailyPool(d, say) {   // every fair offer for your players that a
     : d.kind === 'stop' ? dWing(p) && (p.dfn ?? -9) >= d.df && ov(p) >= d.r8 - 1 && p.sal <= 35 : d.kind === 'roster' ? ov(p) >= d.r8 && ov(p) <= d.r8 + 8 && p.sal <= 25
     : ov(p) >= d.low + 3 && ov(p) <= d.low + 10 && p.sal <= 35;
   if (/^(up|bench|cons|depth|young|picks|shoot|center|stop|roster)$/.test(d.kind)) {   // 12/6: upgrade jobs shop FOR players 3 to 10 overall better than your weak spot, from teams that would move them
-    const rnd = rngf(hashStr('wr-tg-' + me + d.kind)), tg = shuf(E.TEAMS.filter(t => t !== me).flatMap(t => (E.PL[t] || []).filter(p => !p.dead && !p.out && !(p.elig && p.elig > D.asof) && !coreOf(t).has(p.name) && tgt(p))), rnd).slice(0, 22);   // 12/7 Jacob (500 situations): a deeper market
+    const rnd = rngf(hashStr('wr-tg-' + me + d.kind)), tg = shuf(E.TEAMS.filter(t => t !== me).flatMap(t => (E.PL[t] || []).filter(p => !p.dead && !p.out && !(p.elig && p.elig > D.asof) && !p.ntc && !coreOf(t).has(p.name) && tgt(p))), rnd).slice(0, 22);   // 12/7 Jacob (500 situations): a deeper market
     for (const p of tg) { if (say) say(`asking about ${p.name}…`); await new Promise(r => setTimeout(r, 0)); const mine = [];
       let ds = []; try { ds = E.findDeals(me, p, true, false, 4) } catch (e) { } ds.forEach(x => add(x.st, p.team, mine)); mine.sort((a, b) => b.v - a.v); pool.push(...mine.slice(0, 4)) }
   }
