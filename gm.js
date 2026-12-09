@@ -1591,7 +1591,7 @@ function standings(conf, compact) {
   return `<table class="gx-t"><thead><tr><th class="r">#</th><th class="l">${conf}</th><th class="r">W-L</th><th class="r">GB</th>${compact ? '' : '<th class="l hide-s">Plan</th>'}</tr></thead><tbody>${ts.map((t, i) => `<tr class="${t === G.team ? 'me' : ''}${i === 5 || i === 9 ? ' cut' : ''}"><td class="r">${i + 1}</td><td class="l"><span class="gx-logo xs">${t}</span> ${compact ? t : esc(NM[t])}</td><td class="r">${D.teams[t].w}-${D.teams[t].l}</td><td class="r">${gb(t) ? gb(t).toFixed(1) : '—'}</td>${compact ? '' : `<td class="l hide-s"><span class="gx-tag ${D.teams[t].stance}">${STANCE[D.teams[t].stance]}</span></td>`}</tr>`).join('')}</tbody></table>`;
 }
 // team chips for league trades (12/4, Jacob: "make a box around the team name and color it to the team"): city name on the team's color
-const city = t => NM[t] ? NM[t].replace(new RegExp(' (Trail )?' + nick(t) + '$'), '') : t;
+const city = t => (t === 'LAL' || t === 'LAC') ? t : NM[t] ? NM[t].replace(new RegExp(' (Trail )?' + nick(t) + '$'), '') : t;
 const tChip = t => { const c = tLift(t, .09); return `<span class="gx-tchip${_lum(c) > .4 ? ' dk' : ''}" style="--tc:${c}">${esc(city(t))}</span>` };
 const tradeParts = e => e.text.split('; ').map(x => x.match(/^([A-Z]{3}) gets (.*)$/)).filter(Boolean);
 const tradeRows = e => `<div class="gx-trows">${tradeParts(e).map(p => `${tChip(p[1])}<span>gets ${esc(p[2])}</span>`).join('')}</div>`;
@@ -2285,6 +2285,7 @@ function mcBetter(d, pre, i, bi) {   // one plain sentence on what the best opti
   const a = mcLine(d, pre.concat([i])), b = mcLine(d, pre.concat([bi])), pa = dProg(d, a), pb = dProg(d, b), va = i < 0 ? 0 : d.pool[i].v, vb2 = bi < 0 ? 0 : d.pool[bi].v, out = [];
   if (pb > pa + .01) out.push(pb >= 1 ? 'it finished the job' : `it got you ${Math.round(100 * (pb - pa))}% more of the way on the job`);
   if (vb2 > va + .02) out.push(`it was worth ${vm(vb2 - va)} more to you`);
+  if (!out.length && bi < 0 && i >= 0 && pb >= pa - .01 && va < .03 + .005) return `Standing pat was the better call. A trade has to add real value to be worth making, and this one added only ${vm(va)}, so it wasn't worth the roster shuffle.`;   /* 12/9 Jacob didn't get why Kolek for Matkovic lost to Stay put: say the 12/7 earn-its-spot rule out loud */
   if (!out.length) out.push('it set up better trades in the later rounds');
   return out.join(', and ').replace(/^./, c => c.toUpperCase()) + '.' }
 function mcWhy(d, pre, i, extra) {
