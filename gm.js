@@ -220,6 +220,7 @@ function posCheck(t, inP, outP) {   // { ok, why }: would a team that's trying t
 }
 function realDeal(st, res, b, seller) {
   if (!E.okFor(res, b) || !E.okFor(res, seller)) return false;
+  if (st.teams.some(t => res[t].s.outP.some(q => q.ntc))) return false;   /* 12/9: computer teams never move a player who can veto (Isaac and Javonte Green got moved in a sim) */
   for (const t of st.teams) { const s = res[t].s; if (!s.inP.length && !s.pkIn.length && !(s.cashIn > 0)) return false;   // "GSW gets nothing" is not a trade
     if (res[t].yes && res[t].yes.p < 0.3) return false;                                                          // doesn't look like trades teams make
     if (res[t].gain.total > 1.2) return false;                                                                   // one side fleeced
@@ -632,7 +633,7 @@ const GL = {
   room: ['Cap room', () => `The cap (${m1(D.cap)}) minus what a team owes. Room lets a team sign free agents or take in salary without matching.`],
   swap: ['Pick swap', () => 'The right to trade places with another team\'s pick if theirs lands higher. A team has to own its own pick that year to offer one.'] };
 // 12/6 Jacob: put the ⓘ on trade rejection lines too. Finds up to 2 terms in a rule message and puts the button right after each
-const TERMRX = [[/2nd apron/, 'a2'], [/1st apron/, 'a1'], [/Stepien rule/, 'stepien'], [/[Hh]ard capped|hard cap/, 'hard'], [/trade exception|the exception|exception/, 'tpe'],
+const TERMRX = [[/2nd apron/, 'a2'], [/1st apron/, 'a1'], [/Stepien rule/, 'stepien'], [/[Hh]ard cap(?:ped|s)?\b/, 'hard'], [/trade exception|the exception|exception/, 'tpe'],
   [/in the last 60 days/, 'agg60'], [/signed this offseason/, 'elig'], [/can veto/, 'ntc'], [/swap/, 'swap'], [/trade deadline/, 'deadline'], [/[Cc]ash/, 'cash'], [/too much salary|salary matching/, 'match'], [/minimum deal/, 'min'], [/luxury tax/, 'tax']];
 const tiT = txt => { let n = 0, seen = {}; for (const [rx, k] of TERMRX) { if (n >= 2 || seen[k]) continue; const m = String(txt).match(rx); if (!m || /<button/.test(txt.slice(m.index, m.index + m[0].length))) continue;
   const at = m.index + m[0].length; txt = txt.slice(0, at) + ti(k) + txt.slice(at); n++; seen[k] = 1 } return txt };
@@ -1228,7 +1229,7 @@ function assetList(t) {
   const fitT = t === G.team ? desk.teams.find(x => x !== t) : G.team;   // their players: fit for you; yours: fit for them
   const coreS = new Set();   // 12/5 Jacob: no core flag; core players just cost more (see E.coreCost)
   return tabs + `<div class="gx-asort">${segHtml(SORTS, aSort, 'asort')}</div>` + sortBy(ps, aSort, fitT).map(p => { const k = E.key('p', t + '~' + p.name), lock = p.elig && p.elig > st.date, isCore = t !== G.team && coreS.has(p.name);
-    return row(k, `${badge(p)}<span class="gx-an"><b>${esc(p.name)}${fire(p)}</b>${outTag(p)}${needTags(p)}<small>${primary(p)} · ${m1(p.sal)} ${thru(p)}${p.kick ? ` · <span class="gx-nw">💰 ${p.kick}% kicker</span>` : ''}${lock ? ` · locked until ${fmtD(p.elig)}` : p.box && !isCore && !SIMPLE ? ` · ${p.box.ppg} pts, ${p.box.rpg} reb, ${p.box.apg} ast` : ''}${aSort === 'fit' ? ` · fit ${Math.round(fitOf(p, fitT) * 100)}` : ''}</small></span>`, lock) }).join('');
+    return row(k, `${badge(p)}<span class="gx-an"><b>${esc(p.name)}${fire(p)}</b>${outTag(p)}${needTags(p)}<small>${primary(p)} · ${m1(p.sal)} ${thru(p)}${p.kick ? ` · <span class="gx-nw">💰 ${p.kick}% kicker</span>` : ''}${p.ntc ? ` · <span class="gx-nw" title="He can veto any trade he's in">✋ can veto</span>` : ''}${lock ? ` · locked until ${fmtD(p.elig)}` : p.box && !isCore && !SIMPLE ? ` · ${p.box.ppg} pts, ${p.box.rpg} reb, ${p.box.apg} ast` : ''}${aSort === 'fit' ? ` · fit ${Math.round(fitOf(p, fitT) * 100)}` : ''}</small></span>`, lock) }).join('');
 }
 function trayItems(res, t) {   // what team t receives
   const s = res[t].s, three = desk.teams.length > 2;
@@ -1745,6 +1746,7 @@ function tips() {
   let o = $('#gx-tip1'); if (!o) { o = document.createElement('div'); o.id = 'gx-tip1'; o.setAttribute('role', 'dialog'); document.body.appendChild(o) }
   o.innerHTML = `<small>${tipI + 1} of ${TIPS.length}</small><b>${t[1]}</b><p>${esc(t[2]())}</p><div><button class="gx-btn sm ghost" type="button" data-act="tipskip">Skip</button><button class="gx-btn sm pri" type="button" data-act="tipnext">${tipI < TIPS.length - 1 ? 'Next ▸' : 'Got it'}</button></div>`;
   document.querySelectorAll('.gx-tiphi').forEach(x => x.classList.remove('gx-tiphi')); el.classList.add('gx-tiphi');
+  { const q = el.getBoundingClientRect(); if (q.top < 130 || q.bottom > window.innerHeight - 200) window.scrollTo(0, Math.max(0, window.scrollY + q.top - 140)) }   /* 12/9: the first tip opened above the screen when you came from a scrolled team list */
   const r = el.getBoundingClientRect(), w = Math.min(300, window.innerWidth - 20);
   o.style.width = w + 'px'; o.style.left = Math.max(10, Math.min(window.innerWidth - w - 10, r.left + r.width / 2 - w / 2)) + window.scrollX + 'px'; o.style.top = r.bottom + 10 + window.scrollY + 'px'; o.className = 'on';
 }
@@ -2272,7 +2274,7 @@ function mcOpt(d, i, n) {   // one option card
   return `<button class="gx-mco" type="button" data-act="mcpick" data-i="${i}"><span class="gx-mcn">${n}</span><span class="gx-mcb"><b class="gx-mcw">Trade with ${esc(NM[x.b] || city(x.b))}</b><span class="gx-mct"><span><em>You send</em><ul>${it(G.team, x.give)}</ul></span><i class="gx-mcx">⇄</i><span><em>You get</em><ul>${it(x.b, x.get) || '<li><span><b>Cap space</b></span></li>'}</ul></span></span><small class="gx-mcp">Payroll ${sm(x.dPay)}</small></span></button>`.replace(/^/, '<div class="gx-mcwrap">') + `<button class="gx-mcpv" type="button" data-act="mcprev" data-i="${i}" aria-label="See your lineup after this trade">See new lineup ▸</button></div>`;
 }
 // 12/6 Jacob: a Why under every pick and the path to 100. Simple words, but the real money, value and CBA effect
-function mcCba(x) { if (!x.cb) return ''; const [bf, af, so, si, n] = x.cb;
+function mcCba(x, b0, a0) { if (!x.cb) return ''; let [bf, af, so, si, n] = x.cb; if (b0 != null && a0 != null) { bf = b0; af = a0 }   /* 12/9: use the payroll from the picks you actually made (it said over the 1st apron at $208.1M) */
   const m = af <= D.cap ? `Under the cap after this, so the salaries didn't have to match.`
     : af > D.a2 ? `Over the 2nd apron after this, so you can't take back more than you send (${m1(si)} in for ${m1(so)} out)${n > 1 ? ' and you can\'t combine contracts' : ''}.`
     : af > D.a1 ? `Over the 1st apron after this, so you can take back at most what you send: ${m1(si)} in for ${m1(so)} out.`
@@ -2295,7 +2297,7 @@ function mcWhy(d, pre, i, extra) {
     const pl = (b, a, w) => a.map(g => { const p = b === G.team ? liveRoster(G.team).find(q => g.startsWith(q.name + ' (')) : mcPl(b, g); return p && (p.years || 1) <= 1 ? `${w} ${esc(p.name)}: ${m1(p.sal)}, expiring (off the books after this season)` : '' }).filter(Boolean);
     const cl = pl(G.team, x.give, 'Out:').concat(pl(x.b, x.get, 'In:'));
     li.push(`<li><b>Money:</b> payroll ${m1(L0.pay)} → ${m1(L1.pay)}${x.nxt && (d.kind === 'exp' || d.kind === 'next') ? `, next season ${x.nxt < 0 ? '−' : '+'}${m1(Math.abs(x.nxt))}` : ''}${cl.length ? `<small>${cl.join('<br>')}</small>` : ''}</li>`);
-    const c = mcCba(x); if (c) li.push(`<li><b>CBA:</b> ${esc(c)}</li>`) }
+    const c = mcCba(x, L0.pay, L1.pay); if (c) li.push(`<li><b>CBA:</b> ${esc(c)}</li>`) }
   li.push(`<li><b>The job:</b> ${p1 >= 1 && p0 < 1 ? 'this finishes it ✅' : p1 > p0 ? `gets you ${Math.round(100 * (p1 - p0))}% closer` : p1 >= 1 ? 'already done' : 'no progress'} (${esc(K.goal(d))})</li>`);
   return `<details class="gx-whyd gx-mcwhy"><summary>Why</summary><ul>${li.join('')}${extra || ''}</ul></details>` }
 // 12/7 Jacob (Marshall for Portis on the path to 100 made no sense without seeing the deals): salary and years on every option
@@ -2408,7 +2410,7 @@ function curveSvg(field, me, best, col) {
   const W = 320, H = 92, bw = 4, xs = Array.from({ length: 101 }, (_, i) => i), dens = xs.map(x => field.reduce((a, s) => a + Math.exp(-.5 * ((x - s) / bw) ** 2), 0));
   const mx = Math.max(...dens) || 1, X = x => 10 + x / 100 * (W - 20), Y = y => H - 18 - y / mx * (H - 30);
   const path = xs.map((x, i) => `${i ? 'L' : 'M'}${X(x).toFixed(1)},${Y(dens[i]).toFixed(1)}`).join(''), fill = path + `L${X(100)},${H - 18}L${X(0)},${H - 18}Z`;
-  const mk = (s, lab, c, dy) => `<line x1="${X(s)}" x2="${X(s)}" y1="10" y2="${H - 18}" stroke="${c}" stroke-width="2"${lab === 'Best' ? ' stroke-dasharray="3 3"' : ''}/><text x="${X(s)}" y="${dy}" text-anchor="middle" font-size="10" font-weight="700" fill="${c}">${lab} ${s}</text>`;
+  const mk = (s, lab, c, dy) => `<line x1="${X(s)}" x2="${X(s)}" y1="10" y2="${H - 18}" stroke="${c}" stroke-width="2"${lab === 'Best' ? ' stroke-dasharray="3 3"' : ''}/><text x="${X(s) + (s >= 88 ? -4 : s <= 12 ? 4 : 0)}" y="${dy}" text-anchor="${s >= 88 ? 'end' : s <= 12 ? 'start' : 'middle'}" font-size="10" font-weight="700" fill="${c}">${lab} ${s}</text>`;
   return `<svg class="gx-curve" viewBox="0 0 ${W} ${H}" role="img" aria-label="Score spread of 400 simulated GMs, you scored ${me}"><path d="${fill}" fill="${col}" opacity=".18"/><path d="${path}" fill="none" stroke="${col}" stroke-width="2"/>${[0, 25, 50, 75, 100].map(x => `<text x="${X(x)}" y="${H - 4}" text-anchor="middle" font-size="9" fill="currentColor" opacity=".55">${x}</text>`).join('')}${best != null && best !== me ? mk(best, 'Best', 'currentColor', 9) : ''}${mk(me, 'You', col, best != null && Math.abs(best - me) < 12 ? 20 : 9)}</svg>`;
 }
 function dailyScreen() {
