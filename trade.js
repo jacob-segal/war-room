@@ -146,15 +146,20 @@ function gainOf(t, r) {
   const pros = r.s.outP.filter(p => p.dpk), vet = r.s.inP.some(p => (p.age || 27) >= 31), firstIn = r.s.pkIn.some(e => e.p && e.p.rd === 1 && e.kind === 'pick');
   const prosVet = pros.length && vet && !firstIn;
   if (prosVet && tot > -0.6) { parts.push(['Prospect for a vet', -0.6 - tot, 'keeps its young pick']); tot = -0.6 }
-  // similar players (game rule from Jacob 12/4, NOT backtested): a straight swap of main pieces within 3 overall on similar pay, no picks,
+  // similar players (game rule from Jacob 12/4, NOT backtested): a swap of main pieces within 3 overall on similar pay
   // is never a flat no. Front offices disagree about players this close, so the side that loses on our numbers still says yes about 1 in 10
   const ovOf = p => p.ovr ?? 75;
-  if (bi && bo && Math.abs(ovOf(bi) - ovOf(bo)) <= 3 && bi.sal / Math.max(bo.sal, .5) >= .7 && bi.sal / Math.max(bo.sal, .5) <= 1.43 && Math.abs(r.pkv) <= 0.15 && tot < -0.3 && !prosVet) { parts.push(['Similar players', -0.3 - tot, 'close call']); tot = -0.3 }
+  let lift = 0;
+  if (bi && bo && Math.abs(ovOf(bi) - ovOf(bo)) <= 3 && bi.sal / Math.max(bo.sal, .5) >= .7 && bi.sal / Math.max(bo.sal, .5) <= 1.43 && !prosVet) {
+    // 12/10 Jacob (George for Zion: New Orleans went from -0.30 to -1.96 when it GOT a 1st): the lift used to need a deal with no picks, so a pick switched it off.
+    // Picks coming in never turn it off; picks going out come off the floor, so sending one still costs you
+    const floor = -0.3 + Math.min(0, g.pick * r.pkv);
+    if (tot < floor) { parts.push(['Similar players', floor - tot, `close call · ${fu(tot)} without this`]); lift = floor - tot; tot = floor } }
   // core players (12/5 Jacob: no more "not available"; you have to overpay). GM mode sets TE.coreCost: the extra, in firsts, a team wants
   // before it moves one of its cornerstones in a deal with you. AI to AI deals still never move them
   const cp = window.TE && window.TE.corePlayers ? window.TE.corePlayers(t, r.s.outP) : [], cf = cp.length ? window.TE.coreCost(t, r.s.outP) : 0, cprem = cp.reduce((a, p) => a + window.TE.corePrem(p), 0);
   if (cf > 0) { parts.push(['Core player', -cf, 'they want a clear overpay']); tot -= cf }
-  return { total: tot, parts, g, stance: T.stance || 'Hold', clash: parts.some(x => x[0] === 'Plan clash'), similar: parts.some(x => x[0] === 'Similar players'), core: cf, corePrem: cprem, coreP: cp };
+  return { total: tot, raw: tot - lift, parts, g, stance: T.stance || 'Hold', clash: parts.some(x => x[0] === 'Plan clash'), similar: parts.some(x => x[0] === 'Similar players'), core: cf, corePrem: cprem, coreP: cp };
 }
 function dealCheck(res) {
   const ts = Object.keys(res), G = ts.map(t => [t, res[t].gain.total]).sort((a, b) => a[1] - b[1]);
@@ -384,11 +389,12 @@ function ruleList(R) {
 }
 function middle(dc, res) {
   if (dc.G.length < 2) return '';
-  const [lt, lv] = dc.lo, [ht, hv] = dc.hi;
+  // 12/10: a "similar players" long shot shows -0.30, but getting to yes takes closing the real gap, so this note uses the number without that rule
+  const G = dc.G.map(([t]) => [t, res[t].gain.raw]).sort((a, b) => a[1] - b[1]), [lt, lv] = G[0], [ht, hv] = G[G.length - 1], sum = G.reduce((a, x) => a + x[1], 0), lifted = Object.values(res).some(x => x.gain.similar);
   let txt;
   if (dc.kind === 'yes') txt = `<b>Both teams come out ahead by what they're trying to do</b> (${dc.G.map(x => `${x[0]} ${fu(x[1])}`).join(', ')}). That's how real deals get done: each side gets the thing it values more.`;
-  else if (dc.room) txt = `<b>There's a middle ground.</b> Together the teams gain ${fu(dc.sum)}, so the deal creates value; it's just split unevenly. ${ht} is up ${fu(hv)} and ${lt} is short ${Math.abs(lv).toFixed(2)}. Moving about ${Math.abs(lv).toFixed(2)} of value from ${ht} to ${lt} (a 2nd is worth about 0.23, an average 1st 1.00) gets both to yes.`;
-  else txt = `<b>No middle ground as built.</b> Together the teams lose value (${fu(dc.sum)}), so shuffling picks between them only moves the loss around. Change the players: one side has to get something it values more than the other side does.`;
+  else if (sum > 0) txt = `<b>There's a middle ground.</b> Together the teams gain ${fu(sum)}, so the deal creates value; it's just split unevenly. ${ht} is up ${fu(hv)} and ${lt} is short ${Math.abs(lv).toFixed(2)}. Moving about ${Math.abs(lv).toFixed(2)} of value from ${ht} to ${lt} (a 2nd is worth about 0.23, an average 1st 1.00) gets both to yes.${lifted ? ' That is the real gap; the score above is kinder because front offices disagree on players this close.' : ''}`;
+  else txt = `<b>No middle ground as built.</b> Together the teams lose value (${fu(sum)}), so shuffling picks between them only moves the loss around. Change the players: one side has to get something it values more than the other side does.`;
   return `<div class="mid ${dc.kind}">${txt}</div>`;
 }
 function render() {
