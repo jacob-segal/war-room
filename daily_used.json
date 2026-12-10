@@ -7,5 +7,7 @@
  "key:3": "roster:ATL::1",
  "ATL:roster": 3,
  "NYK:a1": 4,
- "key:4": "a1:NYK::3"
+ "key:4": "a1:NYK::3",
+ "PHX:a1": 5,
+ "key:5": "a1:PHX::2"
 }
