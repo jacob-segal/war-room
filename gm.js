@@ -1849,11 +1849,17 @@ const dTw = d => { const v = d.v || 0, k = d.kind; if (v < 3) return null;
   if (k === 'over') return v === 3 ? 'np' : 'n1'; if (k === 'exp') return v === 3 ? 'k8' : 'n1'; if (k === 'picks') return v === 3 ? 'np' : 'k8'; return v === 3 ? 'n1' : 'np' };
 const dWhy = d => dTw(d) ? '' : (DWHY[d.kind] || [])[d.v || 0] || '';
 const dWing = p => /^(F|G-F|F-G)$/.test(p.pos || '');
+/* 12/10 Jacob (Josh Hart wasn't a plus defender): a wing is anyone who plays SG, SF or PF (the NBA lists Hart, Derrick White and Caruso as guards), and plus defense is
+   a strong defensive impact number, or a positive one with top defensive skills (shots allowed, forcing turnovers, defensive rebounding, average 75th percentile or better).
+   Dailies saved before this keep the old test, so a finished game doesn't change its score */
+const D_SK = ['Shot quality allowed', 'Forcing turnovers', 'Defensive rebounding'];
+const dStop = (p, df, sv) => { const f = p.dfn ?? -9; if (!sv) return dWing(p) && f >= df; const k = p.skills || {};
+  return p.pp !== 'C' && (dWing(p) || /^(SG|SF)$/.test(p.pp || '')) && (f >= df || (f >= 0 && (p.mpg || 0) >= 15 && D_SK.reduce((a, n) => a + (k[n] || 0), 0) / 3 >= .75)) };
 /* roster numbers after a set of pool trades: top 8 total, shooters and wing stoppers in the top 8, 2nd best center (cached per set) */
 function dMet(d, ix, pool) { const k = ix.slice().sort((a, b) => a - b).join(','), C = (d._mt = d._mt || {}); if (k in C) return C[k];
   let ps = liveRoster(d.team).slice(); ix.forEach(i => { const x = pool[i], o = new Set(x.out); ps = ps.filter(p => !o.has(p.name)).concat(x.get.map(g => mcPl(x.b, g)).filter(Boolean)) });
   ps = ps.filter(p => !p.out && !p.dead).sort((a, b) => ov(b) - ov(a)); const t8 = ps.slice(0, 8), cs = ps.filter(p => /C/.test(p.pos || ''));
-  return (C[k] = { t8: t8.reduce((a, p) => a + ov(p), 0), sh: t8.filter(p => ((p.box || {}).tpm || 0) >= (d.sh || 2)).length, c2: cs[1] ? ov(cs[1]) : 0, st: t8.filter(p => dWing(p) && (p.dfn ?? -9) >= (d.df || .9)).length }) }
+  return (C[k] = { t8: t8.reduce((a, p) => a + ov(p), 0), sh: t8.filter(p => ((p.box || {}).tpm || 0) >= (d.sh || 2)).length, c2: cs[1] ? ov(cs[1]) : 0, st: t8.filter(p => dStop(p, d.df || .9, d.sv)).length }) }
 const DKIND = {
   tax: { ic: '💸', t: 'Tax trouble', story: (d, T) => `The owner just saw the luxury tax bill. You're ${m1(T.pay - D.tax)} over the tax line, and he wants you under it today, without giving away the team.`, goal: () => `Get under the tax (${m1(D.tax)})` },
   a2: { ic: '⛔', t: 'Apron trap', story: (d, T) => `You're ${m1(T.pay - D.a2)} over the 2nd apron. Up there you can't combine salaries or send cash, and your future picks start to freeze. Get under it today.`, goal: () => `Get under the 2nd apron (${m1(D.a2)})` },
@@ -1936,7 +1942,7 @@ function dailyCands() {
     { const R = liveRoster(t).filter(p => !p.out && !p.dead).sort((a, b) => ov(b) - ov(a)), t8 = R.slice(0, 8), r8 = t8[7] ? ov(t8[7]) : 0, C = R.filter(p => /C/.test(p.pos || ''));   // 12/7 Jacob: new job types
       if (T.stance !== 'Sell' && r8) { const n = t8.filter(p => ((p.box || {}).tpm || 0) >= 2).length; if (n <= 2) out.push({ kind: 'shoot', team: t, n, sh: 2, r8 }) }
       if (T.stance !== 'Sell' && C.length && ov(C[0]) >= 76 && (C[1] ? ov(C[1]) : 0) < 75) out.push({ kind: 'center', team: t, c1n: C[0].name, c2n: C[1] ? C[1].name : '', c2: C[1] ? ov(C[1]) : 0, tg: Math.min(ov(C[0]), Math.max(74, (C[1] ? ov(C[1]) : 0) + 3)) });
-      if (cont && r8 && !t8.some(p => dWing(p) && (p.dfn ?? -9) >= .9)) out.push({ kind: 'stop', team: t, df: .9, r8 });
+      if (cont && r8 && !t8.some(p => dStop(p, .9, 1))) out.push({ kind: 'stop', team: t, df: .9, r8 });
       if (T.roster >= 15 && (T.ros_max || 15) <= 15 && T.stance !== 'Sell' && r8) out.push({ kind: 'roster', team: t, r8 }) }
     { const top = liveRoster(t).filter(p => !p.out).map(ov).sort((a, b) => b - a); if (cont && top.length >= 8 && top[7] >= 74) {   // only teams with depth to spare
       const tg = Math.max(78, top[3] + 2); if (tg <= 88) out.push({ kind: 'cons', team: t, low: tg - 3, need: 3, tg }) } }
@@ -1993,13 +1999,13 @@ async function dailyPool(d, say) {   // every fair offer for your players that a
     if (T.stance === 'Sell' && (d.kind === 'star' || d.kind === 'sell') && !s.pkIn.length && !s.inP.some(q => (q.age || 30) <= 24.9)) return;
     for (const t of st.teams) { if (t === me) continue; const so = r[t].s, five = (add.f = add.f || {})[t] || (add.f[t] = new Set(bestFive(liveRoster(t)).st.map(p => p.name))), got = Math.max(0, ...so.inP.map(ov));
       if (so.outP.some(p => five.has(p.name) && ov(p) > got - (d.kind === 'cons' && so.inP.length >= 2 ? -5 : 2))) return }   // a 2 for 1 gives them depth back, so a starter can go for a bit less   // 12/6 Jacob: every team gets something, you included; nobody out long term comes to you
-    mine.push({ b, pki: s.pkIn.length, p1: s.pkOut.some(e => e.p && e.p.rd === 1), ym: Math.max(0, ...s.inP.filter(q => (q.age || 30) < 24).map(ov)), im: Math.max(0, ...s.inP.map(ov)), v: dDown(s) ? Math.min(r[me].gain.total, -0.15) : r[me].gain.total, out: s.outP.map(q => q.name), pk: s.pkOut.map(e => (e.p && e.p.id) || e.k || e.label), nxt: Math.round((r[me].nxt || 0) * 100) / 100, yng: s.pkIn.length > 0 || s.inP.some(q => (q.age || 30) <= 24.9),
+    mine.push({ b, gin: !d.sv ? null : s.inP.map(q => q.name).concat(s.pkIn.map(e => 'pk' + ((e.p && e.p.id) || e.k || e.label))), pki: s.pkIn.length, p1: s.pkOut.some(e => e.p && e.p.rd === 1), ym: Math.max(0, ...s.inP.filter(q => (q.age || 30) < 24).map(ov)), im: Math.max(0, ...s.inP.map(ov)), v: dDown(s) ? Math.min(r[me].gain.total, -0.15) : r[me].gain.total, out: s.outP.map(q => q.name), pk: s.pkOut.map(e => (e.p && e.p.id) || e.k || e.label), nxt: Math.round((r[me].nxt || 0) * 100) / 100, yng: s.pkIn.length > 0 || s.inP.some(q => (q.age || 30) <= 24.9),
       parts: r[me].gain.parts.filter(x => Math.abs(x[1]) >= .01).map(x => [x[0], Math.round(x[1] * 100) / 100, x[2]]), cb: [Math.round(r[me].before * 10) / 10, Math.round(r[me].after * 10) / 10, Math.round(s.out * 10) / 10, Math.round(s.inc * 10) / 10, s.outP.length], dPay: r[me].after - T.pay, ros: r[me].ros - T.roster, text: describeTrade(st, r),
       give: s.outP.map(q => `${q.name} (${ov(q)})`).concat(s.pkOut.map(e => shortPick(e.label.split(' ·')[0]))), get: s.inP.map(q => `${q.name} (${ov(q)})`).concat(s.pkIn.map(e => shortPick(e.label.split(' ·')[0]))) }) };
   add.mk = d.kind === 'tax' || d.kind === 'cut' || d.kind === 'a1' || d.kind === 'a2' || d.kind === 'over';
   const tgt = p => d.kind === 'young' ? (p.age || 30) < 24 && ov(p) >= 72 && !(p.dpk && p.dpk <= 10) : d.kind === 'picks' ? ov(p) >= d.r8 + 2 && ov(p) <= d.r8 + 10 && p.sal <= 30
     : d.kind === 'shoot' ? ((p.box || {}).tpm || 0) >= d.sh && ov(p) >= d.r8 - 1 && ov(p) <= d.r8 + 10 && p.sal <= 35 : d.kind === 'center' ? /C/.test(p.pos || '') && ov(p) >= d.tg && ov(p) <= d.tg + 8 && p.sal <= 35
-    : d.kind === 'stop' ? dWing(p) && (p.dfn ?? -9) >= d.df && ov(p) >= d.r8 - 1 && p.sal <= 35 : d.kind === 'roster' ? ov(p) >= d.r8 && ov(p) <= d.r8 + 8 && p.sal <= 25
+    : d.kind === 'stop' ? dStop(p, d.df, d.sv) && ov(p) >= d.r8 - 1 && p.sal <= 35 : d.kind === 'roster' ? ov(p) >= d.r8 && ov(p) <= d.r8 + 8 && p.sal <= 25
     : ov(p) >= d.low + 3 && ov(p) <= d.low + 10 && p.sal <= 35;
   if (/^(up|bench|cons|depth|young|picks|shoot|center|stop|roster)$/.test(d.kind)) {   // 12/6: upgrade jobs shop FOR players 3 to 10 overall better than your weak spot, from teams that would move them
     const rnd = rngf(hashStr('wr-tg-' + me + d.kind)), tg = shuf(E.TEAMS.filter(t => t !== me).flatMap(t => (E.PL[t] || []).filter(p => !p.dead && !p.out && !(p.elig && p.elig > D.asof) && !p.ntc && !coreOf(t).has(p.name) && tgt(p))), rnd).slice(0, 22);   // 12/7 Jacob (500 situations): a deeper market
@@ -2023,7 +2029,7 @@ async function dailyPool(d, say) {   // every fair offer for your players that a
 }
 function lineScore(d, T, ix, pool) {   // a set of trades from the pool, plus minimum signings if they leave you short: null if it can't work
   let v = 0, pay = T.pay, ros = T.roster, nx = 0, pki = 0; const out = new Set();
-  const tms = new Set(); for (const i of ix) { const x = pool[i]; if (x.out.some(n => out.has(n)) || (x.pk || []).some(k => out.has('pk:' + k))) return null; /* 12/6 Jacob (3 options every round): same partner twice is allowed, mcNode just prefers new ones */ x.out.forEach(n => out.add(n)); (x.pk || []).forEach(k => out.add('pk:' + k));   // 12/6: a pick can't be traded twice either
+  const tms = new Set(); for (const i of ix) { const x = pool[i]; if (x.out.some(n => out.has(n)) || (x.pk || []).some(k => out.has('pk:' + k)) || (x.gin || []).some(k => out.has('in:' + k))) return null; (x.gin || []).forEach(k => out.add('in:' + k)); /* 12/10: nor can you get the same player or pick twice (the Mavericks got Josh Hart in two trades) */ /* 12/6 Jacob (3 options every round): same partner twice is allowed, mcNode just prefers new ones */ x.out.forEach(n => out.add(n)); (x.pk || []).forEach(k => out.add('pk:' + k));   // 12/6: a pick can't be traded twice either
      tms.add(x.b); v += x.v; pay += x.dPay; ros += x.ros; nx += x.nxt || 0; pki += x.pki || 0 }
   const ros0 = ros;
   const fill = Math.max(0, 14 - ros), mx = Math.max(15, T.ros_max || 15), cut = Math.max(0, ros - mx), wc = lineScore.wc || [];
@@ -2081,7 +2087,7 @@ const dKeep = l => l.v - .03 * l.path.filter(i => i >= 0).length;
 const dStay2 = l => l.path.filter(i => i < 0).length > 1 ? 1 : 0;
 async function pickDaily(tries, id, rnd, say, prac = PRACTICE) {   // the first situation our search can fix well; sets G and T0 to it
   for (const c of tries) {
-    const T = D.teams[c.team], d = Object.assign({ id, day: localDay(), pay0: T.pay, prac }, c); if (c.kind === 'cut' && !d.amt) d.amt = [8, 10, 12, 15][Math.floor(rnd() * 4)];
+    const T = D.teams[c.team], d = Object.assign({ id, day: localDay(), pay0: T.pay, prac, sv: prac || id >= 6 ? 1 : 0 }, c); if (c.kind === 'cut' && !d.amt) d.amt = [8, 10, 12, 15][Math.floor(rnd() * 4)];
     G = { team: c.team, began: D.asof, date: D.asof, seed: 'daily' + id, events: [], offers: [], results: {}, done: false, daily: d }; T0 = JSON.parse(JSON.stringify(T));
     say(`${NM[c.team]}: checking the market…`);
     lineScore.wc = liveRoster(c.team).map(p => moveVal({ mine: { sur: waiveInfo(p).sur, pkv: 0, mon: 0 } })).sort((a, b) => b - a);
@@ -2092,6 +2098,7 @@ async function pickDaily(tries, id, rnd, say, prac = PRACTICE) {   // the first 
     const { tree, leaves } = mcTree(d, T, pool), sol = leaves.filter(l => l.solved).sort((a, b) => (dStay2(a) - dStay2(b)) || dKeep(b) - dKeep(a));
     const W = (pickDaily.why = pickDaily.why || {}); if (!sol.length || dScore(sol[0].v, true) < ({ tax: 0, cut: 0, a1: 0, a2: 0, over: 0 }[c.kind] ?? 60)) {   /* salary dumps always cost something; grades are relative anyway */ W[sol.length ? 'low' : 'nosol'] = (W[sol.length ? 'low' : 'nosol'] || 0) + 1; if (!sol.length) W['ns_' + c.kind] = (W['ns_' + c.kind] || 0) + 1; continue }
     if (dStay2(sol[0])) { W.stay2 = (W.stay2 || 0) + 1; continue }   // 12/7 Jacob: stay put is for when everything sucks, never twice on the path to 100
+    if (d.sv && mcMiss(tree, sol[0].path).length) { W.order = (W.order || 0) + 1; continue }   // 12/10 Jacob: if any order of the path to 100 can't be played, use another situation
     if (Object.values(tree).some(v => v.length < MC_N)) { W.short = (W.short || 0) + 1; Object.entries(tree).forEach(([k, v]) => { if (v.length < MC_N) { const r = 'r' + (k === '' ? 1 : k.split(',').length + 1); W[r] = (W[r] || 0) + 1 } }); continue }   // 12/6 Jacob: every round shows 3 trades plus Stay put, or we pick another situation
     d.pool = pool; d.picks = []; d.mc = { tree, leaves, vb: sol[0].v, best: sol[0].path };
     d.field = mcBots(d, T, pool, tree, rngf(hashStr('wr-bots-' + id))); return d;
@@ -2200,13 +2207,13 @@ function mcNode(d, T, pool, path, seen, prev, force) {
    trade from the path to 100 early could make the rest of that path disappear. Now once every pick so far is on the path to 100
    (in any order), the next round always offers the path's other trades. Round 1 is left alone, so it doesn't give the answer away */
 function mcTree(d, T, pool) { let force = {}, tree, leaves;
-  for (let pass = 0; pass < 10; pass++) { tree = {}; leaves = []; mcTree.passes = pass;
+  for (let pass = 0; pass < (d.sv ? 16 : 10); pass++) { tree = {}; leaves = []; mcTree.passes = pass;
     const go = path => { if (path.length >= DMAX) { const r = lineScore(d, T, mcIx(path), pool); leaves.push({ path, v: r ? r.v : 0, solved: !!(r && r.solved), p: dProg(d, r) }); return }
       const seen = new Set(); for (let k = 0; k < path.length; k++) (tree[path.slice(0, k).join(',')] || []).forEach(i => seen.add(i)); const prev = []; for (let k = 0; k < path.length; k++) prev.push(tree[path.slice(0, k).join(',')] || []); const o = mcNode(d, T, pool, path, seen, prev, force[path.join(',')]); tree[path.join(',')] = o; o.concat([-1]).forEach(i => go(path.concat([i]))) };
     go([]);
     const best = leaves.filter(l => l.solved).sort((a, b) => (dStay2(a) - dStay2(b)) || dKeep(b) - dKeep(a))[0]; if (!best) break;
-    const miss = mcMiss(tree, best.path); if (!miss.length || pass === 9) break;
-    force = {}; miss.forEach(([key, i]) => (force[key] = force[key] || []).push(i)) }
+    const miss = mcMiss(tree, best.path); if (!miss.length || pass === (d.sv ? 15 : 9)) break; if (!d.sv) force = {};   /* daily 5 and older stay as they were */
+    miss.forEach(([key, i]) => { const f = force[key] = force[key] || []; if (!f.includes(i)) f.unshift(i); if (f.length > MC_N) f.length = MC_N }) }   // 12/10 Jacob: keep earlier fixes too. Clearing them each pass put round 2 back while fixing round 3, so starting with the second trade lost the rest
   return { tree, leaves } }
 // every round after a pick, along any order of the path to 100, that is missing one of the path's remaining trades: [node key, trade]
 function mcMiss(tree, bp) { const out = [], perms = a => a.length <= 1 ? [a] : a.flatMap((x, i) => perms(a.slice(0, i).concat(a.slice(i + 1))).map(r => [x].concat(r)));
@@ -2270,7 +2277,7 @@ function mcOpt(d, i, n) {   // one option card
   const x = d.pool[i], pz = (b, a) => a.map(g => { const p = b === G.team ? liveRoster(G.team).find(q => g.startsWith(q.name + ' (')) : mcPl(b, g); return p ? g.replace(/ \((\d+)\)$/, ` (${primary(p)}, $1${(p.years || 1) <= 1 ? ', expiring' : ''}${p.out ? ', 🚑 ' + outWhen(p).toLowerCase() : ''})`) : g });
   // 12/6 Jacob: laid out like the Deadline Run trade screen, what you send on the left, what comes back on the right
   const it = (b, a) => a.map(g => { const p = b === G.team ? liveRoster(G.team).find(q => g.startsWith(q.name + ' (')) : mcPl(b, g);
-    return p ? `<li>${badge(p)}<span><b>${esc(p.name)}</b><small>${primary(p)}${['young', 'sell', 'exp'].includes(d.kind) && p.age ? ' · age ' + Math.floor(p.age) : ''}${d.kind === 'shoot' && p.box ? ' · ' + (p.box.tpm || 0).toFixed(1) + ' threes a game' : ''}${d.kind === 'stop' && dWing(p) && (p.dfn ?? -9) >= d.df ? ' · 🛡️ plus defender' : ''}${' · ' + mcCon(p)}${p.out ? ' · 🚑 ' + esc(outWhen(p).toLowerCase()) : ''}</small></span></li>` : `<li><i class="gx-mcpk">🎟️</i><span><b>${esc(g)}</b></span></li>` }).join('');
+    return p ? `<li>${badge(p)}<span><b>${esc(p.name)}</b><small>${primary(p)}${['young', 'sell', 'exp'].includes(d.kind) && p.age ? ' · age ' + Math.floor(p.age) : ''}${d.kind === 'shoot' && p.box ? ' · ' + (p.box.tpm || 0).toFixed(1) + ' threes a game' : ''}${d.kind === 'stop' && dStop(p, d.df, d.sv) ? ' · 🛡️ plus defender' : ''}${' · ' + mcCon(p)}${p.out ? ' · 🚑 ' + esc(outWhen(p).toLowerCase()) : ''}</small></span></li>` : `<li><i class="gx-mcpk">🎟️</i><span><b>${esc(g)}</b></span></li>` }).join('');
   return `<button class="gx-mco" type="button" data-act="mcpick" data-i="${i}"><span class="gx-mcn">${n}</span><span class="gx-mcb"><b class="gx-mcw">Trade with ${esc(NM[x.b] || city(x.b))}</b><span class="gx-mct"><span><em>You send</em><ul>${it(G.team, x.give)}</ul></span><i class="gx-mcx">⇄</i><span><em>You get</em><ul>${it(x.b, x.get) || '<li><span><b>Cap space</b></span></li>'}</ul></span></span><small class="gx-mcp">Payroll ${sm(x.dPay)}</small></span></button>`.replace(/^/, '<div class="gx-mcwrap">') + `<button class="gx-mcpv" type="button" data-act="mcprev" data-i="${i}" aria-label="See your lineup after this trade">See new lineup ▸</button></div>`;
 }
 // 12/6 Jacob: a Why under every pick and the path to 100. Simple words, but the real money, value and CBA effect
@@ -2362,7 +2369,8 @@ function mcResult() {
   const sk = d.prac ? null : dStreak(d.id), blocks = rows.map(x => x.sq).join(''), share = `War Room Daily ${dDate(d)} 🏀\n${blocks} ${score}/100 (${L})${sk && sk.cur > 1 ? ` 🔥${sk.cur}` : ''}\n${K.ic} ${K.t}: ${NM[G.team]} ${st.solved ? '✅' : '❌'}${pct != null ? `\nBetter than ${pct}% of GMs` : ''}\nwarroomhoops.com/daily`;
   const les = DLESSON[d.kind], bp = (() => {   /* 12/6 Jacob: when several routes reach the top score, the path to 100 follows your picks as far as they stayed on one */
     const sc0 = lS, top0 = Math.max(...d.mc.leaves.map(sc0)), pre = l => { let k = 0; while (k < path.length && l.path[k] === path[k]) k++; return k };
-    const c = d.mc.leaves.filter(l => sc0(l) >= top0 - 1e-9).sort((a, b) => pre(b) - pre(a) || b.v - a.v)[0]; return c ? c.path : d.mc.best })();
+    const hit = l => l.path.filter(i => i >= 0 && path.includes(i)).length;   /* 12/10: your order first */
+    const c = d.mc.leaves.filter(l => sc0(l) >= top0 - 1e-9).sort((a, b) => pre(b) - pre(a) || hit(b) - hit(a) || b.v - a.v)[0]; return c ? c.path : d.mc.best })();
   $('#gm').innerHTML = `<div class="gx"><div class="gx-dres" style="--tc:${col}">
 <div class="gx-dres-h"><span class="gx-logo">${G.team}</span><div><b>War Room ${d.prac ? 'practice' : `Daily ${dDate(d)}`}</b><small>${K.ic} ${K.t} · ${esc(NM[G.team])}</small></div></div>
 ${d.prac ? '<p class="gx-pracb">🎲 PRACTICE RUN · random situation, just for you · not today\'s daily, so there\'s nothing to share</p>' : ''}<div class="gx-dres-s"><b>${score}</b><i>/100</i><span class="gx-letter g-${L[0]}">${L}</span></div>${d.prac ? '' : `<div class="gx-blocks" title="Each round: 🟩 best option, 🟨 2nd best, 🟥 3rd or worse">${blocks}</div>${sk ? `<p class="gx-streak" title="Days in a row you've played the daily">🔥 <b>${sk.cur}</b></p>` : ''}<div class="gx-row gx-shr"><button class="gx-btn pri" type="button" data-act="share" data-s="${esc(share)}">📋 Copy</button>${navigator.share ? `<button class="gx-btn" type="button" data-act="dshare" data-s="${esc(share)}">📤 Share</button>` : ''}</div>`}
@@ -2371,7 +2379,7 @@ ${pct != null ? `<p class="gx-dres-p">Better than <b>${pct}%</b> of 400 simulate
 <div class="gx-mc-goal${st.solved ? ' ok' : ''}"><span>🎯 The job</span><b>${st.solved ? '✅' : '❌'} ${esc(K.goal(d))}</b><i>${esc(st.now)}${st.solved ? '' : ' · not fixed, so the score stays under 60'}</i></div>
 ${mcLineup(d, path, 'Your lineup after')}
 <h4 class="gx-h4">Your picks</h4><div class="gx-feed">${rows.map((x, k) => `<div class="gx-fi"><span>Round ${k + 1}</span><div class="gx-fib"><div class="gx-fih"><span class="gx-mg g-${x.rl[0]}" title="Round grade: your pick versus the best option this round">${x.rl}</span><b class="gx-fitt">${esc(mcPicked(d, x.i))}</b></div>${x.mineBest ? (x.tie > 1 ? `<small>✅ Tied for the best option: ${x.tie} picks this round could still reach 100, so the order you do things in can differ from the campaign to 100</small>` : '<small>✅ You picked the best available option</small>') : ''}${x.mineBest ? '' : `<details class="gx-whyd gx-mcwhy gx-mcbest"><summary>Best available option: ${esc(mcPicked(d, x.bi))}</summary><p class="gx-sub">${esc(mcBetter(d, x.pre, x.i, x.bi))}</p>${mcWhy(d, x.pre, x.bi).replace('<details class="gx-whyd gx-mcwhy"><summary>Why</summary>', '<div>').replace(/<\/details>$/, '</div>')}</details>`}${mcWhy(d, x.pre, x.i, `<li><b>Grade:</b> ${x.mineBest ? `the best option this round. From here you could still reach ${x.top}.` : `the best option this round could still reach ${x.top}. After yours, the best you could reach was ${x.mine}.`}</li>`)}</div></div>`).join('')}</div>
-${score < 100 ? `<details class="gx-best"><summary>🏆 The campaign to 100</summary><div class="gx-feed gx-bpf">${bp.map((i, k) => `<div class="gx-fi"><span>Round ${k + 1}${bp.slice(0, k + 1).every((x, j) => path[j] === x) ? '<span class="gx-bpok" title="You picked this one">✅</span>' : ''}</span><div class="gx-fib"><div class="gx-fih"><b class="gx-fitt">${esc(mcPicked(d, i))}</b></div>${mcWhy(d, bp.slice(0, k), i)}</div></div>`).join('')}</div></details>` : ''}
+${score < 100 ? `<details class="gx-best"><summary>🏆 The campaign to 100</summary><div class="gx-feed gx-bpf">${bp.map((i, k) => `<div class="gx-fi"><span>Round ${k + 1}${(i >= 0 ? path.includes(i) : path[k] === i) ? '<span class="gx-bpok" title="You made this move">✅</span>' : ''}</span><div class="gx-fib"><div class="gx-fih"><b class="gx-fitt">${esc(mcPicked(d, i))}</b></div>${mcWhy(d, bp.slice(0, k), i)}</div></div>`).join('')}</div></details>` : ''}
 ${r.fill || r.cut ? `<p class="gx-sub">Roster cleanup was done for you: ${r.fill ? `${r.fill} minimum signing${r.fill > 1 ? 's' : ''}` : ''}${r.fill && r.cut ? ' and ' : ''}${r.cut ? `${r.cut} waiver${r.cut > 1 ? 's' : ''} (their pay still counts)` : ''}, to land at 14 to 15 players.</p>` : ''}
 <div class="gx-row" style="justify-content:center;gap:10px;margin-top:14px"><button class="gx-btn" type="button" data-act="newprac">🎲 ${d.prac ? 'Another' : 'Practice a'} random situation</button><a class="gx-btn" href="play">🏀 Deadline Run ▸</a></div>
 <p class="gx-sub" style="text-align:center">${d.prac ? 'Practice runs are random and only for you. The daily is the one everyone gets.' : `A new situation every day. Come back tomorrow, or practice on random ones.`}</p></div></div>`;
