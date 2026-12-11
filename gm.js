@@ -37,11 +37,13 @@ function extraRules(st, res) {
   // 12/5 Jacob got stuck at 12 players, hard capped with no room for a minimum deal. A hard cap holds even for minimums,
   // so block a trade of yours that leaves you short of 14 without room under the hard cap to sign back up
   if (!REPLAY && G && st.teams.includes(G.team) && res[G.team]) { const t = G.team, r = res[t], T = D.teams[t];
-    const cap = Math.min(T.hard_cap || Infinity, r.R.some(x => x.tag === 'hard1') ? D.a1 : Infinity, r.R.some(x => x.tag === 'hard2') ? D.a2 : Infinity), need = Math.max(0, 14 - r.ros);
-    if (need && cap < Infinity && r.after + need * minHit() > cap + 1e-9) out.push([t, `leaves you at ${r.ros} players, hard capped at ${m1(cap)}. Payroll after is ${m1(r.after)}, and ${need} minimum deal${need > 1 ? 's' : ''} to get back to 14 would take it to ${m1(r.after + need * minHit())}. A hard cap holds even for minimum deals, so you'd be stuck. Send out more salary or take back more players.`]) }
+    const cap = Math.min(T.hard_cap || Infinity, r.R.some(x => x.tag === 'hard1') ? D.a1 : Infinity, r.R.some(x => x.tag === 'hard2') ? D.a2 : Infinity), xt = xa(T), need = Math.max(0, 14 - r.ros);
+    if (need && cap < Infinity && r.after + xt + need * minHit() > cap + 1e-9) out.push([t, `leaves you at ${r.ros} players, hard capped at ${m1(cap)}. Payroll after is ${m1(r.after + xt)}, and ${need} minimum deal${need > 1 ? 's' : ''} to get back to 14 would take it to ${m1(r.after + xt + need * minHit())}. A hard cap holds even for minimum deals, so you'd be stuck. Send out more salary or take back more players.`]) }
   return out;
 }
 const minHit = () => Math.min(...D.fa.filter(f => !f.signed && f.ask <= f.full + .01).map(f => f.sal), 2);
+const xa = T => (T && T.xa) || 0, apr = T => T.pay + xa(T);   // 12/11: T.pay = tax payroll (tax line, tax bill, cap room). apr = apron payroll (aprons, hard caps): it also counts unlikely bonuses
+const gapTo = (T, line) => (line === D.tax || line === D.cap ? T.pay : apr(T)) - line;
 const legalAll = (st, res) => Object.values(res).every(r => r.legal) && !extraRules(st, res).length;
 
 // ---------- applying moves to the world (D), shared by live play and replay ----------
@@ -54,7 +56,7 @@ function applyTrade(st, ai) {
     if (tpeI >= 0 && T.tpe[tpeI] && r.s.inP.length) { const tp = T.tpe[tpeI], ab = [...r.s.inP].sort((a, b) => b.sal - a.sal).find(p => p.sal <= tp.amount + D.buffer); if (ab) tp.amount = Math.max(0, tp.amount - ab.sal) }
     if (r.R.some(x => x.tag === 'hard1')) { T.hard_cap = D.a1; T.hard_which = 'first' }
     else if (r.R.some(x => x.tag === 'hard2') && !T.hard_cap) { T.hard_cap = D.a2; T.hard_which = 'second' }
-    T.pay = r.after; T.roster = r.ros; T.status = E.status(r.after);
+    T.pay = r.after; T.roster = r.ros; T.status = E.status(r.after, xa(T));
     T.cash_out = (T.cash_out || 0) + (st.cash[t] || 0);
     r.s.pkOut.forEach(e => { if (e.p.rd === 1 && e.kind === 'pick') T.firsts[e.p.year] = (T.firsts[e.p.year] || 0) - 1 });
     r.s.pkIn.forEach(e => { if (e.p.rd === 1 && e.kind === 'pick') T.firsts[e.p.year] = (T.firsts[e.p.year] || 0) + 1 });
@@ -108,7 +110,7 @@ function buyoutInfo(p) {
 function applyBuyout(t, name, ai) {
   const p = E.findP(t, name); if (!p) throw new Error('no player');
   const T = D.teams[t], b = buyoutInfo(p), pre = p.sal, ref = D.fa.find(x => x.yos != null && x.yos === p.exp) || D.fa.find(x => x.yos >= 10) || D.fa[0];
-  p.sal = +(p.sal - b.capCut).toFixed(3); if (p.next > 0) p.next = +(p.next - b.nextCut).toFixed(3); p.dead = true; T.roster -= 1; T.dead = (T.dead || 0) + p.sal; T.pay = +(T.pay - b.capCut).toFixed(3); T.status = E.status(T.pay);
+  p.sal = +(p.sal - b.capCut).toFixed(3); if (p.next > 0) p.next = +(p.next - b.nextCut).toFixed(3); p.dead = true; T.roster -= 1; T.dead = (T.dead || 0) + p.sal; T.pay = +(T.pay - b.capCut).toFixed(3); T.status = E.status(T.pay, xa(T));
   bumpAll(t, b.dNet, !!ai);
   D.fa.push({ name: p.name, age: Math.floor(p.age || 0) || null, yos: p.exp, pid: p.pid, imp: p.imp, str: p.str, rated: true, sal: ref.sal, full: ref.full, prev_poss: p.prev_poss, skills: p.skills || {}, ask: ref.full, ovr: p.ovr, box: p.box, bought: { from: t, pre } });
   E.reindex(); return b;
@@ -124,19 +126,19 @@ function signWays(t, f) {
   return ways;
 }
 function signCheck(t, f, how, salary) {
-  const T = D.teams[t], m = T.mle || {}, hit = how === 'min' ? f.sal : salary * prorate(f), after = T.pay + hit, R = [];
+  const T = D.teams[t], m = T.mle || {}, hit = how === 'min' ? f.sal : salary * prorate(f), after = T.pay + hit, aA = after + xa(T), R = [];
   let hard = null;
   if (T.roster >= 15) R.push(`Roster is full (15 standard contracts; hardship spots can't be refilled). Waive someone first.`);
   if (f.bought && f.bought.from === t) R.push(`You bought him out this season, so you can't bring him back.`);
-  if (f.bought && f.bought.pre > NT_MLE() + 1e-9 && after > D.a1) R.push(`Buyout rule: he made ${m1(f.bought.pre)} before his buyout, more than the non-taxpayer mid-level (${m1(NT_MLE())}), so teams over the 1st apron (${m1(D.a1)}) can't sign him. Payroll would be ${m1(after)}.`);
+  if (f.bought && f.bought.pre > NT_MLE() + 1e-9 && aA > D.a1) R.push(`Buyout rule: he made ${m1(f.bought.pre)} before his buyout, more than the non-taxpayer mid-level (${m1(NT_MLE())}), so teams over the 1st apron (${m1(D.a1)}) can't sign him. Payroll would be ${m1(aA)}.`);
   if (how === 'min') { if (Math.abs(salary - f.full) > .01) R.push(`A minimum deal pays exactly ${m1(f.full)}.`) }
   else if (how === 'mle') {
     if (salary > m.available + 1e-9) R.push(`Only ${m1(m.available)} of the ${m.type} is left.`);
-    if (/Non-Taxpayer/.test(m.type)) { hard = D.a1; if (after > D.a1) R.push(`The non-taxpayer mid-level hard caps you at the 1st apron (${m1(D.a1)}); payroll would be ${m1(after)}.`) }
-    else if (/Taxpayer/.test(m.type)) { hard = D.a2; if (after > D.a2) R.push(`The taxpayer mid-level can't take you over the 2nd apron (${m1(D.a2)}).`) }
-  } else if (how === 'bae') { hard = D.a1; if (salary > T.bae + 1e-9) R.push(`Only ${m1(T.bae)} of the bi-annual is left.`); if (after > D.a1) R.push(`The bi-annual hard caps you at the 1st apron (${m1(D.a1)}); payroll would be ${m1(after)}.`) }
+    if (/Non-Taxpayer/.test(m.type)) { hard = D.a1; if (aA > D.a1) R.push(`The non-taxpayer mid-level hard caps you at the 1st apron (${m1(D.a1)}); payroll would be ${m1(aA)}.`) }
+    else if (/Taxpayer/.test(m.type)) { hard = D.a2; if (aA > D.a2) R.push(`The taxpayer mid-level can't take you over the 2nd apron (${m1(D.a2)}).`) }
+  } else if (how === 'bae') { hard = D.a1; if (salary > T.bae + 1e-9) R.push(`Only ${m1(T.bae)} of the bi-annual is left.`); if (aA > D.a1) R.push(`The bi-annual hard caps you at the 1st apron (${m1(D.a1)}); payroll would be ${m1(aA)}.`) }
   else if (how === 'room') { if (after > D.cap + 1e-9) R.push(`Not enough cap room: ${m1(D.cap - T.pay)} left, this deal counts ${m1(hit)}.`) }
-  if (T.hard_cap && after > T.hard_cap + 1e-9) R.push(`Hard capped at ${m1(T.hard_cap)}: payroll would go to ${m1(after)}.`);
+  if (T.hard_cap && aA > T.hard_cap + 1e-9) R.push(`Hard capped at ${m1(T.hard_cap)}: payroll would go to ${m1(aA)}.`);
   return { R, hit, hard, after };
 }
 function applySign(t, ev, ai) {
@@ -152,7 +154,7 @@ function applySign(t, ev, ai) {
   // room exception (12/4): a team that signs with cap room gives up its mid-level and bi-annual and gets the smaller room exception instead
   if (ev.how === 'room' && !(T.mle && T.mle.type === 'Room')) { T.mle = { type: 'Room', available: +(D.cap * 0.05678).toFixed(2) }; T.bae = 0; T.usedRoom = true }
   if (c.hard && (!T.hard_cap || c.hard < T.hard_cap)) { T.hard_cap = c.hard; T.hard_which = c.hard === D.a1 ? 'first' : 'second' }
-  const dn = E.rotDelta(t, [p], []); T.pay = c.after; T.roster += 1; T.status = E.status(T.pay); bumpAll(t, dn, !!ai); E.reindex();
+  const dn = E.rotDelta(t, [p], []); T.pay = c.after; T.roster += 1; T.status = E.status(T.pay, xa(T)); bumpAll(t, dn, !!ai); E.reindex();
   return { p, c, dn };
 }
 
@@ -612,8 +614,8 @@ details.gx-db-why summary{cursor:pointer;font-weight:700;font-size:13px;color:va
 // ---------- 12/6 Jacob: small ⓘ next to real CBA terms keeps screens clean; tap it for two lines and a link to the full guide
 const GL = {
   cap: ['Salary cap', () => `${m1(D.cap)}. Under it, a team can sign or trade for players using cap room. Over it, trades have to match salaries.`],
-  tax: ['Luxury tax', () => `${m1(D.tax)}. Every $1 of payroll over it costs $1.50 or more in tax, and repeat taxpayers pay more.`],
-  a1: ['1st apron', () => `${m1(D.a1)}. Over it, a team can't take back more salary than it sends in a trade, can't do sign and trades, and gets a smaller mid-level exception.`],
+  tax: ['Luxury tax', () => `${m1(D.tax)}. Every $1 of payroll over it costs $1 or more in tax. The rate jumps to $3.50 about $12M over, and repeat taxpayers start at $3.`],
+  a1: ['1st apron', () => `${m1(D.a1)}. Aprons count a little more than the tax does: they add bonuses a player isn't expected to hit. Over it, a team can't take back more salary than it sends in a trade, can't do sign and trades, and gets a smaller mid-level exception.`],
   a2: ['2nd apron', () => `${m1(D.a2)}. Over it, a team can't combine salaries in a trade or send cash, and its 1st round pick 7 years out gets frozen.`],
   match: ['Salary matching', () => 'Over the cap, the salary you take back in a trade has to be close to what you send out. That is why trades often include extra contracts.'],
   dead: ['Dead money', () => 'Salary still owed to a player you waived or bought out. It stays on your books and counts toward the cap and the tax.'],
@@ -638,8 +640,8 @@ const TERMRX = [[/2nd apron/, 'a2'], [/1st apron/, 'a1'], [/Stepien rule/, 'step
 const tiT = txt => { let n = 0, seen = {}; for (const [rx, k] of TERMRX) { if (n >= 2 || seen[k]) continue; const m = String(txt).match(rx); if (!m || /<button/.test(txt.slice(m.index, m.index + m[0].length))) continue;
   const at = m.index + m[0].length; txt = txt.slice(0, at) + ti(k) + txt.slice(at); n++; seen[k] = 1 } return txt };
 const ti = k => GL[k] ? `<button type="button" class="gx-i" data-act="term" data-k="${k}" aria-label="What is ${GL[k][0]}?">i</button>` : '';
-const stKey = p => p >= D.a2 ? 'a2' : p >= D.a1 ? 'a1' : p >= D.tax ? 'tax' : 'cap';
-const stI = p => `${E.status(p)}${ti(stKey(p))}`;
+const stKey = (p, x = 0) => p + x >= D.a2 ? 'a2' : p + x >= D.a1 ? 'a1' : p >= D.tax ? 'tax' : 'cap';
+const stI = (p, x = 0) => `${E.status(p, x)}${ti(stKey(p, x))}`;
 function termPop(btn) {
   let o = $('#gx-term'); if (o && o.dataset.k === btn.dataset.k && o.classList.contains('on')) { o.classList.remove('on'); return }
   if (!o) { o = document.createElement('div'); o.id = 'gx-term'; o.setAttribute('role', 'dialog'); document.body.appendChild(o) }
@@ -734,10 +736,10 @@ function deepHtml(r, t) {
   if (Math.abs(r.dNet) > .2) F.push('<b>Playoff picture</b>' + sub([`Title odds: ${g.parts[0][2]}`, `Top 6 seed odds: ${g.parts[1][2]} (a top 6 seed skips the play in)`, { Buy: 'For a contender, this is the whole point', Sell: 'A rebuilder ignores this; losing can even mean a better pick', Hold: 'A middle team counts this a little' }[st]]));
 
   const sOut = s.outP.reduce((a, p) => a + p.sal, 0), sIn = s.inP.reduce((a, p) => a + p.sal, 0);
-  const zone = x => x > D.a2 ? ['Over the 2nd apron', 'Strictest level: no combining salaries, no cash, no first 7 years out'] : x > D.a1 ? ['Over the 1st apron', `Can only take back as much salary as ${we} send`] : x > D.tax ? ['Over the tax line', 'Every dollar over costs extra in tax'] : x > D.cap ? ['Over the cap, under the tax', 'Where most teams sit'] : ['Under the cap', 'Cap room can absorb salary'];
+  const zone = x => x + (r.xa || 0) > D.a2 ? ['Over the 2nd apron', 'Strictest level: no combining salaries, no cash, no first 7 years out'] : x + (r.xa || 0) > D.a1 ? ['Over the 1st apron', `Can only take back as much salary as ${we} send`] : x > D.tax ? ['Over the tax line', 'Every dollar over costs extra in tax'] : x > D.cap ? ['Over the cap, under the tax', 'Where most teams sit'] : ['Under the cap', 'Cap room can absorb salary'];
   const z = zone(r.after);
   M.push(`<b>Salary</b>` + sub([`Out: ${m1(sOut)} · In: ${m1(sIn)}`, Math.abs(r.after - r.before) < .05 ? `Payroll stays at ${m1(r.after)}` : `Payroll: ${m1(r.before)} → ${m1(r.after)}`, `${z[0]}: ${z[1]}`]));
-  if (Math.abs(r.taxB - r.taxA) > .1) M.push(`<b>Luxury tax ${r.taxA < r.taxB ? `saved: ${m1(r.taxB - r.taxA)}` : `added: ${m1(r.taxA - r.taxB)}`}</b>` + sub(['Charged at $1.50+ per dollar over the line, and it climbs', 'Why expensive teams dump salary at the deadline']));
+  if (Math.abs(r.taxB - r.taxA) > .1) M.push(`<b>Luxury tax ${r.taxA < r.taxB ? `saved: ${m1(r.taxB - r.taxA)}` : `added: ${m1(r.taxA - r.taxB)}`}</b>` + sub(['Charged at $1+ per dollar over the line, and it climbs', 'Why expensive teams dump salary at the deadline']));
   const val = (p, d) => p.value != null && M.push(`<b>${d}: ${esc(p.name)}</b>` + sub([`Makes ${m1(p.sal)}${p.years > 1 ? ` for ${p.years} more seasons` : ', expiring'}`, `Produces like a ${m1(mktPay(p))} a year player`, `Production ÷ cost: ${xCost(p).toFixed(1)}x (1.0x = paid exactly right)`, `So: ${cword(p)} contract`, `Over the whole deal: ${p.surplus >= 0 ? `${m1(p.surplus)} more production than pay` : `${m1(-p.surplus)} more pay than production`}`]));
   s.outP.forEach(p => val(p, 'Out')); s.inP.forEach(p => val(p, 'In'));
   if (r.cash) M.push(`<b>Cash: ${r.cash > 0 ? 'gets' : 'sends'} ${m1(Math.abs(r.cash))}</b>` + sub([`Limit is ${m1(D.cash_limit)} a season`]));
@@ -962,7 +964,7 @@ const CARDS = [
   ['match', '⚖️', 'Salary matching', ['Over the cap, you must send out salary to take salary back', 'Under the 1st apron: take back up to 125% (+$250K)', 'Over the 1st apron: only 100%']],
   ['apron1', '🧱', 'The 1st apron', [`About ${m1(D.a1)} this season`, 'Over it: no taking back extra salary in trades', 'No sign and trades, smaller mid-level']],
   ['apron2', '⛔', 'The 2nd apron', [`About ${m1(D.a2)} this season`, 'Over it: no combining salaries, no sending cash', 'Can\'t trade a 1st 7 years out']],
-  ['tax', '💸', 'Luxury tax', [`Line: ${m1(D.tax)}`, 'Every $1 over costs $1.50 or more in tax', 'Repeat taxpayers pay even more']],
+  ['tax', '💸', 'Luxury tax', [`Line: ${m1(D.tax)}`, 'Every $1 over costs $1 or more in tax', 'About $12M over, the rate jumps to $3.50', 'Repeat taxpayers start at $3']],
   ['hard1', '🔒', 'Hard cap', ['Taking back more salary than you send hard caps you at the 1st apron', 'Hard capped = you can\'t go over it all season']],
   ['agg', '➕', 'Aggregation', ['Combining 2+ salaries to take back 1 bigger one', 'Banned over the 2nd apron']],
   ['pick7', '📅', 'Pick limits', ['Teams can trade picks up to 7 drafts out', 'Stepien rule: can\'t leave yourself without a 1st in back to back years']],
@@ -987,7 +989,7 @@ function unlockCard(id) {
 function cardScan() {   // cards earned from things you did
   const me = G.team, T = D.teams[me];
   G.events.filter(e => !e.ai).forEach(e => { if (e.kind === 'trade') unlockCard('first'); if (e.kind === 'sign') unlockCard(e.how); if (e.kind === 'waive') unlockCard('waive') });
-  if (T.pay > D.tax) unlockCard('tax'); if (T.pay > D.a1) unlockCard('apron1'); if (T.pay > D.a2) unlockCard('apron2');
+  if (T.pay > D.tax) unlockCard('tax'); if (apr(T) > D.a1) unlockCard('apron1'); if (apr(T) > D.a2) unlockCard('apron2');
 }
 function cardsCard() {
   const got = G.cards || {}, n = Object.keys(got).length;
@@ -1001,8 +1003,8 @@ function goalList(sc) {
   const gs = { Buy: [
       ['📈', 'Raise title odds 2+ points', (S.title1 - S.title0) * 100, 2, `${((S.title1 - S.title0) * 100 >= 0 ? '+' : '')}${((S.title1 - S.title0) * 100).toFixed(1)} pts`, 'Win now teams trade future for present'],
       ['🏆', `Projected wins ${sc.wins0 + 2}+`, sc.wins1 - sc.wins0, 2, `${sc.wins1} now`, 'One good player ≈ 2 to 4 wins'],
-      T0.pay < D.tax ? ['💸', 'Stay under the tax', T.pay < D.tax ? 1 : 0, 1, T.pay < D.tax ? `${m1(D.tax - T.pay)} under` : `${m1(T.pay - D.tax)} over`, `Every $1 over ${m1(D.tax)} costs $1.50+`] :
-      [T0.pay > D.a2 ? '⛔' : '🧱', T0.pay > D.a2 ? 'Get under the 2nd apron' : 'Stay under the 2nd apron', T.pay < D.a2 ? 1 : 0, 1, T.pay < D.a2 ? `${m1(D.a2 - T.pay)} under` : `${m1(T.pay - D.a2)} over`, 'Over it: no combining salaries, no cash']],
+      T0.pay < D.tax ? ['💸', 'Stay under the tax', T.pay < D.tax ? 1 : 0, 1, T.pay < D.tax ? `${m1(D.tax - T.pay)} under` : `${m1(T.pay - D.tax)} over`, `Every $1 over ${m1(D.tax)} costs $1+`] :
+      [apr(T0) > D.a2 ? '⛔' : '🧱', apr(T0) > D.a2 ? 'Get under the 2nd apron' : 'Stay under the 2nd apron', apr(T) < D.a2 ? 1 : 0, 1, apr(T) < D.a2 ? `${m1(D.a2 - apr(T))} under` : `${m1(apr(T) - D.a2)} over`, 'Over it: no combining salaries, no cash']],
     Sell: [
       ['🎟️', 'Add a 1st round pick worth of picks', part('Draft picks'), 1, `${part('Draft picks').toFixed(2)} of a first`, 'Rebuilders stock picks'],
       ['💸', T0.pay > D.tax ? 'Get under the tax' : 'Cut $10M of payroll', T0.pay > D.tax ? (T.pay < D.tax ? 1 : 0) : (T0.pay - T.pay) / 10, 1, T0.pay > D.tax ? (T.pay < D.tax ? 'under' : `${m1(T.pay - D.tax)} over`) : `${m1(Math.max(0, T0.pay - T.pay))} cut`, 'Cheap teams can absorb salary for picks'],
@@ -1010,7 +1012,7 @@ function goalList(sc) {
     Hold: [
       ['⚖️', 'Win your trades (grade B or better)', G.done ? Math.max(0, sc.total) / .15 : 0, 1, G.done ? vm(sc.total) : '🔒 at the end', 'Get more value than you give'],
       ['🔐', 'Keep all your 1sts', fr(T) >= fr(T0) ? 1 : 0, 1, `${fr(T)} of ${fr(T0)}`, 'Middle teams save 1sts for later'],
-      ['💸', 'Stay under the tax', T.pay < D.tax ? 1 : 0, 1, T.pay < D.tax ? `${m1(D.tax - T.pay)} under` : `${m1(T.pay - D.tax)} over`, `Every $1 over ${m1(D.tax)} costs $1.50+`]] }[st];
+      ['💸', 'Stay under the tax', T.pay < D.tax ? 1 : 0, 1, T.pay < D.tax ? `${m1(D.tax - T.pay)} under` : `${m1(T.pay - D.tax)} over`, `Every $1 over ${m1(D.tax)} costs $1+`]] }[st];
   const capLine = { Buy: T0.pay < D.tax ? D.tax : D.a2, Hold: D.tax, Sell: T0.pay > D.tax ? D.tax : null }[st];
   const ci = gs.findIndex(g => g[0] === '💸' || g[0] === '⛔' || g[0] === '🧱');
   gs.forEach((g, i) => g[6] = i === ci && capLine ? capLine : null);
@@ -1025,7 +1027,7 @@ function askAllIn() {
   save(); render(true);
 }
 function capHelp(line) {   // who you could move, taking nothing back, to get under the line
-  const me = G.team, T = D.teams[me], over = T.pay - line; if (over <= 0) return '';
+  const me = G.team, T = D.teams[me], over = gapTo(T, line); if (over <= 0) return '';
   const ps = liveRoster(me).filter(p => !(p.elig && p.elig > G.date) && p.sal > 0.5), cost = p => Math.max(0, p.surplus || 0);
   const takers = sal => E.TEAMS.filter(t => t !== me && (D.cap - D.teams[t].pay >= sal || (D.teams[t].tpe || []).some(x => x.amount >= sal && (!x.expires || x.expires > G.date))));
   let opts = ps.filter(p => p.sal >= over - 1e-6 && p.sal <= over * 3 + 12).sort((a, b) => cost(a) - cost(b) || a.sal - b.sal).slice(0, 3).map(p => ({ ps: [p], sal: p.sal, cost: cost(p) }));
@@ -1036,7 +1038,7 @@ function capHelp(line) {   // who you could move, taking nothing back, to get un
 }
 function allInHtml(line) {
   const st = T0.stance, T = D.teams[G.team], a = G.allIn, what = line === D.a2 ? '2nd apron' : 'tax';
-  if (st === 'Sell' || !line || T.pay <= line && !a) return '';
+  if (st === 'Sell' || !line || gapTo(T, line) <= 0 && !a) return '';
   if (a && a.ok) return `<div class="gx-owner ok"><b>🏢 Owner:</b> "We're going for it. Go over the ${what}. Just bring back a title shot."</div>`;
   if (a && !a.ok && a.wk === wkIdx()) return `<div class="gx-owner no"><b>🏢 Owner:</b> "At ${(a.odds * 100).toFixed(1)}% title odds? No. Get us back under the ${what}." <small>Ask again next week.</small></div>`;
   return `<div class="gx-owner"><span>Think this is your year? The owner might let you go over the ${what}.</span><button class="gx-btn sm" type="button" data-act="allin">🔥 Ask to go all in</button></div>`;
@@ -1079,8 +1081,8 @@ function teamTheme(t) {
   R.style.setProperty('--tf', lum(fill) > .35 ? '#10141c' : '#ffffff'); R.classList.add('tm');
 }
 // where a team sits on the cap ladder, only the highest line it's past (Jacob 12/4: show it when picking a trade partner)
-function capChip(t) { const p = D.teams[t].pay, [k, l] = p >= D.a2 ? ['a2', '2nd apron'] : p >= D.a1 ? ['a1', '1st apron'] : p >= D.tax ? ['tx', 'In the tax'] : p >= D.cap ? ['oc', 'Over cap'] : ['uc', 'Under cap'];
-  return `<i class="gx-capc ${k}" title="Payroll ${m1(p)}">${l} · ${m1(p)}</i>` }
+function capChip(t) { const p = D.teams[t].pay, x = xa(D.teams[t]), [k, l] = p + x >= D.a2 ? ['a2', '2nd apron'] : p + x >= D.a1 ? ['a1', '1st apron'] : p >= D.tax ? ['tx', 'In the tax'] : p >= D.cap ? ['oc', 'Over cap'] : ['uc', 'Under cap'];
+  return `<i class="gx-capc ${k}" title="Payroll ${m1(p)}${x > .05 ? `, ${m1(p + x)} for the aprons` : ''}">${l} · ${m1(p)}</i>` }
 function homeTab(sc) {
   const t = G.team, T = D.teams[t], S = sims().all, mine = G.events.filter(e => !e.ai && e.kind !== 'week');
   const weeks = G.events.filter(e => e.kind === 'week'), lw = weeks[weeks.length - 1];
@@ -1088,7 +1090,7 @@ function homeTab(sc) {
   if (lw && lw.g != null) { const gs = SCHED.filter(g => inWeek(g, lw.from, lw.date) && (g[1] === t || g[2] === t)); const w = gs.filter(g => G.results[g.join('|')] === t).length; lastWeek = `${w}-${gs.length - w}` }
   const lgN = lw ? G.events.filter(e => e.ai && e.kind === 'trade' && e.date === lw.date).length : 0;
   const tiles = [['Record', `${T.w}-${T.l}`, lastWeek ? `last week ${lastWeek}` : `${T0.w}-${T0.l} when you took over`], ['Projected wins', sc.wins1, sc.wins1 !== sc.wins0 ? `${sc.wins0} before your moves` : 'over 82 games'],
-    ['Title odds', pc(S.title1), `top 6 seed ${Math.round(S.top6_1 * 100)}%`], ['Payroll', m1(T.pay), stI(T.pay)], ['Roster', `${T.roster}/${Math.max(15, T.ros_max || 15)}`, T.roster < 14 ? 'need 14: sign someone' : T.roster > Math.max(15, T.ros_max || 15) ? 'too many: waive someone' : T.roster > 15 ? 'legal (hardship spots)' : 'legal']];
+    ['Title odds', pc(S.title1), `top 6 seed ${Math.round(S.top6_1 * 100)}%`], ['Payroll', m1(T.pay), stI(T.pay, xa(T)) + (xa(T) > .05 ? ` · ${m1(apr(T))} for the aprons` : '')], ['Roster', `${T.roster}/${Math.max(15, T.ros_max || 15)}`, T.roster < 14 ? 'need 14: sign someone' : T.roster > Math.max(15, T.ros_max || 15) ? 'too many: waive someone' : T.roster > 15 ? 'legal (hardship spots)' : 'legal']];
   const msgs = [];
   (G.offers || []).forEach((o, i) => { let res; try { res = E.evaluate(o.st) } catch (e) { return } if (!res[t] || !legalAll(o.st, res)) return; const s = res[t].s;
     const get = s.inP.map(p => `${p.name} (${ov(p)})`).concat(s.pkIn.map(e => shortPick(e.label))).join(' + ') || 'cap relief';
@@ -1125,7 +1127,7 @@ ${(() => { const n = scoreOf(sc), row = p => `<tr><td>${names[p[0]] || p[0]}</td
 function strengths(sk) { const e = Object.entries(sk || {}); return { good: e.filter(([, v]) => v >= .75).sort((a, b) => b[1] - a[1]).map(x => x[0]), bad: e.filter(([, v]) => v <= .25).sort((a, b) => a[1] - b[1]).map(x => x[0]) } }
 function capBar(T) {
   const mx = D.a2 * 1.08, pct = v => (Math.min(v, mx) / mx * 100).toFixed(1);
-  return `<div class="gx-cap"><div class="gx-capfill ${T.pay >= D.a1 ? 'hot' : T.pay >= D.tax ? 'warm' : ''}" style="width:${pct(T.pay)}%"></div>${[['Cap', D.cap], ['Tax', D.tax], ['1st', D.a1], ['2nd', D.a2]].map(([l, v], i) => `<span class="gx-capmk${i % 2 ? ' up' : ''}" style="left:${pct(v)}%"><i>${l}</i></span>`).join('')}</div><div class="gx-caplg">${[['Salary cap', D.cap], ['Luxury tax', D.tax], ['1st apron', D.a1], ['2nd apron', D.a2]].map(([l, v]) => `<span class="${T.pay >= v ? 'over' : ''}"><i>${l}</i><b>${m1(v)}</b><em>${T.pay >= v ? `${m1(T.pay - v)} over` : `${m1(v - T.pay)} under`}</em></span>`).join('')}</div>`;
+  return `<div class="gx-cap"><div class="gx-capfill ${apr(T) >= D.a1 ? 'hot' : T.pay >= D.tax ? 'warm' : ''}" style="width:${pct(T.pay)}%"></div>${[['Cap', D.cap], ['Tax', D.tax], ['1st', D.a1], ['2nd', D.a2]].map(([l, v], i) => `<span class="gx-capmk${i % 2 ? ' up' : ''}" style="left:${pct(v)}%"><i>${l}</i></span>`).join('')}</div><div class="gx-caplg">${[['Salary cap', D.cap], ['Luxury tax', D.tax], ['1st apron', D.a1], ['2nd apron', D.a2]].map(([l, v]) => `<span class="${gapTo(T, v) >= 0 ? 'over' : ''}"><i>${l}</i><b>${m1(v)}</b><em>${gapTo(T, v) >= 0 ? `${m1(gapTo(T, v))} over` : `${m1(-gapTo(T, v))} under`}</em></span>`).join('')}</div>`;
 }
 function blockLine() { const b = (E.PL[G.team] || []).filter(p => !p.dead && onBlock(p.name)); return `<div class="gx-blkbar"><b>🏷️ Trade block</b> ${b.length ? b.map(p => esc(p.name)).join(', ') + '<small>Teams call about these players every week, more teams call, and surprise calls come more often (up to 2 a week).</small>' : '<small>Nobody yet. Tap a player, then "Put on the trade block" to get more offers for him.</small>'}</div>` }
 function rosterTab() {
@@ -1165,8 +1167,8 @@ function capTab() {
   const deadL = D.players.filter(p => p.team === me && p.dead).sort((a, b) => b.sal - a.sal), deadT = deadL.reduce((a, p) => a + p.sal, 0), other = T.pay - tot(0) - deadT;
   const deadCard = card('Dead money', `<p class="gx-sub" style="margin-top:0">Waived players you still pay. It counts on the cap.</p><div class="gx-kv">${deadL.map(p => `<span>${esc(p.name)}</span><b>${m1(p.sal)}</b>`).join('') || '<span>None</span><b>$0</b>'}</div>
 <div class="gx-kv gx-sumkv"><span>Roster</span><b>${m1(tot(0))}</b><span>+ Dead money</span><b>${m1(deadT)}</b>${other > .3 ? `<span>+ Cap holds and other</span><b>${m1(other)}</b>` : ''}<span>= Payroll</span><b>${m1(T.pay)}</b></div>`);
-  return `<div class="gx-capg"><div>${card('Cap sheet', `${capBar(T)}<div class="gx-kv"><span>Payroll</span><b>${m1(T.pay)}</b><span>Status</span><b>${stI(T.pay)}</b>${T.hard_cap ? `<span>Hard cap</span><b>${m1(T.hard_cap)}</b>` : ''}<span>Mid-level left</span><b>${T.mle && T.mle.available > .5 ? m1(T.mle.available) : 'none'}</b><span>Trade exceptions</span><b>${tp.map(x => `<span title="${esc(x.from)}">${m1(x.amount)} (${esc(/ with ([A-Z]{3})/.test(x.from) ? x.from.match(/ with ([A-Z]{3})/)[1] + ' deal' : x.from)})</span>`).join(', ') || 'none'}</b><span>Cash left to send</span><b>${m1(Math.max(0, D.cash_limit - cashUsed(me)))}</b><span>Own firsts</span><b>${fr.map(([y, n]) => n > 1 ? `${y} (${n})` : y).join(', ') || 'none'}</b></div>
-<ul class="gx-notes2"><li>💸 Over ${m1(D.tax)}: luxury tax, $1.50+ per $1 over</li><li>🧱 Over ${m1(D.a1)}: no taking back extra salary in trades</li><li>⛔ Over ${m1(D.a2)}: no combining salaries, no cash</li></ul>`)}${deadCard}</div>
+  return `<div class="gx-capg"><div>${card('Cap sheet', `${capBar(T)}<div class="gx-kv"><span>Payroll</span><b>${m1(T.pay)}</b>${xa(T) > .05 ? `<span title="Aprons also count bonuses a player isn't expected to hit">For the aprons</span><b>${m1(apr(T))}</b>` : ''}<span>Status</span><b>${stI(T.pay, xa(T))}</b>${T.hard_cap ? `<span>Hard cap</span><b>${m1(T.hard_cap)}</b>` : ''}<span>Mid-level left</span><b>${T.mle && T.mle.available > .5 ? m1(T.mle.available) : 'none'}</b><span>Trade exceptions</span><b>${tp.map(x => `<span title="${esc(x.from)}">${m1(x.amount)} (${esc(/ with ([A-Z]{3})/.test(x.from) ? x.from.match(/ with ([A-Z]{3})/)[1] + ' deal' : x.from)})</span>`).join(', ') || 'none'}</b><span>Cash left to send</span><b>${m1(Math.max(0, D.cash_limit - cashUsed(me)))}</b><span>Own firsts</span><b>${fr.map(([y, n]) => n > 1 ? `${y} (${n})` : y).join(', ') || 'none'}</b></div>
+<ul class="gx-notes2"><li>💸 Over ${m1(D.tax)}: luxury tax, $1+ per $1 over</li><li>🧱 Over ${m1(D.a1)}: no taking back extra salary in trades</li><li>⛔ Over ${m1(D.a2)}: no combining salaries, no cash</li></ul>`)}${deadCard}</div>
 ${card('Contracts by season', `<div class="gx-tw"><table class="gx-t"><thead><tr><th class="l">Player</th>${yrs.map(y => `<th class="r">${Y + y}-${String(Y + y + 1).slice(2)}</th>`).join('')}</tr></thead><tbody>${ps.map(p => `<tr><td class="l"><b>${esc(p.name)}</b>${p.opt ? `<small>${esc(p.opt)} option</small>` : ''}</td>${yrs.map(y => `<td class="r">${cell(p, y)}</td>`).join('')}</tr>`).join('')}<tr class="gx-tot"><td class="l"><b>Total</b></td>${yrs.map(y => `<td class="r"><b>${m1(tot(y))}</b></td>`).join('')}</tr></tbody></table></div><p class="gx-sub">Later seasons use each player's next salary as a flat estimate. Options and raises aren't modeled past next season.</p>`)}</div>
 ${card('Picks', `<div class="gx-pkgrid">${(D.picks[me] || []).map(q => `<div class="gx-pkc"><span class="gx-pk ${q.rd === 1 ? 'r1' : ''}">${q.rd === 1 ? '1st' : '2nd'}</span><span><b>${esc(shortPick(q.label))}</b><small>worth ${q.value.toFixed(2)} of a first${q.frozen ? ' · frozen' : ''}</small></span></div>`).join('')}</div>`)}`;
 }
@@ -1292,9 +1294,9 @@ function tradeBoard() {
   bad.forEach(([t, x]) => { if (TAGC[x.tag]) unlockCard(TAGC[x.tag]); if (/^elig/.test(x.tag || '')) unlockCard('elig'); if (/1st apron/.test(x.txt || '')) unlockCard('apron1'); if (/2nd apron/.test(x.txt || '')) unlockCard('apron2'); if (/Roster drops|roster/i.test(x.txt || '') && /14|15/.test(x.txt || '')) unlockCard('roster') });
   if (desk.tpe[me] >= 0 && desk.tpe[me] != null) unlockCard('tpe'); if (Object.values(desk.cash).some(v => v > 0)) unlockCard('cash');
   const balance = t => { const r = res[t], o = r.s.out, inc = r.s.inc; if (!o && !inc) return '';
-    const lim = r.after <= D.cap ? null : r.after > D.a1 ? o : Math.max(Math.min(2 * o + D.buffer, o + D.tpe_scale), 1.25 * o + D.buffer);
+    const lim = r.after <= D.cap ? null : r.after + (r.xa || 0) > D.a1 ? o : Math.max(Math.min(2 * o + D.buffer, o + D.tpe_scale), 1.25 * o + D.buffer);
     const mx = Math.max(inc, lim || inc, o, .1) * 1.1, ok = lim == null || inc <= lim + 1e-9;
-    return `<div class="gx-bal"><div class="gx-balh"><b>${t}</b><span>sends ${m1(o)} · takes ${m1(inc)}</span><em class="${ok ? 'pos' : 'neg'}">${ok ? '✓' : '✕'} ${lim == null ? 'under the cap' : r.after > D.a1 ? 'over 1st apron: 100% max' : `max ${m1(lim)}`}</em></div><div class="gx-balbar">${lim != null ? `<i class="ok" style="width:${(Math.min(lim, mx) / mx * 100).toFixed(1)}%"></i>` : ''}<i class="in ${ok ? '' : 'over'}" style="width:${(inc / mx * 100).toFixed(1)}%"></i></div></div>` };
+    return `<div class="gx-bal"><div class="gx-balh"><b>${t}</b><span>sends ${m1(o)} · takes ${m1(inc)}</span><em class="${ok ? 'pos' : 'neg'}">${ok ? '✓' : '✕'} ${lim == null ? 'under the cap' : r.after + (r.xa || 0) > D.a1 ? 'over 1st apron: 100% max' : `max ${m1(lim)}`}</em></div><div class="gx-balbar">${lim != null ? `<i class="ok" style="width:${(Math.min(lim, mx) / mx * 100).toFixed(1)}%"></i>` : ''}<i class="in ${ok ? '' : 'over'}" style="width:${(inc / mx * 100).toFixed(1)}%"></i></div></div>` };
   const tpes = (D.teams[me].tpe || []).map((x, i) => [x, i]).filter(([x]) => x.amount > 0.5);
   const more = `<details class="gx-more"${G.moreOpen ? ' open' : ''}><summary>More options: cash, a third team${tpes.length ? ', trade exception' : ''}</summary><div class="gx-moreb">
 ${desk.teams.map(t => `<label class="gx-sub">${t} sends cash ($M) <input class="gx-in sm" type="number" min="0" step="0.5" max="${Math.max(0, D.cash_limit - cashUsed(t)).toFixed(2)}" value="${desk.cash[t] || 0}" data-cash="${t}"></label>${desk.teams.length > 2 && (desk.cash[t] || 0) > 0 ? `<select class="gx-dest" data-cto="${t}">${['', ...desk.teams.filter(x => x !== t)].map(x => `<option value="${x}"${(desk.cashTo[t] || '') === x ? ' selected' : ''}>${x ? 'to ' + x : 'cash goes to…'}</option>`).join('')}</select>` : ''}`).join('')}
@@ -1375,8 +1377,8 @@ function dealBox(st, res, how) {
 ${meter(R.gain.total, `How ${esc(nick(t))} saw it`)}<div class="gx-db-full">${reasonHtml(R, t)}</div>
 <p class="gx-sub">By their own goals they come out ${vm(R.gain.total)} (${dealWord(R.gain.total)} for them). On paper they get ${f1(R.dNet)} per 100.</p></div>` };
   const cashNet = r.cash || 0, cost = r.after - r.before + r.taxA - r.taxB - cashNet;
-  const money = `<div class="gx-kv"><span>Payroll</span><b>${m1(r.before)} → ${m1(r.after)}</b><span>Status</span><b>${E.status(r.before)} → ${stI(r.after)}</b><span>Luxury tax bill${ti('tax')}</span><b>${m1(r.taxB)} → ${m1(r.taxA)}</b>${cashNet ? `<span>Cash</span><b>${cashNet > 0 ? 'you get ' : 'you send '}${m1(Math.abs(cashNet))}</b>` : ''}<span>This season's cost</span><b class="${cost > .05 ? 'neg' : cost < -.05 ? 'pos' : ''}">${cost > .05 ? 'you spend ' + m1(cost) : cost < -.05 ? 'you save ' + m1(-cost) : 'about even'}</b><span>Roster</span><b>${D.teams[me].roster} of 15</b></div>
-<ul class="gx-notes2"><li>Salary in ${m1(r.s.inP.reduce((a, p) => a + p.sal, 0))}, salary out ${m1(r.s.outP.reduce((a, p) => a + p.sal, 0))}. ${r.after > D.a1 ? 'Over the 1st apron, you can only take back as much salary as you send.' : r.after > D.tax ? 'Over the tax, every $1 over costs $1.50 or more.' : 'Under the tax, so no tax bill from this.'}</li>${r.after > D.a2 ? '<li>⛔ Over the 2nd apron: no combining salaries or sending cash in later trades.</li>' : ''}${r.cut && r.cut.length ? `<li>✂️ Over 15 now: you'll need to waive ${r.cut.map(c => esc(c.name)).join(', ')} or another player.</li>` : ''}</ul>`;
+  const money = `<div class="gx-kv"><span>Payroll</span><b>${m1(r.before)} → ${m1(r.after)}</b><span>Status</span><b>${E.status(r.before, r.xa)} → ${stI(r.after, r.xa)}</b><span>Luxury tax bill${ti('tax')}</span><b>${m1(r.taxB)} → ${m1(r.taxA)}</b>${cashNet ? `<span>Cash</span><b>${cashNet > 0 ? 'you get ' : 'you send '}${m1(Math.abs(cashNet))}</b>` : ''}<span>This season's cost</span><b class="${cost > .05 ? 'neg' : cost < -.05 ? 'pos' : ''}">${cost > .05 ? 'you spend ' + m1(cost) : cost < -.05 ? 'you save ' + m1(-cost) : 'about even'}</b><span>Roster</span><b>${D.teams[me].roster} of 15</b></div>
+<ul class="gx-notes2"><li>Salary in ${m1(r.s.inP.reduce((a, p) => a + p.sal, 0))}, salary out ${m1(r.s.outP.reduce((a, p) => a + p.sal, 0))}. ${r.after + (r.xa || 0) > D.a1 ? 'Over the 1st apron, you can only take back as much salary as you send.' : r.after > D.tax ? 'Over the tax, every $1 over costs $1 or more.' : 'Under the tax, so no tax bill from this.'}</li>${r.after + (r.xa || 0) > D.a2 ? '<li>⛔ Over the 2nd apron: no combining salaries or sending cash in later trades.</li>' : ''}${r.cut && r.cut.length ? `<li>✂️ Over 15 now: you'll need to waive ${r.cut.map(c => esc(c.name)).join(', ')} or another player.</li>` : ''}</ul>`;
   let o = $('#gx-deal'); if (!o) { o = document.createElement('div'); o.id = 'gx-deal'; document.body.appendChild(o) }
   o.innerHTML = `<div class="gx-dbc" role="dialog" aria-modal="true" aria-labelledby="gx-db-h"><button class="gx-db-x" type="button" data-act="dbx" aria-label="Close">×</button>
 <h3 id="gx-db-h" class="gx-db-big">🤝 Trade done</h3><p class="gx-sub">${esc(how)}</p>
@@ -1391,9 +1393,9 @@ ${SIMPLE ? `<details class="gx-db-why"><summary>Cap details</summary>${money}</d
 // ---------- the CBA, simply (Jacob 12/4: "the whole idea of it... super easy to tell, but super prominent") ----------
 // every move you make shows the rules it ran into as big plain cards, and earns those CBA cards
 const sumSal = a => a.reduce((x, p) => x + p.sal, 0);
-function statusLines(before, after) {
-  const L = [], line = (v, ic, nm, up, dn) => { if (before <= v && after > v) L.push([ic, `Now over the ${nm}`, up]); else if (before > v && after <= v) L.push(['✅', `Back under the ${nm}`, dn]) };
-  line(D.tax, '💸', 'luxury tax', `Every $1 over ${m1(D.tax)} costs $1.50 or more in tax.`, 'No tax bill from here.');
+function statusLines(before, after, x = 0) {
+  const L = [], line = (v, ic, nm, up, dn) => { const b = before + (v === D.tax ? 0 : x), a = after + (v === D.tax ? 0 : x); if (b <= v && a > v) L.push([ic, `Now over the ${nm}`, up]); else if (b > v && a <= v) L.push(['✅', `Back under the ${nm}`, dn]) };
+  line(D.tax, '💸', 'luxury tax', `Every $1 over ${m1(D.tax)} costs $1 or more in tax.`, 'No tax bill from here.');
   line(D.a1, '🧱', '1st apron', `In trades you can now only take back as much salary as you send.`, 'You can take back up to 125% in trades again.');
   line(D.a2, '⛔', '2nd apron', `No combining salaries and no cash in trades.`, 'Combining salaries and cash are allowed again.');
   return L.map(x => x.concat([x[0] === '💸' ? 'tax' : x[0] === '🧱' ? 'apron1' : x[0] === '⛔' ? 'apron2' : '']));
@@ -1404,13 +1406,13 @@ function tradeRules(r, st) {
   if (tpe) L.push(['🎟️', 'Trade exception', tpe.txt.replace(/<[^>]+>/g, ''), 'tpe']);
   else if (inc <= 1e-9) L.push(['📤', 'No salary back', `You sent out ${m1(out)} and took no salary back.`, 'match']);
   else if (r.after <= D.cap + 1e-9) L.push(['💰', 'Cap room', `You're under the ${m1(D.cap)} cap after the trade, so the salaries didn't have to match.`, 'match']);
-  else if (r.after > D.a1) L.push(['⚖️', 'Salary matching: 100%', `Over the 1st apron you can only take back what you send. You took ${m1(inc)} for ${m1(out)}.`, 'match']);
+  else if (r.after + (r.xa || 0) > D.a1) L.push(['⚖️', 'Salary matching: 100%', `Over the 1st apron you can only take back what you send. You took ${m1(inc)} for ${m1(out)}.`, 'match']);
   else { const lim = Math.max(Math.min(2 * out + D.buffer, out + D.tpe_scale), 1.25 * out + D.buffer); L.push(['⚖️', 'Salary matching', `You sent out ${m1(out)}, so you could take back up to ${m1(lim)}. You took back ${m1(inc)}. ✓`, 'match']) }
   if (has('hard1')) L.push(['🔒', 'Hard capped', `You took back more salary than you sent, so you can't go over the 1st apron (${m1(D.a1)}) the rest of the season.`, 'hard1']);
   if (has('hard2') && has('hard1')) L.push(['➕', 'Aggregation', 'You combined salaries to take back one bigger contract. That also hard caps you at the 2nd apron, but the 1st apron cap above is stricter.', 'agg']);
   if (has('hard2') && !has('hard1')) L.push(['🔒', 'Hard capped', `You combined salaries, so you can't go over the 2nd apron (${m1(D.a2)}) the rest of the season.`, 'agg']);
   if (s.inP.length && r.after > D.cap) L.push(['⏳', '60 day rule', `${s.inP.map(p => esc(p.name)).join(', ')} can be traded again, but can't be combined with other salary until ${fmtD(addDays(G.date, 60))}.`, 'agg']);
-  statusLines(r.before, r.after).forEach(x => L.push(x));
+  statusLines(r.before, r.after, r.xa).forEach(x => L.push(x));
   (s.kicks || []).forEach(([p, kk, from]) => L.push(['💰', 'Trade kicker', `${esc(p.name)} had a ${kk.pct}% trade kicker. ${from} paid him ${m1(kk.bonus)}, and his salary on your cap went up ${m1(kk.now)} this season, so you had to match the bigger number.`, 'kick']));
   (s.kicksOut || []).forEach(([p, kk]) => L.push(['💰', 'Trade kicker', `${esc(p.name)} had a ${kk.pct}% trade kicker, so trading him cost you a ${m1(kk.bonus)} bonus. The team that trades a player pays it.`, 'kick']));
   if (s.cashOut > 0 || s.cashIn > 0) L.push(['💵', 'Cash', `${s.cashOut > 0 ? `You sent ${m1(s.cashOut)}` : `You got ${m1(s.cashIn)}`}. Teams can send up to ${m1(D.cash_limit)} a season.`, 'cash']);
@@ -1433,7 +1435,7 @@ function signBox(ev, p, c, before, taxB, taxA, via) {
   if (ev.how === 'mle' && T.mle && T.mle.type === 'Room') what = ['🏠', 'Room exception', `Teams that used cap room get this smaller exception instead of the mid-level. No hard cap. ${m1(T.mle.available)} left.`, 'room'];
   L.push(what);
   L.push(['🧮', 'Cap hit', `${m1(c.hit)} counts on this season's cap (only the part of the season that's left).`, '']);
-  statusLines(before, T.pay).forEach(x => L.push(x));
+  statusLines(before, T.pay, xa(T)).forEach(x => L.push(x));
   if (taxA > taxB) L.push(['💸', 'More tax', `Adds ${m1(taxA - taxB)} to your luxury tax bill.`, 'tax']);
   if (c.hard && T.hard_cap === c.hard) L.push(['🔒', 'Hard capped', `Using this exception hard caps you at ${m1(c.hard)} the rest of the season.`, 'hard1']);
   L.push(['⏳', 'Trade wait', `He can't be traded until ${fmtD(p.elig)}.`, '']);
@@ -1539,8 +1541,8 @@ function faList() {
     .sort((x, y) => (!!x.f.signed - !!y.f.signed)).filter(() => true).sort((x, y) => { const a = FGET[FS.k](x), b = FGET[FS.k](y); return (!!x.f.signed - !!y.f.signed) || (typeof a === 'string' ? a.localeCompare(b) * FS.d : (a - b) * FS.d) });
 }
 // 12/5: explain a hard capped roster you can't fill, and the way out
-function stuckHtml(T) { if (T.roster >= 14 || !T.hard_cap) return ''; const need = 14 - T.roster, gap = T.pay + need * minHit() - T.hard_cap; if (gap <= 1e-9) return '';
-  return `<div class="gx-reply no"><b>🔒 You can't get back to 14 players right now</b><p class="gx-sub">You're hard capped at ${m1(T.hard_cap)} and payroll is ${m1(T.pay)}. You need ${need} more player${need > 1 ? 's' : ''} to reach 14, and minimum deals count about ${m1(minHit())} each, so that would put you ${m1(gap)} over. A hard cap holds even for minimum deals. The way out is a trade: send out at least ${m1(gap)} more salary than you take back, and you can then fill the spots with minimum deals. Waiving doesn't help, since his salary stays on your cap.</p></div>` }
+function stuckHtml(T) { if (T.roster >= 14 || !T.hard_cap) return ''; const need = 14 - T.roster, gap = apr(T) + need * minHit() - T.hard_cap; if (gap <= 1e-9) return '';
+  return `<div class="gx-reply no"><b>🔒 You can't get back to 14 players right now</b><p class="gx-sub">You're hard capped at ${m1(T.hard_cap)} and payroll is ${m1(apr(T))}. You need ${need} more player${need > 1 ? 's' : ''} to reach 14, and minimum deals count about ${m1(minHit())} each, so that would put you ${m1(gap)} over. A hard cap holds even for minimum deals. The way out is a trade: send out at least ${m1(gap)} more salary than you take back, and you can then fill the spots with minimum deals. Waiving doesn't help, since his salary stays on your cap.</p></div>` }
 function faTab() {
   const me = G.team, T = D.teams[me], L = faList();
   let form = '';
@@ -1819,7 +1821,7 @@ const DTOL = .08;
 // 12/6 Jacob ("got 55 again"): unsolved paths all capped at exactly 55. Now they spread from about 10 to 59 by how close you got to the job
 // (progress 0 to 1) plus a little for value, so near misses beat doing nothing. dProg: share of the job done by a line
 const dProg = (d, r) => { if (!r) return 0; const c = x => Math.max(0, Math.min(1, x));
-  if (d.kind === 'tax' || d.kind === 'a2' || d.kind === 'a1') { const line = d.kind === 'tax' ? D.tax : d.kind === 'a1' ? D.a1 : D.a2; return c((d.pay0 - r.pay) / Math.max(.1, d.pay0 - line)) }
+  if (d.kind === 'tax' || d.kind === 'a2' || d.kind === 'a1') { const line = d.kind === 'tax' ? D.tax : d.kind === 'a1' ? D.a1 : D.a2; return c((d.pay0 - r.pay) / Math.max(.1, d.pay0 + (d.kind === 'tax' ? 0 : xa(D.teams[d.team])) - line)) }
   if (d.kind === 'cut') return c((d.pay0 - r.pay) / d.amt); if (d.kind === 'exp') return .6 * c(-(r.nx || 0) / d.amt) + .4 * ((r.pki || 0) > 0 ? 1 : 0); if (d.kind === 'up' || d.kind === 'bench' || d.kind === 'hard' || d.kind === 'depth') return c(((r.low ?? d.low) - d.low) / (d.need || 3));
   if (d.kind === 'roster') return (r.ros0 ?? 15) <= 14 ? 1 : 0; if (d.kind === 'next') return c(-(r.nx || 0) / d.amt); return r.solved ? 1 : 0 };   // star, sell, over, cons
 const dMiss = (v, p) => Math.max(8, Math.min(59, Math.round(12 + 34 * (p || 0) + .17 * curve(v))));
@@ -1862,12 +1864,12 @@ function dMet(d, ix, pool) { const k = ix.slice().sort((a, b) => a - b).join(','
   return (C[k] = { t8: t8.reduce((a, p) => a + ov(p), 0), sh: t8.filter(p => ((p.box || {}).tpm || 0) >= (d.sh || 2)).length, c2: cs[1] ? ov(cs[1]) : 0, st: t8.filter(p => dStop(p, d.df || .9, d.sv)).length }) }
 const DKIND = {
   tax: { ic: '💸', t: 'Tax trouble', story: (d, T) => `The owner just saw the luxury tax bill. You're ${m1(T.pay - D.tax)} over the tax line, and he wants you under it today, without giving away the team.`, goal: () => `Get under the tax (${m1(D.tax)})` },
-  a2: { ic: '⛔', t: 'Apron trap', story: (d, T) => `You're ${m1(T.pay - D.a2)} over the 2nd apron. Up there you can't combine salaries or send cash, and your future picks start to freeze. Get under it today.`, goal: () => `Get under the 2nd apron (${m1(D.a2)})` },
+  a2: { ic: '⛔', t: 'Apron trap', story: (d, T) => `You're ${m1(apr(T) - D.a2)} over the 2nd apron. Up there you can't combine salaries or send cash, and your future picks start to freeze. Get under it today.`, goal: () => `Get under the 2nd apron (${m1(D.a2)})` },
   cut: { ic: '✂️', t: 'Budget cut', story: (d, T) => `You're ${T.pay > D.tax ? m1(T.pay - D.tax) + ' over' : m1(D.tax - T.pay) + ' under'} the luxury tax line, and one injury signing could put you over it. Ownership wants ${m1(d.amt)} off the payroll today for breathing room. Find the money without selling low.`, goal: d => `Cut ${m1(d.amt)} of payroll` },
   star: { ic: '📣', t: 'Trade request', story: d => `${d.star} just asked for a trade${d.why === 'ring' ? ': at his age he wants to chase a ring, not sit through a rebuild' : d.why === 'role' ? `: he's playing ${d.mpg} minutes a night and wants a bigger role somewhere else` : ', saying he needs a fresh start'}. It leaked, so every team knows you have to move him. Get the best deal you can today.`, goal: d => `Trade ${d.star}` },
   over: { ic: '🧾', t: 'Overpaid contract', story: d => `The owner thinks ${d.star} isn't worth his ${m1(d.sal)} a year (${d.yrs} more season${d.yrs > 1 ? 's' : ''}). Move his contract. Teams usually have to attach a pick to get rid of a deal like this, so that's allowed.`, goal: d => `Move ${d.star}'s contract (a pick can go with him)` },
   sell: { ic: '🔄', t: 'Sell a veteran', story: d => `You're rebuilding. ${d.star} (${d.age}, ${d.o} overall) won't be here when you're good again. Turn him into picks or young players (24 and under) today.`, goal: d => `Trade ${d.star} for picks or young players` },
-  a1: { ic: '🚧', t: '1st apron', story: (d, T) => `You're ${m1(T.pay - D.a1)} over the 1st apron. Up there you can't take back more salary than you send, and you can't sign the good buyout guys. Get under it today.`, goal: () => `Get under the 1st apron (${m1(D.a1)})` },
+  a1: { ic: '🚧', t: '1st apron', story: (d, T) => `You're ${m1(apr(T) - D.a1)} over the 1st apron. Up there you can't take back more salary than you send, and you can't sign the good buyout guys. Get under it today.`, goal: () => `Get under the 1st apron (${m1(D.a1)})` },
   hard: { ic: '🧱', t: 'Hard cap squeeze', story: d => `You're hard capped at ${m1(d.cap)} this season, and your weakest starter is ${d.who} at ${d.slot} (${d.low}). Upgrade him without going one dollar over the hard cap.`, goal: d => `Lowest starter to ${d.low + (d.need || 3)}+, under ${m1(d.cap)}` },
   roster: { ic: '🧍', t: 'Full roster', story: () => `A good veteran just got bought out and wants to sign with you, but you're full at 15. Open a roster spot with a trade (two players for one), without waiving anybody.`, goal: () => 'Get to 14 players with no waivers, and keep your top 8 as good' },
   next: { ic: '📅', t: 'Summer plans', story: d => `You already owe ${m1(d.nx)} for next season. Clear ${m1(d.amt)} of it and you'll have about ${m1(D.cap - d.nx + d.amt)} of cap room this summer.`, goal: d => `Cut ${m1(d.amt)} from next season's payroll` },
@@ -1884,7 +1886,7 @@ const DKIND = {
 Object.values(DKIND).forEach(K => { const g = K.goal; K.goal = d => g(d) + (dTw(d) ? DTW[dTw(d)][0] : '') });   // version 4 and 5 twists show in the job
 // 12/6 Jacob: every daily teaches one CBA rule, explained on the results screen
 const DLESSON = {
-  tax: ['Luxury tax', `Every $1 of payroll over the tax line (${m1(D.tax || 0)}) costs $1.50 or more in tax, and teams that pay it year after year pay even more. That's why owners push to get under it, even if it costs a little talent.`],
+  tax: ['Luxury tax', `Every $1 of payroll over the tax line (${m1(D.tax || 0)}) costs $1 or more in tax, the rate jumps to $3.50 about $12M over, and teams that pay it year after year start at $3. That's why owners push to get under it, even if it costs a little talent.`],
   a2: ['2nd apron', `Over the 2nd apron (${m1(D.a2 || 0)}) a team can't combine salaries in a trade, can't send cash, and its 1st round pick 7 years out gets frozen. Getting under it opens all of that back up.`],
   cut: ['Salary matching and dead money', 'Over the cap, the salary you take back in a trade has to roughly match what you send. Waived players still count on your books (dead money), so trading salary away is usually cleaner than cutting it.'],
   depth: ['Roster limits and two for one trades', 'Teams can carry 15 standard contracts. Taking back more players than you send uses roster spots, and if a trade puts you over 15 you have to waive someone, and his salary still counts against your cap as dead money. Depth trades are a roster spot puzzle as much as a talent one.'],
@@ -1913,10 +1915,10 @@ function dailyCands() {
   const out = [];
   E.TEAMS.forEach(t => { const T = D.teams[t]; if (T.roster < 14 || T.roster > Math.max(15, T.ros_max || 15)) return;
     const cont = T.stance === 'Buy' || (T.stance === 'Hold' && T.w >= T.l);   // 12/7 Jacob situational audit: contender jobs only for teams that are actually contending
-    if (T.pay > D.a2 && T.pay - D.a2 < 20) out.push({ kind: 'a2', team: t });
-    else if (T.pay > D.a1 && T.pay - D.a1 < 12) out.push({ kind: 'a1', team: t });
+    if (apr(T) > D.a2 && apr(T) - D.a2 < 20) out.push({ kind: 'a2', team: t });
+    else if (apr(T) > D.a1 && apr(T) - D.a1 < 12) out.push({ kind: 'a1', team: t });
     else if (T.pay > D.tax + 1 && T.pay - D.tax < 25) out.push({ kind: 'tax', team: t });
-    if (T.hard_cap && T.hard_cap - T.pay < 10 && T.hard_cap - T.pay > .5 && cont) { const f = bestFive(liveRoster(t)).st; if (f.length === 5) { const lo = f.reduce((m, p, i) => (p.age || 30) > 23 && !p.dpk && (m < 0 || ov(p) < ov(f[m])) ? i : m, -1); if (lo >= 0 && ov(f[lo]) < 78) out.push({ kind: 'hard', team: t, slot: SLOTS[lo], who: f[lo].name, low: ov(f[lo]), cap: T.hard_cap, need: 2 }) } }
+    if (T.hard_cap && T.hard_cap - apr(T) < 10 && T.hard_cap - apr(T) > .5 && cont) { const f = bestFive(liveRoster(t)).st; if (f.length === 5) { const lo = f.reduce((m, p, i) => (p.age || 30) > 23 && !p.dpk && (m < 0 || ov(p) < ov(f[m])) ? i : m, -1); if (lo >= 0 && ov(f[lo]) < 78) out.push({ kind: 'hard', team: t, slot: SLOTS[lo], who: f[lo].name, low: ov(f[lo]), cap: T.hard_cap, need: 2 }) } }
     { const nx = liveRoster(t).reduce((a, p) => a + (p.years > 1 ? (p.next || 0) : 0), 0); if (T.stance !== 'Buy' && nx > D.cap - 25 && nx < D.cap + 5) out.push({ kind: 'next', team: t, nx: Math.round(nx * 10) / 10, amt: [6, 10, 15][hashStr('wr-nx-' + t) % 3] }) }
     if (T.pay <= D.tax + 1 && T.pay > D.tax - 4 && T.stance !== 'Buy') out.push({ kind: 'cut', team: t, amt: [5, 6, 8, 10, 12][hashStr('wr-amt-' + t) % 5] });   // 12/7 Jacob (Bucks, Mavericks way under the tax told to cut): only teams sitting right at the tax line, where a cushion matters
     (E.PL[t] || []).filter(p => !p.dead && !p.out && !(p.elig && p.elig > D.asof) && !p.ntc && ov(p) >= 78 && p.sal >= 10 && (p.age || 0) >= 26 && (p.years || 1) < 4 && !coreOf(t).has(p.name) && T.stance !== 'Buy')   // 12/6 Jacob (Mobley, McDaniels asking out): vets only, not core players, not fresh long deals, not on contenders
@@ -1957,7 +1959,7 @@ function dailyCands() {
 }
 function dStatus(d, T) {
   d = d || G.daily; T = T || D.teams[G.team];
-  if (d.kind === 'tax' || d.kind === 'a2' || d.kind === 'a1') { const line = d.kind === 'tax' ? D.tax : d.kind === 'a1' ? D.a1 : D.a2, gap = T.pay - line; return { solved: gap < 0, now: gap < 0 ? `${m1(-gap)} under` : `${m1(gap)} over` } }
+  if (d.kind === 'tax' || d.kind === 'a2' || d.kind === 'a1') { const line = d.kind === 'tax' ? D.tax : d.kind === 'a1' ? D.a1 : D.a2, gap = T.pay + (d.kind === 'tax' ? 0 : xa(D.teams[d.team || G.team])) - line; return { solved: gap < 0, now: gap < 0 ? `${m1(-gap)} under` : `${m1(gap)} over` } }
   if (d.kind === 'cut') { const c = d.pay0 - T.pay; return { solved: c >= d.amt - 1e-6, now: `${m1(Math.max(0, c))} of ${m1(d.amt)} cut` } }
   const here = !!(E.PL[G.team] || []).find(p => !p.dead && p.name === d.star); return { solved: !here, now: here ? 'still on your roster' : 'traded' };
 }
@@ -2000,7 +2002,7 @@ async function dailyPool(d, say) {   // every fair offer for your players that a
     for (const t of st.teams) { if (t === me) continue; const so = r[t].s, five = (add.f = add.f || {})[t] || (add.f[t] = new Set(bestFive(liveRoster(t)).st.map(p => p.name))), got = Math.max(0, ...so.inP.map(ov));
       if (so.outP.some(p => five.has(p.name) && ov(p) > got - (d.kind === 'cons' && so.inP.length >= 2 ? -5 : 2))) return }   // a 2 for 1 gives them depth back, so a starter can go for a bit less   // 12/6 Jacob: every team gets something, you included; nobody out long term comes to you
     mine.push({ b, gin: !d.sv ? null : s.inP.map(q => q.name).concat(s.pkIn.map(e => 'pk' + ((e.p && e.p.id) || e.k || e.label))), pki: s.pkIn.length, p1: s.pkOut.some(e => e.p && e.p.rd === 1), ym: Math.max(0, ...s.inP.filter(q => (q.age || 30) < 24).map(ov)), im: Math.max(0, ...s.inP.map(ov)), v: dDown(s) ? Math.min(r[me].gain.total, -0.15) : r[me].gain.total, out: s.outP.map(q => q.name), pk: s.pkOut.map(e => (e.p && e.p.id) || e.k || e.label), nxt: Math.round((r[me].nxt || 0) * 100) / 100, yng: s.pkIn.length > 0 || s.inP.some(q => (q.age || 30) <= 24.9),
-      parts: r[me].gain.parts.filter(x => Math.abs(x[1]) >= .01).map(x => [x[0], Math.round(x[1] * 100) / 100, x[2]]), cb: [Math.round(r[me].before * 10) / 10, Math.round(r[me].after * 10) / 10, Math.round(s.out * 10) / 10, Math.round(s.inc * 10) / 10, s.outP.length], dPay: r[me].after - T.pay, ros: r[me].ros - T.roster, text: describeTrade(st, r),
+      parts: r[me].gain.parts.filter(x => Math.abs(x[1]) >= .01).map(x => [x[0], Math.round(x[1] * 100) / 100, x[2]]), xa: r[me].xa || 0, cb: [Math.round(r[me].before * 10) / 10, Math.round(r[me].after * 10) / 10, Math.round(s.out * 10) / 10, Math.round(s.inc * 10) / 10, s.outP.length], dPay: r[me].after - T.pay, ros: r[me].ros - T.roster, text: describeTrade(st, r),
       give: s.outP.map(q => `${q.name} (${ov(q)})`).concat(s.pkOut.map(e => shortPick(e.label.split(' ·')[0]))), get: s.inP.map(q => `${q.name} (${ov(q)})`).concat(s.pkIn.map(e => shortPick(e.label.split(' ·')[0]))) }) };
   add.mk = d.kind === 'tax' || d.kind === 'cut' || d.kind === 'a1' || d.kind === 'a2' || d.kind === 'over';
   const tgt = p => d.kind === 'young' ? (p.age || 30) < 24 && ov(p) >= 72 && !(p.dpk && p.dpk <= 10) : d.kind === 'picks' ? ov(p) >= d.r8 + 2 && ov(p) <= d.r8 + 10 && p.sal <= 30
@@ -2034,7 +2036,7 @@ function lineScore(d, T, ix, pool) {   // a set of trades from the pool, plus mi
   const ros0 = ros;
   const fill = Math.max(0, 14 - ros), mx = Math.max(15, T.ros_max || 15), cut = Math.max(0, ros - mx), wc = lineScore.wc || [];
   if (ix.length > DMAX || cut > wc.length) return null; for (let i = 0; i < cut; i++) v += wc[i];   // over the max: waive the cheapest guys (their pay stays on the cap)
-  pay += fill * minHit(); if (T.hard_cap && pay > T.hard_cap + 1e-9) return null;
+  pay += fill * minHit(); if (T.hard_cap && pay + xa(T) > T.hard_cap + 1e-9) return null;
   let low = null; if (d.kind === 'up' || d.kind === 'bench' || d.kind === 'hard' || d.kind === 'depth') { const k = ix.slice().sort((a, b) => a - b).join(','), C = (d._lc = d._lc || {}); if (!(k in C)) { let ps = liveRoster(d.team).slice();
       ix.forEach(i => { const x = pool[i], o = new Set(x.out); ps = ps.filter(p => !o.has(p.name)).concat(x.get.map(g => mcPl(x.b, g)).filter(Boolean)) }); const B = bestFive(ps), f = B.st; C[k] = d.kind === 'depth' ? (ps.filter(p => !p.out && !p.dead).map(ov).sort((a, b) => b - a)[7] || 0) : d.kind === 'bench' ? (B.bench[0] ? ov(B.bench[0]) : 0) : f.length === 5 ? Math.min(...f.map(ov)) : 0 } low = C[k] }
   const st = d.kind === 'up' || d.kind === 'bench' || d.kind === 'hard' || d.kind === 'depth' ? { solved: low >= d.low + (d.need || 3) } : d.kind === 'exp' ? { solved: -nx >= d.amt - 1e-6 && pki > 0 } : d.kind === 'roster' ? { solved: ros0 <= 14 && cut === 0 } : d.kind === 'next' ? { solved: -nx >= d.amt - 1e-6 } : dStatus(d, { pay, roster: ros }), solved = d.kind === 'star' ? ix.some(i => pool[i].out.includes(d.star)) : d.kind === 'sell' ? ix.some(i => pool[i].out.includes(d.star) && pool[i].yng) : d.kind === 'over' ? ix.some(i => pool[i].out.includes(d.star) && pool[i].v >= -.9) : d.kind === 'cons' ? ix.some(i => pool[i].out.length >= 2 && (pool[i].im || 0) >= d.tg) : d.kind === 'young' ? ix.some(i => (pool[i].ym || 0) >= d.tg) : d.kind === 'picks' ? ix.some(i => pool[i].p1 && (pool[i].im || 0) >= d.tg) : st.solved;
@@ -2254,8 +2256,8 @@ function mcLineup(d, path, title) { const { st, bench } = bestFive(mcRoster(d, p
 // 12/6 Jacob: a small box under the lineup with the numbers the job is judged on, now and after the trade you're looking at
 function mcStats(d, path) {
   const st = mcStatus(d, path), pay = st.r && st.r.pay != null ? st.r.pay : d.pay0, T = D.teams[d.team], rows = [];
-  const line = d.kind === 'hard' ? [d.cap || T.hard_cap, 'hard cap'] : d.kind === 'tax' ? [D.tax, 'tax line'] : d.kind === 'a1' ? [D.a1, '1st apron'] : d.kind === 'a2' ? [D.a2, '2nd apron'] : T.hard_cap ? [T.hard_cap, 'hard cap'] : T.pay > D.a1 ? [D.a2, '2nd apron'] : T.pay > D.tax ? [D.a1, '1st apron'] : [D.tax, 'tax line'];   // otherwise the next line up the ladder
-  rows.push(['Payroll', m1(pay) + (line ? ` <small class="${pay <= line[0] ? 'ok' : 'no'}">${pay <= line[0] ? m1(line[0] - pay) + ' under' : m1(pay - line[0]) + ' over'} the ${line[1]}</small>` : '')]);
+  const line = d.kind === 'hard' ? [d.cap || T.hard_cap, 'hard cap'] : d.kind === 'tax' ? [D.tax, 'tax line'] : d.kind === 'a1' ? [D.a1, '1st apron'] : d.kind === 'a2' ? [D.a2, '2nd apron'] : T.hard_cap ? [T.hard_cap, 'hard cap'] : apr(T) > D.a1 ? [D.a2, '2nd apron'] : T.pay > D.tax ? [D.a1, '1st apron'] : [D.tax, 'tax line'], ax = line[0] === D.tax ? 0 : xa(T), pX = pay + ax;   // otherwise the next line up the ladder
+  rows.push([ax > .05 ? 'Payroll for the aprons' : 'Payroll', m1(pX) + (line ? ` <small class="${pX <= line[0] ? 'ok' : 'no'}">${pX <= line[0] ? m1(line[0] - pX) + ' under' : m1(pX - line[0]) + ' over'} the ${line[1]}</small>` : '')]);
   if (d.kind === 'cut') rows.push(['Cut so far', `${m1(Math.max(0, d.pay0 - pay))} of ${m1(d.amt)}`]);
   rows.push(['The job', `${st.solved ? '✅ ' : ''}${esc(st.now)}`]);
   return `<div class="gx-mcst">${rows.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>` }
@@ -2282,11 +2284,11 @@ function mcOpt(d, i, n) {   // one option card
 }
 // 12/6 Jacob: a Why under every pick and the path to 100. Simple words, but the real money, value and CBA effect
 function mcCba(x, b0, a0) { if (!x.cb) return ''; let [bf, af, so, si, n] = x.cb; if (b0 != null && a0 != null) { bf = b0; af = a0 }   /* 12/9: use the payroll from the picks you actually made (it said over the 1st apron at $208.1M) */
-  const m = af <= D.cap ? `Under the cap after this, so the salaries didn't have to match.`
-    : af > D.a2 ? `Over the 2nd apron after this, so you can't take back more than you send (${m1(si)} in for ${m1(so)} out)${n > 1 ? ' and you can\'t combine contracts' : ''}.`
-    : af > D.a1 ? `Over the 1st apron after this, so you can take back at most what you send: ${m1(si)} in for ${m1(so)} out.`
+  const X = x.xa || 0, m = af <= D.cap ? `Under the cap after this, so the salaries didn't have to match.`
+    : af + X > D.a2 ? `Over the 2nd apron after this, so you can't take back more than you send (${m1(si)} in for ${m1(so)} out)${n > 1 ? ' and you can\'t combine contracts' : ''}.`
+    : af + X > D.a1 ? `Over the 1st apron after this, so you can take back at most what you send: ${m1(si)} in for ${m1(so)} out.`
     : `Over the cap, so the salary coming back has to stay close to what goes out: ${m1(si)} in for ${m1(so)} out.`;
-  const lines = [[D.tax, 'tax'], [D.a1, '1st apron'], [D.a2, '2nd apron']].filter(([l]) => (bf > l) !== (af > l)).map(([, w]) => af < bf ? `gets you under the ${w}` : `puts you over the ${w}`);
+  const lines = [[D.tax, 'tax'], [D.a1, '1st apron'], [D.a2, '2nd apron']].filter(([l]) => { const k = l === D.tax ? 0 : X; return (bf + k > l) !== (af + k > l) }).map(([, w]) => af < bf ? `gets you under the ${w}` : `puts you over the ${w}`);
   return m + (lines.length ? ` It ${lines.join(' and ')}.` : '') }
 function mcBetter(d, pre, i, bi) {   // one plain sentence on what the best option did that yours didn't
   const a = mcLine(d, pre.concat([i])), b = mcLine(d, pre.concat([bi])), pa = dProg(d, a), pb = dProg(d, b), va = i < 0 ? 0 : d.pool[i].v, vb2 = bi < 0 ? 0 : d.pool[bi].v, out = [];
@@ -2327,7 +2329,7 @@ function mcStatus0(d, path) { const r = mcLine(d, path);
   if (d.kind === 'exp') return { solved: r.solved, now: `${m1(Math.max(0, -(r.nx || 0)))} of ${m1(d.amt)} cleared · ${r.pki ? r.pki + ' pick' + (r.pki > 1 ? 's' : '') + ' in' : 'no pick yet'}`, r };
   if (d.kind === 'up') return { solved: r.solved, now: `lowest starter: ${r.low ?? d.low}`, r };
   if (d.kind === 'bench') return { solved: r.solved, now: `best bench player: ${r.low ?? d.low}`, r };
-  if (d.kind === 'hard') return { solved: r.solved, now: `lowest starter: ${r.low ?? d.low} · payroll ${m1(r.pay)} of ${m1(d.cap)}`, r };
+  if (d.kind === 'hard') return { solved: r.solved, now: `lowest starter: ${r.low ?? d.low} · payroll ${m1(r.pay + xa(D.teams[d.team]))} of ${m1(d.cap)}`, r };
   if (d.kind === 'roster') return { solved: r.solved, now: `${r.ros0 ?? D.teams[d.team].roster} players${r.cut ? `, ${r.cut} waived` : ''}`, r };
   if (d.kind === 'next') return { solved: r.solved, now: `${m1(Math.max(0, -(r.nx || 0)))} of ${m1(d.amt)} cleared`, r };
   const st = dStatus(d, { pay: r.pay, roster: r.ros }); return { solved: st.solved, now: st.now, r } }
@@ -2412,7 +2414,7 @@ function dailyHome(sc) {
 </div>
 <div class="gx-two"><div>${card('The job', `<div class="gx-goal${st.solved ? ' ok' : ''}"><div class="gx-gh"><span>${st.solved ? '✅' : K.ic}</span><b>${esc(K.goal(d))}</b><i>${esc(st.now)}</i></div></div>${rwarn}${help}`)}</div>
 <div>${card('Your moves', mv.length ? `<div class="gx-feed">${mv.map(e => `<div class="gx-fi"><span>${vChip(moveVal(e))}</span><p>${gPill(e)}${esc(e.text)}</p></div>`).join('')}</div><div class="gx-kv"><span>Value so far</span><b class="${v > .005 ? 'pos' : v < -.005 ? 'neg' : ''}">${vBoth(v)}</b></div>` : '<p class="gx-sub">No moves yet. Value is what your side comes out ahead, by your plan, in dollars ($20M is about one 1st).</p>', `<span class="gx-sub">${dMoves()} of ${DMAX}</span>`)}
-${card('Your team', `<div class="gx-kv"><span>Payroll</span><b>${m1(d.pay0)} → ${m1(T.pay)}</b><span>Status</span><b>${E.status(T.pay)}</b><span>Roster</span><b>${T.roster} of ${Math.max(15, T.ros_max || 15)}</b><span>Title odds</span><b>${pc(sims().all.title1)}</b></div>`)}</div></div>
+${card('Your team', `<div class="gx-kv"><span>Payroll</span><b>${m1(d.pay0)} → ${m1(T.pay)}</b><span>Status</span><b>${E.status(T.pay, xa(T))}</b><span>Roster</span><b>${T.roster} of ${Math.max(15, T.ros_max || 15)}</b><span>Title odds</span><b>${pc(sims().all.title1)}</b></div>`)}</div></div>
 <p class="gx-sub" style="text-align:center;margin-top:14px">${d.prac ? `<a href="daily?practice" data-act="newprac">🎲 New practice situation</a> · <a href="daily">📅 Back to today's daily</a>` : `Want more? <a href="daily?practice" data-act="newprac">🎲 Practice on a random situation</a> any time. Today's daily stays saved.`}</p>`;
 }
 function curveSvg(field, me, best, col) {
@@ -2574,8 +2576,8 @@ function doSign() {
   const me = G.team, T = D.teams[me], f = D.fa.find(x => x.name === signing.name), msg = $('#gm-smsg');
   if (signing.how !== 'min' && signing.salary < f.ask - 1e-9) { msg.innerHTML = `<p class="neg">${esc(f.name)} turns it down: he wants ${m1(f.ask)} a year.</p>`; return }
   if (signing.how === 'min' && f.ask > f.full + .01) { msg.innerHTML = `<p class="neg">${esc(f.name)} turns down the minimum: he wants ${m1(f.ask)} a year.</p>`; return }
-  const payB = T.pay, taxB = E.tax(T.pay - D.tax, false), ev = { kind: 'sign', name: f.name, how: signing.how, salary: signing.salary, years: signing.years, date: G.date };
-  const mleType = (T.mle || {}).type, { p, c, dn } = applySign(me, ev), taxA = E.tax(T.pay - D.tax, false);
+  const payB = T.pay, taxB = E.tax(T.pay - D.tax, !!T.rep), ev = { kind: 'sign', name: f.name, how: signing.how, salary: signing.salary, years: signing.years, date: G.date };
+  const mleType = (T.mle || {}).type, { p, c, dn } = applySign(me, ev), taxA = E.tax(T.pay - D.tax, !!T.rep);
   const via = { min: 'a minimum deal', mle: `the ${mleType}`, bae: 'the bi-annual exception', room: 'cap room' }[signing.how];
   ev.text = `Signed ${f.name} with ${via}: ${m1(signing.salary)} a year, ${signing.years} year${signing.years > 1 ? 's' : ''} (${m1(c.hit)} on this season's cap).`;
   ev.note = `${f1(dn)} per 100 on paper${taxA > taxB ? `, adds ${m1(taxA - taxB)} of luxury tax` : ''}${p.surplus < -0.05 ? `, paid ${sm(-p.surplus)} more than he asked` : ''}${c.hard && T.hard_cap === c.hard ? `. Hard capped at ${m1(c.hard)}` : ''}.`;

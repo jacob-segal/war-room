@@ -70,8 +70,9 @@ function player(k) { const [t, n] = k.slice(2).split('~'); return findP(t, n) }
 const clone = st => JSON.parse(JSON.stringify(st));
 
 // ---------- rules + evaluation (pure: takes a state, returns results) ----------
-function tax(over, rep) { if (over <= 0) return 0; const r = rep ? [2.5, 2.75, 3.5, 4.25] : [1.5, 1.75, 2.5, 3.25]; let t = 0, i = 0; while (over > 1e-9) { const rate = i < 4 ? r[i] : r[3] + 0.5 * (i - 3), c = Math.min(D.tax_step, over); t += c * rate; over -= c; i++ } return t }
-function status(p) { return p >= D.a2 ? 'Over 2nd apron' : p >= D.a1 ? 'Over 1st apron' : p >= D.tax ? 'Over tax' : p >= D.cap ? 'Over cap' : 'Under cap' }
+/* 12/11: rates since 2025-26 (CBA Art. VII Sec. 2(d)(2)) */ function tax(over, rep) { if (over <= 0) return 0; const r = rep ? [3, 3.25, 5.5, 6.75] : [1, 1.25, 3.5, 4.75]; let t = 0, i = 0; while (over > 1e-9) { const rate = i < 4 ? r[i] : r[3] + 0.5 * (i - 3), c = Math.min(D.tax_step, over); t += c * rate; over -= c; i++ } return t }
+/* 12/11: p = tax payroll (tax, cap), x = what the apron payroll counts on top of it (unlikely incentives) */ function status(p, x = 0) { return p + x >= D.a2 ? 'Over 2nd apron' : p + x >= D.a1 ? 'Over 1st apron' : p >= D.tax ? 'Over tax' : p >= D.cap ? 'Over cap' : 'Under cap' }
+const xaOf = T => (T && T.xa) || 0, repOf = (t, st) => st.rep[t] ?? !!D.teams[t].rep;
 function share(p) { return Math.min(p.mpg || 0, 34) / 48 }
 // 12/5: team strength per player = 50% impact + 50% box score quality (gm_tools str, backtest/star_power_test.py). Falls back to impact
 // 12/7 Jacob (eye test: Capela for Okongwu fair, Kalkbrenner for Thiero an F): the engine picked who plays by overall but scored them on
@@ -192,7 +193,7 @@ function evaluate(st) {
   else if (st.cashTo) Object.entries(st.cashTo).forEach(([t, to]) => { if (side[t] && side[to]) side[to].cashIn += side[t].cashOut });   // 3 team trades: who gets each team's cash (GM mode sets this)
   const res = {};
   st.teams.forEach(t => {
-    const T = D.teams[t], s = side[t], before = T.pay, after = before - s.out + s.inc, R = [];
+    const T = D.teams[t], s = side[t], before = T.pay, after = before - s.out + s.inc, xa = xaOf(T), afterA = after + xa, R = [];
     const add = (kind, txt, tag) => R.push({ kind, txt, tag: tag || '' });
     let hard = T.hard_cap ? (T.hard_which === 'second' ? D.a2 : D.a1) : null;   // 12/3 fix: 4 teams are hard capped at the 2nd apron, not the 1st
     const tpeI = st.tpe[t] ?? -1, tpe = tpeI >= 0 ? T.tpe[tpeI] : null; let absorbed = 0, absorbedP = null;
@@ -200,14 +201,14 @@ function evaluate(st) {
     if (tpe && s.inP.length && !absorbedP) add('bad', `No incoming player fits in the ${m1(tpe.amount)} exception.`, 'match');
     const incM = Math.max(0, s.inc - absorbed), outM = s.out;
     if (absorbedP) {
-      if (after >= D.a1) add('bad', `Can't absorb ${esc(absorbedP.name)} with the exception: payroll after (${m1(after)}) would be over the 1st apron, and teams over it can't take on more salary than they send.`, 'match');
+      if (afterA >= D.a1) add('bad', `Can't absorb ${esc(absorbedP.name)} with the exception: payroll after (${m1(afterA)}) would be over the 1st apron, and teams over it can't take on more salary than they send.`, 'match');
       else add('info', `${esc(absorbedP.name)} (${m1(absorbed)}) goes into the ${m1(tpe.amount)} exception from the ${esc(tpe.from)}, leaving ${m1(Math.max(0, tpe.amount - absorbed))} of it. No salary has to match for him.`);
     }
     s.kicks.forEach(([p, kk, from]) => add('info', `Trade kicker: ${esc(p.name)} gets a ${kk.pct}% bonus (${m1(kk.bonus)}), paid by ${from}. His salary for ${t} goes up ${m1(kk.now)} this season${kk.yrs ? ` and ${m1(kk.later)} a year after` : ''}, and ${t} must match the bigger number.`, 'kick'));
     if (incM <= 1e-9) { if (!absorbedP && s.inc === 0) add('info', 'Takes back no salary.') }
     else if (after <= D.cap + 1e-9) add('info', `Under the cap after the trade (${m1(after)} vs ${m1(D.cap)}): cap room absorbs it.`);
-    else if (after > D.a2) { if (incM > outM + 1e-9) add('bad', `Over the 2nd apron after: can only take back what it sends. Takes ${m1(incM)} for ${m1(outM)}.`, 'match') }
-    else if (after > D.a1) { if (incM > outM + 1e-9) add('bad', `Over the 1st apron after: can take back at most 100% of what it sends (CBA Art. VII Sec. 6(j)). Takes ${m1(incM)} for ${m1(outM)}.`, 'match') }
+    else if (afterA > D.a2) { if (incM > outM + 1e-9) add('bad', `Over the 2nd apron after: can only take back what it sends. Takes ${m1(incM)} for ${m1(outM)}.`, 'match') }
+    else if (afterA > D.a1) { if (incM > outM + 1e-9) add('bad', `Over the 1st apron after: can take back at most 100% of what it sends (CBA Art. VII Sec. 6(j)). Takes ${m1(incM)} for ${m1(outM)}.`, 'match') }
     else {
       const lim = Math.max(Math.min(2 * outM + D.buffer, outM + D.tpe_scale), 1.25 * outM + D.buffer);
       if (incM > lim + 1e-9) add('bad', `Takes back too much salary: ${m1(incM)} for ${m1(outM)} sent (limit ${m1(lim)} under the 1st apron).`, 'match');
@@ -215,17 +216,17 @@ function evaluate(st) {
     }
     const usedOut = s.outP.filter(p => p.sal > 0);
     if (incM > 1e-9 && after > D.cap && usedOut.length >= 2 && incM > Math.max(...usedOut.map(p => p.sal)) + D.buffer) {
-      if (after > D.a2) add('bad', 'Over the 2nd apron after: can\'t combine two or more salaries to take back a bigger one.', 'agg');
+      if (afterA > D.a2) add('bad', 'Over the 2nd apron after: can\'t combine two or more salaries to take back a bigger one.', 'agg');
       else { add('warn', 'Combines two or more salaries to match: that hard caps them at the 2nd apron for the rest of the season.', 'hard2'); hard = Math.min(hard || 1e9, D.a2) }
       usedOut.filter(p => p.agg && p.agg > st.date).forEach(p => add('bad', `${esc(p.name)} was acquired by trade in the last 60 days: he can be traded alone but not combined with other salary until ${p.agg}.`, 'agg60'));
     }
-    if (hard && after >= hard - 1e-9) add('bad', `Hard capped at ${m1(hard)}${T.hard_cap ? ' (Spotrac: already hard capped this season, from signings or earlier trades)' : ''} and payroll after would be ${m1(after)}.`, 'hard');
+    if (hard && afterA >= hard - 1e-9) add('bad', `Hard capped at ${m1(hard)}${T.hard_cap ? ' (Spotrac: already hard capped this season, from signings or earlier trades)' : ''} and ${xa > .05 ? 'apron ' : ''}payroll after would be ${m1(afterA)}.`, 'hard');
     if (absorbedP && outM > 0 && incM <= 1e-9) add('info', `Sending ${m1(outM)} out without taking salary back for it creates a new ${m1(outM)} trade exception for a year (not tracked here).`);
     s.outP.filter(p => p.ntc).forEach(p => add('warn', `${esc(p.name)} can veto this trade (${NTC_WHY[p.ntc] || 'no-trade rights'}). It only goes through if he agrees.`, 'ntc'));   /* 12/8 Jacob: no-trade clauses */
     s.outP.filter(p => p.elig && p.elig > st.date).forEach(p => add('bad', `${esc(p.name)} signed this offseason: not tradeable until ${p.elig}.`, 'elig:' + p.elig));
-    if (s.cashOut > 0) { if (s.cashOut > D.cash_limit + 1e-9) add('bad', `Cash over the season limit (${m1(D.cash_limit)}).`, 'cash'); if (after > D.a2) add('bad', 'Over the 2nd apron after: can\'t send cash.', 'cash') }
+    if (s.cashOut > 0) { if (s.cashOut > D.cash_limit + 1e-9) add('bad', `Cash over the season limit (${m1(D.cash_limit)}).`, 'cash'); if (afterA > D.a2) add('bad', 'Over the 2nd apron after: can\'t send cash.', 'cash') }
     s.pkOut.filter(e => e.p.frozen).forEach(e => add('bad', `${esc(e.p.label)} is frozen (2nd apron penalty) and can't be traded.`, 'frozen'));
-    if (after > D.a2) s.pkOut.filter(e => e.p.rd === 1 && e.p.year === 2033).forEach(e => add('bad', `Over the 2nd apron after: its 1st round pick 7 years out (${e.p.year}) can't be traded.`, 'pick7'));
+    if (afterA > D.a2) s.pkOut.filter(e => e.p.rd === 1 && e.p.year === 2033).forEach(e => add('bad', `Over the 2nd apron after: its 1st round pick 7 years out (${e.p.year}) can't be traded.`, 'pick7'));
     s.pkOut.filter(e => st.swap[e.k] && !e.mate).forEach(e => add('bad', `A swap needs ${destOf(e.k, st)} to own its own ${e.p.year} ${e.p.rd === 1 ? '1st' : '2nd'} outright.`, 'swap'));
     const fr = Object.assign({}, T.firsts); s.pkOut.filter(e => e.kind === 'pick' && e.p.rd === 1).forEach(e => fr[e.p.year] = (fr[e.p.year] || 0) - 1); s.pkIn.filter(e => e.kind === 'pick' && e.p.rd === 1).forEach(e => fr[e.p.year] = (fr[e.p.year] || 0) + 1);
     for (let y = 2027; y < 2033; y++) { if ((T.firsts[y] || 0) + (T.firsts[y + 1] || 0) > 0 && (fr[y] || 0) + (fr[y + 1] || 0) <= 0) add('bad', `Stepien rule: would have no 1st round pick in both ${y} and ${y + 1}.`, 'stepien') }
@@ -256,7 +257,7 @@ function evaluate(st) {
     const pkv = s.pkIn.reduce((a, e) => a + e.v, 0) - s.pkOut.reduce((a, e) => a + e.v, 0);
     const nxt = s.inP.reduce((a, p) => a + p.next, 0) - s.outP.reduce((a, p) => a + p.next, 0);
     const w = [3, 2, 1], nd = T.needs; const fit = s.inP.map(p => { let a = 0, b = 0; nd.forEach((n, i) => { if (p.skills[n.need] != null) { a += w[i] * p.skills[n.need]; b += w[i] } }); return b ? a / b : null });
-    res[t] = { s, before, after, R, legal: !R.some(r => r.kind === 'bad'), taxB: tax(before - D.tax, !!st.rep[t]), taxA: tax(after - D.tax, !!st.rep[t]), dNet, sur: sur2, pkv, nxt, fit, cut, yes: yesParts(t, s), cash: s.cashIn - s.cashOut - s.kickPaid, ros, bench };
+    res[t] = { s, before, after, xa, beforeA: before + xa, afterA, R, legal: !R.some(r => r.kind === 'bad'), taxB: tax(before - D.tax, repOf(t, st)), taxA: tax(after - D.tax, repOf(t, st)), dNet, sur: sur2, pkv, nxt, fit, cut, yes: yesParts(t, s), cash: s.cashIn - s.cashOut - s.kickPaid, ros, bench };
     res[t].gain = gainOf(t, res[t]);
   });
   return res;
@@ -363,11 +364,11 @@ function panels() {
     }).join('');
     const tpe = (T.tpe || []).length ? `<label class="note" style="display:block;margin-top:8px">Absorb an incoming player with a trade exception: <select class="tpe" data-t="${t}"><option value="-1">none</option>${T.tpe.map((e, j) => `<option value="${j}"${S.tpe[t] === j ? ' selected' : ''}>$${e.amount.toFixed(1)}M · ${esc(e.from)}</option>`).join('')}</select></label>` : '';
     return `<section class="card"><div class="ch"><h2 style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select class="tsel jump" data-i="${i}" aria-label="Team ${i + 1}">${teamOpts(t)}</select><span class="pill ${T.stance === 'Buy' ? 'p-luck' : T.stance === 'Sell' ? 'p-real' : 'p-lean'}">${planLabel(T)}</span></h2>${S.teams.length > 2 ? `<button class="btn" type="button" data-rm="${i}">Remove</button>` : ''}</div><div class="cb">
-<p class="note" style="margin:0 0 6px">${T.w}-${T.l} · ${pc(T.top6)} top 6 · ${(T.title * 100).toFixed(1)}% title · payroll ${m1(T.pay)}${T.dead ? ` (incl. ${m1(T.dead)} dead money)` : ''} · ${T.status}${T.hard_cap ? ` · <b>hard capped at the ${T.hard_which === 'second' ? '2nd' : '1st'} apron</b>` : ''}${T.mle && T.mle.available > 0.5 ? ` · ${T.mle.type.toLowerCase()} left ${m1(T.mle.available)}` : ''}. Needs: ${T.needs.map(n => n.need.toLowerCase()).join(', ')}.</p>${three ? '<p class="note" style="margin:0 0 6px;color:var(--accent)">Three teams: tick a player or pick, then choose which team he goes to right under his name.</p>' : ''}
+<p class="note" style="margin:0 0 6px">${T.w}-${T.l} · ${pc(T.top6)} top 6 · ${(T.title * 100).toFixed(1)}% title · payroll ${m1(T.pay)}${xaOf(T) > .05 ? ` (${m1(T.pay + T.xa)} for the aprons)` : ''}${T.dead ? ` (incl. ${m1(T.dead)} dead money)` : ''} · ${T.status}${T.hard_cap ? ` · <b>hard capped at the ${T.hard_which === 'second' ? '2nd' : '1st'} apron</b>` : ''}${T.mle && T.mle.available > 0.5 ? ` · ${T.mle.type.toLowerCase()} left ${m1(T.mle.available)}` : ''}. Needs: ${T.needs.map(n => n.need.toLowerCase()).join(', ')}.</p>${three ? '<p class="note" style="margin:0 0 6px;color:var(--accent)">Three teams: tick a player or pick, then choose which team he goes to right under his name.</p>' : ''}
 <div class="tw" style="max-height:330px;overflow-y:auto"><table class="tmt"><thead><tr><th></th><th style="text-align:left">Player</th><th>2026-27</th>${three ? '' : '<th>Yrs</th>'}<th>Age</th><th title="Impact per 100: ${window.GM_PUBLIC ? 'RAPM (shrunk for small samples)' : 'average of our RAPM (shrunk for small samples) and databallr RAPM'}, as of the end of last season">Impact</th>${three ? '' : '<th title="Contract value minus salary, rest of the deal">Surplus</th>'}</tr></thead><tbody>${rows}</tbody></table></div>
 <h3 style="font-size:12px;margin:10px 0 4px">Draft picks <span class="note">(1 = an average first; tick one to add protection or make it a swap)</span></h3><div class="tw" style="max-height:260px;overflow-y:auto"><table class="tmt"><thead><tr><th></th><th style="text-align:left">Pick (hover for the exact terms)</th><th>Value</th></tr></thead><tbody>${prow || '<tr><td colspan=4 class=note>No tradeable picks listed</td></tr>'}</tbody></table></div>
 <label class="note" style="display:block;margin-top:8px">Cash sent: $<input class="cash" data-t="${t}" type="number" min="0" max="${D.cash_limit}" step="0.5" value="${S.cash[t] || 0}" style="width:70px">M <span>(limit ${m1(D.cash_limit)} a season)</span></label>
-<label class="note" style="display:block"><input type="checkbox" class="rep" data-t="${t}"${S.rep[t] ? ' checked' : ''}> Repeater tax rates</label>${tpe}
+<label class="note" style="display:block"><input type="checkbox" class="rep" data-t="${t}"${repOf(t, S) ? ' checked' : ''}> Repeater tax rates</label>${tpe}
 </div></section>`
   }).join('');
   box.querySelectorAll('input[data-k]').forEach(c => c.addEventListener('change', () => { if (c.checked) S.sel[c.dataset.k] = 1; else { delete S.sel[c.dataset.k]; delete S.prot[c.dataset.k]; delete S.swap[c.dataset.k] } go(true) }));
@@ -420,7 +421,7 @@ ${sug.length ? `<h3 class="bh" style="margin-top:12px">Suggestions to get it don
     const gainTxt = `<p class="note" style="margin:0 0 6px">As ${GWN[gn.stance]}. Each line is in average firsts.</p><div class="caprows">${gn.parts.map(x => `<div>${x[0]} <span class="note">(${x[2]})</span></div><div class="${x[1] > .02 ? 'pos' : x[1] < -.02 ? 'neg' : ''}">${fu(x[1])}</div>`).join('')}<div><b>Total</b></div><div class="${gn.total >= 0 ? 'pos' : 'neg'}"><b>${fu(gn.total)}</b></div></div>`;
     const yesTxt = `<div class="caprows"><div>Impact in minus out</div><div>${f1(y.dI)}</div><div>Salary in minus out</div><div>${sm(y.dS)}</div><div>Picks in minus out</div><div>${f2(y.np)}</div><div>Age in minus out</div><div>${f1(y.dA)} yrs</div></div><p class="note">As a ${y.st} right now, what helps this score: ${plus.join(' and ') || 'nothing much'}. What hurts it: ${minus.join(' and ') || 'nothing much'}. Real trades score ${pc(D.tl.cut)} or more. Tested on past seasons this barely tells real trades from made-up ones, so it no longer decides the verdict.</p>`;
     const later = `<div class="caprows"><div>Contract value</div><div class="${r.sur > 1 ? 'pos' : r.sur < -1 ? 'neg' : ''}">${sm(r.sur)}</div><div>Picks (1 = average 1st)</div><div class="${r.pkv > .05 ? 'pos' : r.pkv < -.05 ? 'neg' : ''}">${f2(r.pkv)}</div><div>Next season salary</div><div>${sm(r.nxt)}</div><div>Fit at their needs</div><div style="font-family:var(--sans)">${r.fit.filter(v => v != null).length ? r.fit.map((v, i) => `${esc(s.inP[i].name.split(' ').slice(-1)[0])} ${v == null ? '—' : pc(v)}`).join(' · ') : '—'}</div></div>`;
-    const money = `<div class="caprows"><div>Payroll</div><div>${m1(r.before)} → <b>${m1(r.after)}</b></div><div>Status</div><div style="font-family:var(--sans)">${status(r.before)} → <b>${status(r.after)}</b></div><div>Tax bill${S.rep[t] ? ' (repeater)' : ''}</div><div>${m1(r.taxB)} → <b>${m1(r.taxA)}</b></div><div>Cost of the trade</div><div>${sm(r.after - r.before + r.taxA - r.taxB - r.cash)}</div></div>`;
+    const money = `<div class="caprows"><div>Payroll</div><div>${m1(r.before)} → <b>${m1(r.after)}</b></div>${r.xa > .05 ? `<div>For the aprons <span class="note">(adds unlikely bonuses)</span></div><div>${m1(r.beforeA)} → <b>${m1(r.afterA)}</b></div>` : ''}<div>Status</div><div style="font-family:var(--sans)">${status(r.before, r.xa)} → <b>${status(r.after, r.xa)}</b></div><div>Tax bill${repOf(t, S) ? ' (repeater)' : ''}</div><div>${m1(r.taxB)} → <b>${m1(r.taxA)}</b></div><div>Cost of the trade</div><div>${sm(r.after - r.before + r.taxA - r.taxB - r.cash)}</div></div>`;
     const verdict = [r.dNet > .3 ? 'better now' : r.dNet < -.3 ? 'worse now' : 'about the same now', r.sur + 12 * r.pkv > 3 ? 'better later' : r.sur + 12 * r.pkv < -3 ? 'worse later' : 'even later'];
     const fitsStance = T.stance === 'Buy' ? r.dNet > .3 && !r.R.some(x => x.tag === 'plan') : T.stance === 'Sell' ? r.sur + 12 * r.pkv > 0 : r.pkv >= -0.3;
     const bad = r.R.filter(x => x.kind === 'bad').length;
