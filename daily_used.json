@@ -10,5 +10,7 @@
  "key:4": "a1:NYK::3",
  "PHX:a1": 5,
  "key:5": "a1:PHX::2",
- "DAL:stop": 5
+ "DAL:stop": 5,
+ "key:6": "stop:MEM::2",
+ "MEM:stop": 6
 }
