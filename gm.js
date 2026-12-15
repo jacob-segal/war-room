@@ -182,7 +182,7 @@ function tradeTarget(from, to, rnd) {
 }
 // cornerstones almost never move: a team's 2 best players, anyone 88+, and young core (24 or under, 80+). Better players move less
 // 12/5 Jacob: players in real trade talks (data/trade_talks.json: AD, Zion, Trey Murphy, Herb Jones) are never core
-function coreOf(t) { const ps = (E.PL[t] || []).filter(p => !p.dead && !p.talk); const top = ps.slice().sort((a, b) => (b.value || 0) - (a.value || 0)).slice(0, 2).map(p => p.name); return new Set([...top, ...ps.filter(p => ov(p) >= 88 || ((p.age || 30) <= 24.5 && ov(p) >= 80)).map(p => p.name)]) }
+function coreOf(t) { const ps = (E.PL[t] || []).filter(p => !p.dead && !p.talk); const top = ps.slice().sort((a, b) => (b.value || 0) - (a.value || 0)).slice(0, 2).map(p => p.name); return new Set([...top, ...ps.filter(p => ov(p) >= 88 || ((p.age || 30) <= 24.5 && ov(p) >= 80) || (p.dpk && p.dpk <= 5 && (p.exp || 0) <= 3)).map(p => p.name)]) }
 // 12/5 Jacob: a core player isn't "not available" to you; his team wants a clear overpay. Only for deals with you
 // (AI to AI deals still never move a core player). The price has two parts, in firsts:
 // 1) premium, shaped like Jacob's reverse bell curve: young players with upside and 90+ stars cost the most, prime age (27 to 31)
@@ -1987,6 +1987,7 @@ async function dailyPool(d, say) {   // every fair offer for your players that a
     if (!legalAll(st, r) || !E.okFor(r, b) || userBlock(st, r)) return;
     const s = r[me].s; if (!s.inP.length && !s.pkIn.length) return;
     if (d.kind === 'center' && s.outP.some(q => q.name === d.c1n)) return;
+    if (R15(d) && s.inP.some(q => q.dpk && q.dpk <= 10 && (q.exp || 0) <= 3)) return;   /* 12/15 Jacob: the Bulls would never trade Caleb Wilson (4th pick) for Jarrett Allen. A team's recent top 10 pick is its future and isn't on the table */
     { const c1 = (add.c1 = add.c1 !== undefined ? add.c1 : (liveRoster(me).filter(p => !p.out && !p.dead && /C/.test(p.pos || '')).sort((x, y) => ov(y) - ov(x))[0] || null)); if (c1 && c1.name !== d.star && s.outP.some(q => q.name === c1.name) && !s.inP.some(q => /C/.test(q.pos || '') && ov(q) >= ov(c1) - 3)) return }   /* 12/8 eye test (Okongwu + Gueye for Josh Hart graded A+): never trade away your best big unless a big about as good comes back */   /* 12/7 eye test (Okongwu traded in his own backup center job): the starter stays */
     { const f1 = a => a.filter(e => e.p && e.p.rd === 1).length, hi = a => Math.max(0, ...a.map(ov)); if ((f1(s.pkOut) >= 2 && hi(s.inP) < 82) || (f1(s.pkIn) >= 2 && hi(s.outP) < 82)) return }   /* 12/7 eye test (two Dallas 1sts for Kris Murray, 76): two 1sts only move for an 82+ player */ /* 12/6 Jacob (twice): never trade a guy for nothing. You get a player or a pick back, even in a salary dump; cap space or cash alone doesn't count */ if (s.inP.some(q => q.out || (E.PL[b] || []).some(z => z.name === q.name && (z.out || z.dead || !(z.box && z.box.season === 2027 && z.box.gp > 0))))) return;   /* 12/6 Jacob (Gueye, 0 games): nobody who hasn't played this season */   // 12/6 nightly scan caught Traoré (out to Jan 27): the trade copy has no injury flag, so check the live roster
     // 12/6 Jacob (Trey Murphy for VanVleet): situational realism. A rebuilder takes no 29+ vet on a multi year deal, and selling its star
@@ -2039,7 +2040,7 @@ function lineScore(d, T, ix, pool) {   // a set of trades from the pool, plus mi
   if (ix.length > DMAX || cut > wc.length) return null; for (let i = 0; i < cut; i++) v += wc[i];   // over the max: waive the cheapest guys (their pay stays on the cap)
   pay += fill * minHit(); if (T.hard_cap && pay + xa(T) > T.hard_cap + 1e-9) return null;
   let low = null; if (d.kind === 'up' || d.kind === 'bench' || d.kind === 'hard' || d.kind === 'depth') { const k = ix.slice().sort((a, b) => a - b).join(','), C = (d._lc = d._lc || {}); if (!(k in C)) { let ps = liveRoster(d.team).slice();
-      ix.forEach(i => { const x = pool[i], o = new Set(x.out); ps = ps.filter(p => !o.has(p.name)).concat(x.get.map(g => mcPl(x.b, g)).filter(Boolean)) }); const B = bestFive(ps), f = B.st; C[k] = d.kind === 'depth' ? (ps.filter(p => !p.out && !p.dead).map(ov).sort((a, b) => b - a)[7] || 0) : d.kind === 'bench' ? (B.bench[0] ? ov(B.bench[0]) : 0) : f.length === 5 ? Math.min(...f.map(ov)) : 0 } low = C[k] }
+      ix.forEach(i => { const x = pool[i], o = new Set(x.out); ps = ps.filter(p => !o.has(p.name)).concat(x.get.map(g => mcPl(x.b, g)).filter(Boolean)) }); const B = d.kind === 'depth' ? null : bestFive(ps), f = B && B.st; C[k] = d.kind === 'depth' ? (ps.filter(p => !p.out && !p.dead).map(ov).sort((a, b) => b - a)[7] || 0) : d.kind === 'bench' ? (B.bench[0] ? ov(B.bench[0]) : 0) : f.length === 5 ? Math.min(...f.map(ov)) : 0 } low = C[k] }
   const st = d.kind === 'up' || d.kind === 'bench' || d.kind === 'hard' || d.kind === 'depth' ? { solved: low >= d.low + (d.need || 3) } : d.kind === 'exp' ? { solved: -nx >= d.amt - 1e-6 && pki > 0 } : d.kind === 'roster' ? { solved: ros0 <= 14 && cut === 0 } : d.kind === 'next' ? { solved: -nx >= d.amt - 1e-6 } : dStatus(d, { pay, roster: ros }), solved = d.kind === 'star' ? ix.some(i => pool[i].out.includes(d.star)) : d.kind === 'sell' ? ix.some(i => pool[i].out.includes(d.star) && pool[i].yng) : d.kind === 'over' ? ix.some(i => pool[i].out.includes(d.star) && pool[i].v >= -.9) : d.kind === 'cons' ? ix.some(i => pool[i].out.length >= 2 && (pool[i].im || 0) >= d.tg && (!R13(d) || (pool[i].om ?? 0) < d.tg)) : d.kind === 'young' ? ix.some(i => (pool[i].ym || 0) >= d.tg) : d.kind === 'picks' ? ix.some(i => pool[i].p1 && (pool[i].im || 0) >= d.tg) : st.solved;
   let ok = solved, m = null, d8 = null; const tw = dTw(d);   // 12/7 Jacob: new job types and the version 4 and 5 twists
   if (tw === 'k8' || /^(shoot|center|stop|roster)$/.test(d.kind)) { m = dMet(d, ix, pool); const m0 = dMet(d, [], pool); d8 = m.t8 - m0.t8;
@@ -2088,6 +2089,7 @@ function dTune(d, T, pool) {
 const dKeep = l => l.v - .03 * l.path.filter(i => i >= 0).length;
 /* 12/7 Jacob: the path to 100 can stay put once at most. Stay put is always an option, but the right answer is never two of them */
 const R13 = d => !!(d && (d.prac || d.id >= 9));   // 12/13 Jacob's three fixes start with daily #9 (and practice), so daily #8 that people already played stays the same
+const R15 = d => !!(d && (d.prac || d.id >= 11));   // starts with daily #11 (Dec 16), so today's Cavs daily stays as people played it   // 12/15 Jacob (Bulls giving Caleb Wilson, the 4th pick, for Jarrett Allen; Meleek Thomas for Ryan Conwell coming back after Stay put)
 const R14 = d => !!(d && (d.prac || d.id >= 9));   // 12/14 Jacob: every pathway must still be able to finish the job, every situation, today's daily (#9) included
 /* doable: can the job still be finished from these picks with k more trades? (12/14 Jacob, Mavericks depth job with no payroll: every option in
    every round added payroll, so the job was impossible). Searches the pool, best leads first, and remembers answers */
@@ -2097,7 +2099,8 @@ function mcCand(d, T, pool, ix) { const used = new Set(ix.map(i => pool[i].b)); 
   out.sort((a, b) => (b.r.solved - a.r.solved) || (b.pr - a.pr) || (a.dp - b.dp)); return (C[key] = out) }
 function mcDoable(d, T, pool, ix, k) { const D2 = (d._dd = d._dd || {}), key = ix.slice().sort((a, b) => a - b).join(',') + '|' + k; if (key in D2) return D2[key];
   const cur = lineScore(d, T, ix, pool); let ok = !!(cur && cur.solved);
-  if (!ok && k > 0) { const c = mcCand(d, T, pool, ix); ok = k === 1 ? c.some(o => o.r.solved) : c.slice(0, k === 2 ? 30 : 15).some(o => mcDoable(d, T, pool, ix.concat([o.i]), k - 1)) }
+  if (!ok && k === 1) { const used = new Set(ix.map(i => pool[i].b)); ok = pool.some((x, i) => { if (ix.includes(i) || used.has(x.b) || ix.some(j => mcOverlap(pool[j], x))) return false; const r = lineScore(d, T, ix.concat([i]), pool); return !!(r && r.solved && r.cut <= 2 && r.fill <= 2) }) }
+  else if (!ok && k > 0) { const c = mcCand(d, T, pool, ix); ok = c.slice(0, k === 2 ? 30 : 15).some(o => mcDoable(d, T, pool, ix.concat([o.i]), k - 1)) }
   return (D2[key] = ok) }
 // every round of the tree, after any picks (Stay put included), still offers a way to finish the job
 function mcAllDoable(d, T, pool, tree) { return Object.keys(tree).every(k => { const path = k === '' ? [] : k.split(',').map(Number), left = DMAX - path.length, ix = mcIx(path);
@@ -2202,25 +2205,27 @@ function mcNode(d, T, pool, path, seen, prev, force) {
   // 12/6 Jacob: a deal you passed on comes back only about 1 time in 5, but every round still offers a way to do the job while it isn't done
   // 12/6 Jacob: once the job is done, repeats get much rarer (more variety), and while it isn't, deals that move the goal player show up more
   if (R14(d) && !cur.solved && path.length <= DMAX - 2) { const keep = all.filter(o => o.solved || mcDoable(d, T, pool, ix.concat([o.i]), DMAX - path.length - 1)); all.length = 0; all.push(...keep) }   // 12/14 Jacob: no dead ends. A round 2 deal that leaves no way to finish in round 3 isn't offered
-  const c = all.filter(o => (!o.seen || rnd() >= (cur.solved ? .95 : .8)) && !o.rep), goalP = d.star && !cur.solved ? c.filter(o => pool[o.i].out.includes(d.star)) : [];
+  if (R15(d)) { const sk = new Set(); (seen || new Set()).forEach(i => { const x = pool[i]; sk.add(x.b + '|' + x.give.join('+') + '|' + x.get.join('+')) }); all.forEach(o => { const x = pool[o.i]; if (sk.has(x.b + '|' + x.give.join('+') + '|' + x.get.join('+'))) o.seen = true }); }   /* 12/15 Jacob: a deal you passed on doesn't show up again (same deal from another call counts too). It only comes back when it's part of the campaign to 100 or one of the ways left to finish the job */
+  const allX = R15(d) ? all.filter(o => !o.seen) : all;
+  const c = all.filter(o => (!o.seen || (!R15(d) && rnd() >= (cur.solved ? .95 : .8))) && !o.rep), goalP = d.star && !cur.solved ? c.filter(o => pool[o.i].out.includes(d.star)) : [];
   const par = path[path.length - 1] === -1 && prev && prev.length ? prev[prev.length - 1] : [];   // 12/6 Jacob: after Stay put, at most 1 of the same deals comes back
   const pick = [], add = (o, loose) => { if (!o || pick.length >= MC_N || pick.some(p => p.k === o.k) || (par.includes(o.i) && pick.some(p => par.includes(p.i))) || (!loose && (pick.filter(p => p.o === o.o).length >= 2 || pick.some(p => mcOverlap(pool[p.i], pool[o.i]))))) return; pick.push(o) };
   const byV = c.slice().sort((a, b) => b.dv - a.dv), any = a => a[Math.floor(rnd() * a.length)];
   (force || []).forEach(i => add(all.find(o => o.i === i), true));   // 12/7: the path to 100 stays reachable in any order (mcTree)
   if (R14(d) && !cur.solved) { const left = DMAX - path.length, ok = o => mcDoable(d, T, pool, ix.concat([o.i]), left - 1);
-    if (!pick.some(ok)) { const rt = mcCand(d, T, pool, ix).slice(0, 60).map(x => all.find(o => o.i === x.i)).filter(o => o && ok(o)), o = rt.length ? any(rt.slice(0, 3)) : null;
+    if (!pick.some(ok)) { let rt = mcCand(d, T, pool, ix).slice(0, 60).map(x => all.find(o => o.i === x.i)).filter(o => o && ok(o)); if (rt.some(o => !o.seen)) rt = rt.filter(o => !o.seen); const o = rt.length ? any(rt.slice(0, 3)) : null;
       if (o) { if (pick.length >= MC_N) pick.splice(pick.length - 1, 1); pick.push(o) } } }   // 12/14 Jacob: it might not be the best option, but every round lets you finish the job
   if (!cur.solved && (R13(d) && (path[path.length - 1] === -1 || path.length === DMAX - 1) || rnd() < (path.length ? .85 : .95))) {   /* 12/13 Jacob (stayed put twice, then no way to get an 81+): after a Stay put or in the last round, the job is always still doable */ let sol = byV.filter(o => o.solved);   /* 12/6 Jacob: the daily should be hard. A deal that does the job shows up 95% of the time in round 1, about 85% after, never guaranteed */ if (!sol.length && (path.length < 2 || rnd() < .65)) sol = all.filter(o => o.solved).sort((a, b) => b.dv - a.dv);
     if (sol.length) { const fresh = sol.filter(o => !o.seen); add(any((fresh.length ? fresh : sol).slice(0, 2))); if (sol.length > 2) add(sol[sol.length - 1]) }
     if (goalP.length > 1) add(any(goalP.filter(o => !pick.includes(o))));   // the goal player shows up in a second option too
     else { const pc = c.length ? c : all, best = pc.slice().sort((a, b) => b.pr - a.pr || b.dv - a.dv); if (best.length && best[0].pr > dProg(d, cur)) add(any(best.slice(0, 2))) } }   // 12/6: no one trade does it, so show the one that gets you furthest (two step fixes)
-  const cm = c.filter(o => !o.meh), am = all.filter(o => !o.meh), byM = byV.filter(o => !o.meh);
+  const cm = c.filter(o => !o.meh), am = allX.filter(o => !o.meh), byM = byV.filter(o => !o.meh);
   add(any(byM.slice(0, 2))); add(byM[byM.length - 1]);
   for (let t = 0; t < 40 && pick.length < MC_N && cm.length; t++) add(any(cm));
   for (let t = 0; t < 40 && pick.length < MC_N && am.length; t++) add(any(am));
   for (let t = 0; t < 40 && pick.length < MC_N && pick.length < c.length; t++) add(any(c));
-  for (let t = 0; t < 40 && pick.length < MC_N && pick.length < all.length; t++) add(any(all));
-  for (let t = 0; t < 40 && pick.length < MC_N && pick.length < all.length; t++) add(any(all), true);   // 12/6 Jacob: always 3 trades a round   // short round: let passed on deals fill it
+  for (let t = 0; t < 40 && pick.length < MC_N && pick.length < allX.length; t++) add(any(allX));
+  for (let t = 0; t < 40 && pick.length < MC_N && pick.length < allX.length; t++) add(any(allX), true);   // 12/6 Jacob: always 3 trades a round   // short round: let passed on deals fill it
   // a deal that comes back never sits in the same spot it had in an earlier round
   let ord = shuf(pick.map(o => o.i), rnd); const clash = a => (prev || []).some(p => a.some((i, j) => p[j] === i));
   for (let t = 0; t < 12 && clash(ord); t++) ord = shuf(ord, rnd);
@@ -2263,9 +2268,14 @@ const LPOS = { G: 1.5, 'G-F': 2.5, 'F-G': 2.75, F: 3.5, 'F-C': 4.25, 'C-F': 4.75
 const sizeFit = (p, slot) => { const c = LPOS[p.pos]; return c == null ? 0 : 3 * Math.max(0, Math.abs(slot - c) - .5) };
 function bestFive(ps) {
   const rk = p => ov(p) + .25 * (p.mpg || 0), pool = ps.filter(p => !p.dead && !p.out).sort((a, b) => rk(b) - rk(a)).slice(0, 10);   /* 12/6 Jacob (Kispert 76 behind Anderson 72): overall first, minutes as a tiebreak */ let best = null;
-  const go = (i, picked, sc) => { if (i === 5) { if (!best || sc > best.sc) best = { sc, picked: picked.slice() }; return }
-    pool.forEach(p => { if (picked.includes(p)) return; const dd = slotDist(p, i + 1); picked.push(p); go(i + 1, picked, sc + 2 * ov(p) + .5 * (p.mpg || 0) - (dd <= 1 ? 2 * dd : 200 + 40 * dd) - sizeFit(p, i + 1)); picked.pop() }) };
-  go(0, [], 0); const st = best ? best.picked : [];
+  /* 12/15 speed: same five as trying all 30,240 orders (ties go to the same five too), but slot by slot over groups of players, so it's many times faster */
+  const n = pool.length, W = [0, 1, 2, 3, 4].map(i => pool.map(p => { const dd = slotDist(p, i + 1); return [2 * ov(p) + .5 * (p.mpg || 0), dd <= 1 ? 2 * dd : 200 + 40 * dd, sizeFit(p, i + 1)] }));
+  const lex = (a, b) => { for (let k = 0; k < a.length; k++) if (a[k] !== b[k]) return a[k] < b[k]; return false };
+  let cur = new Map([[0, { sc: 0, ix: [] }]]);
+  for (let i = 0; i < 5; i++) { const nx = new Map(); cur.forEach((v, m) => { for (let q = 0; q < n; q++) { if (m & (1 << q)) continue; const w = W[i][q], sc = v.sc + w[0] - w[1] - w[2], k = m | (1 << q), o = nx.get(k);
+    if (!o || sc > o.sc + 1e-9) nx.set(k, { sc, ix: v.ix.concat([q]) }); else if (sc > o.sc - 1e-9) { const ix = v.ix.concat([q]); if (lex(ix, o.ix)) nx.set(k, { sc, ix }) } } }); cur = nx }
+  cur.forEach(v => { if (!best || v.sc > best.sc + 1e-9 || (v.sc > best.sc - 1e-9 && lex(v.ix, best.ix))) best = v }); if (best) best = { picked: best.ix.map(q => pool[q]) };
+  const st = best ? best.picked : [];
   return { st, bench: pool.filter(p => !st.includes(p)).slice(0, 5) };   // 12/6 Jacob: top 10, starters then the next 5
 }
 const lnm = p => esc(p.name.replace(/ (Jr\.|Sr\.|II|III|IV)$/, '').split(' ').slice(-1)[0]);
