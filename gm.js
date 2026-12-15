@@ -13,6 +13,9 @@ const m1 = v => '$' + v.toFixed(1) + 'M', sm = v => (v >= 0 ? '+' : '−') + '$'
 const fu = v => Math.abs(v) < .005 ? '0.00' : `${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}`, f1 = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1);
 const pc = v => (v * 100).toFixed(1) + '%';
 const addDays = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10) };
+const addMonths = (d, n) => { const [y, m, dd] = d.split('-').map(Number), t = new Date(Date.UTC(y, m - 1 + n, 1)), last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate(); t.setUTCDate(Math.min(dd, last)); return t.toISOString().slice(0, 10) };
+// 12/15 CBA p. 266: a player acquired with an exception can't be combined for 2 calendar months; acquired by Dec 16, he's free from the day before the deadline
+const aggUntil = d => { const a = addMonths(d, 2), e = addDays(D.deadline, -1); return d <= '2026-12-16' && e < a ? e : a };
 const days = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / DAY);
 const fmtD = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 const blankSt = (a, b) => ({ teams: [a, b], sel: {}, dest: {}, cash: {}, cashTo: {}, tpe: {}, date: D.asof, rep: {}, prot: {}, swap: {} });
@@ -65,7 +68,7 @@ function applyTrade(st, ai) {
   Object.keys(st.sel).forEach(k => {
     const [kind, id] = k.split(':'), to = destOf(k);
     if (kind === 'p') { const p = E.findP(id.split('~')[0], id.split('~')[1]), kk = E.kickOf(p); if (kk) { p.sal = +(p.sal + kk.now).toFixed(3); if (p.next > 0 && kk.yrs) p.next = +(p.next + kk.later).toFixed(3); p.kick = null }   // trade kicker paid once
-      p.team = to; p.agg = addDays(st.date, 60); if (p.talk) { p.talk = 0; p.tc = Math.min(p.tc || 0, .1) } return }   // 12/5: the new team isn't shopping him
+      p.team = to; p.agg = res[to].after <= D.cap + 1e-9 ? null : aggUntil(st.date);   /* taken into cap room: no wait */ if (p.talk) { p.talk = 0; p.tc = Math.min(p.tc || 0, .1) } return }   // 12/5: the new team isn't shopping him
     const from = E.PK[id].owner, e = ent[k], q = D.picks[from].find(x => x.id === id);
     if (e.kind === 'swap') {   // the sender keeps its pick but may end up with the worse one; the receiver's own pick gets the upside
       const mt = D.picks[to].find(x => x.id === e.mate.id);
@@ -146,7 +149,7 @@ function applySign(t, ev, ai) {
   const c = signCheck(t, f, ev.how, ev.salary); if (c.R.length) throw new Error('not allowed');
   if (ev.salary < f.ask - 1e-9 && ev.how !== 'min') throw new Error('below ask');
   const p = { name: f.name, team: t, pid: f.pid, sal: c.hit, next: ev.years > 1 ? +(ev.salary * 1.05).toFixed(2) : 0, years: ev.years, opt: '', expiring: ev.years > 1 ? 0 : 1, age: f.age, ovr: f.ovr, imp: f.imp, str: f.str, rapm: null, prev_poss: f.prev_poss, mpg: SIGN_MPG, gp: 0, pos: '', exp: f.yos, tc: null, skills: f.skills || {},
-    elig: [addDays(ev.date, 90), '2026-12-15'].sort().pop(), agg: null, dead: false, value: f.ask, surplus: 0 };
+    elig: [addMonths(ev.date, 3), '2026-12-15'].sort().pop(), agg: null, dead: false, value: f.ask, surplus: 0 };
   p.surplus = +((f.ask - ev.salary) * (D.left_frac + Math.max(0, ev.years - 1))).toFixed(2);
   D.players.push(p); f.signed = t;
   if (ev.how === 'mle') T.mle.available = Math.max(0, T.mle.available - ev.salary);
@@ -625,18 +628,18 @@ const GL = {
   stepien: ['Stepien rule', () => 'A team can never be without a 1st round pick in two drafts in a row, so some picks can\'t be traded.'],
   req: ['Trade request', () => 'A player asks to be moved. Every team knows you have to deal him, so they offer less.'],
   tpe: ['Trade exception', () => 'When a team sends out more salary than it takes back, it can get a trade exception for the difference. For a year it can use it to take in a player without sending salary back.'],
-  agg60: ['Recently traded players', () => 'A player a team just got in a trade can be flipped again by himself, but for 60 days he can\'t be packaged with other salaries.'],
-  elig: ['Recently signed players', () => 'A free agent who signs or re-signs can\'t be traded for 3 months, or until Dec 15, whichever is later.'],
+  agg60: ['Recently traded players', () => 'A player a team just got in a trade can be flipped again by himself, but for two months he can\'t be packaged with other salaries. If he came by Dec 16, the wait ends the day before the deadline. Players taken into cap room don\'t have to wait.'],
+  elig: ['Recently signed players', () => 'A free agent who signs or re-signs can\'t be traded for 3 months, or until Dec 15, whichever is later. If his own team was over the cap and gave him a raise above 20%, it\'s Jan 15.'],
   ntc: ['No-trade rights', () => 'A few players can veto any trade. Some negotiated a no-trade clause into their contract. Others got one automatically: a player who re-signs with his own team for one year (or one year plus an option) can veto trades all season, and so can a player whose team matched his offer sheet, for a year. If he agrees to a trade, he keeps the veto with his new team.'],
   cash: ['Cash in trades', () => `A team can send at most ${m1(D.cash_limit)} in cash in trades all season, and get at most that much. Teams over the 2nd apron can\'t send any.`],
   deadline: ['Trade deadline', () => 'After the deadline, no more trades for the rest of the season. Teams can still sign free agents and waive players.'],
-  agg: ['Aggregation', () => 'Combining two or more contracts to match one bigger salary in a trade. Not allowed over the 2nd apron, or with a player acquired by trade in the last 60 days.'],
+  agg: ['Aggregation', () => 'Combining two or more contracts to match one bigger salary in a trade. Not allowed over the 2nd apron, or with a player acquired by trade in the last two months.'],
   roster: ['Roster limits', () => 'At most 15 players on standard deals, at least 14 in season (13 for up to two weeks). Waived players still count against the cap as dead money.'],
   room: ['Cap room', () => `The cap (${m1(D.cap)}) minus what a team owes. Room lets a team sign free agents or take in salary without matching.`],
   swap: ['Pick swap', () => 'The right to trade places with another team\'s pick if theirs lands higher. A team has to own its own pick that year to offer one.'] };
 // 12/6 Jacob: put the ⓘ on trade rejection lines too. Finds up to 2 terms in a rule message and puts the button right after each
 const TERMRX = [[/2nd apron/, 'a2'], [/1st apron/, 'a1'], [/Stepien rule/, 'stepien'], [/[Hh]ard cap(?:ped|s)?\b/, 'hard'], [/trade exception|the exception|exception/, 'tpe'],
-  [/in the last 60 days/, 'agg60'], [/signed this offseason/, 'elig'], [/can veto/, 'ntc'], [/swap/, 'swap'], [/trade deadline/, 'deadline'], [/[Cc]ash/, 'cash'], [/too much salary|salary matching/, 'match'], [/minimum deal/, 'min'], [/luxury tax/, 'tax']];
+  [/in the last (60 days|two months)/, 'agg60'], [/signed this offseason/, 'elig'], [/can veto/, 'ntc'], [/swap/, 'swap'], [/trade deadline/, 'deadline'], [/[Cc]ash/, 'cash'], [/too much salary|salary matching/, 'match'], [/minimum deal/, 'min'], [/luxury tax/, 'tax']];
 const tiT = txt => { let n = 0, seen = {}; for (const [rx, k] of TERMRX) { if (n >= 2 || seen[k]) continue; const m = String(txt).match(rx); if (!m || /<button/.test(txt.slice(m.index, m.index + m[0].length))) continue;
   const at = m.index + m[0].length; txt = txt.slice(0, at) + ti(k) + txt.slice(at); n++; seen[k] = 1 } return txt };
 const ti = k => GL[k] ? `<button type="button" class="gx-i" data-act="term" data-k="${k}" aria-label="What is ${GL[k][0]}?">i</button>` : '';
@@ -978,7 +981,7 @@ const CARDS = [
   ['kick', '💰', 'Trade kicker', ['A bonus some players get when traded, up to 15% of what\'s left', 'The team trading him pays it; his salary goes up for the new team']],
   ['buyout', '✂️', 'Buyouts', ['A player gives back money to be released and pick his next team', 'Over the 1st apron? You can\'t sign one who made more than the mid-level']],
   ['room', '🏠', 'Room exception', ['Teams that sign with cap room lose the mid-level and bi-annual', `They get a smaller room exception (about ${m1(D.cap * 0.05678)}) instead`]],
-  ['elig', '🆕', 'Newly signed', ['Players who signed this offseason can\'t be traded until Dec 15', 'Players signed in season wait 3 months']],
+  ['elig', '🆕', 'Newly signed', ['Players who signed this offseason can\'t be traded until Dec 15', 'Own free agents with a raise above 20% from a team over the cap wait until Jan 15', 'Players signed in season wait 3 months']],
   ['ntc', '✋', 'No-trade rights', ['A few players can veto any trade they\'re in', 'Some have it in their contract; one-year re-signs get it automatically']],
   ['roster', '👥', 'Roster size', ['14 to 15 players on standard deals', 'Fewer than 14 for too long is against the rules']],
 ];
@@ -1411,7 +1414,7 @@ function tradeRules(r, st) {
   if (has('hard1')) L.push(['🔒', 'Hard capped', `You took back more salary than you sent, so you can't go over the 1st apron (${m1(D.a1)}) the rest of the season.`, 'hard1']);
   if (has('hard2') && has('hard1')) L.push(['➕', 'Aggregation', 'You combined salaries to take back one bigger contract. That also hard caps you at the 2nd apron, but the 1st apron cap above is stricter.', 'agg']);
   if (has('hard2') && !has('hard1')) L.push(['🔒', 'Hard capped', `You combined salaries, so you can't go over the 2nd apron (${m1(D.a2)}) the rest of the season.`, 'agg']);
-  if (s.inP.length && r.after > D.cap) L.push(['⏳', '60 day rule', `${s.inP.map(p => esc(p.name)).join(', ')} can be traded again, but can't be combined with other salary until ${fmtD(addDays(G.date, 60))}.`, 'agg']);
+  if (s.inP.length && r.after > D.cap) L.push(['⏳', 'Two month rule', `${s.inP.map(p => esc(p.name)).join(', ')} can be traded again, but can't be combined with other salary until ${fmtD(aggUntil(G.date))}.`, 'agg']);
   statusLines(r.before, r.after, r.xa).forEach(x => L.push(x));
   (s.kicks || []).forEach(([p, kk, from]) => L.push(['💰', 'Trade kicker', `${esc(p.name)} had a ${kk.pct}% trade kicker. ${from} paid him ${m1(kk.bonus)}, and his salary on your cap went up ${m1(kk.now)} this season, so you had to match the bigger number.`, 'kick']));
   (s.kicksOut || []).forEach(([p, kk]) => L.push(['💰', 'Trade kicker', `${esc(p.name)} had a ${kk.pct}% trade kicker, so trading him cost you a ${m1(kk.bonus)} bonus. The team that trades a player pays it.`, 'kick']));
@@ -1559,7 +1562,7 @@ ${c.R.length ? `<ul class="gx-bad">${c.R.map(x => `<li>${esc(x)}</li>`).join('')
 ${stuckHtml(T)}<div class="gx-row"><label class="gx-sub"><input type="checkbox" data-act="fasigned"${faShowSigned ? ' checked' : ''}> Show players who signed</label><span class="gx-sub">Roster ${rosTxt(T)}</span></div>${form}
 <div class="gx-tw"><table class="gx-t gx-fat"><thead><tr>${thS(FS, 'ovr', 'Ovr', 'fasort')}${thS(FS, 'name', 'Player', 'fasort', 'l')}${thS(FS, 'age', 'Age', 'fasort', 'r')}${thS(FS, 'ask', 'Asks', 'fasort', 'r')}${thS(FS, 'fit', 'Fit', 'fasort', 'r')}<th class="l hide-s">Good at</th><th></th></tr></thead><tbody>
 ${L.map(x => { const f = x.f; return `<tr class="${f.signed ? 'gone' : ''}"><td>${badge(f)}</td><td class="l"><b>${esc(f.name)}${f.bought ? ` <span class="gx-chip">✂️ bought out by ${f.bought.from}</span>` : ''}</b>${needTags(Object.assign({ team: 'FA' }, f))}<small>${f.box ? statLine(f) + ` (${f.box.season - 1}-${String(f.box.season).slice(2)})` : `${f.yos || 0} yrs in the league`}</small></td><td class="r">${f.age ?? ''}</td><td class="r">${f.ask > f.full + .01 ? m1(f.ask) : 'min'}</td><td class="r"><span class="gx-fit" style="--w:${Math.round(x.fit * 100)}%">${Math.round(x.fit * 100)}</span></td><td class="l hide-s gx-sm">${x.good.slice(0, 2).map(esc).join(', ')}</td><td class="r">${f.signed ? `<span class="gx-tag">signed, ${f.signed}</span>` : `<button class="gx-btn sm" type="button" data-act="sopen" data-n="${esc(f.name)}"${T.roster >= 15 ? ' disabled title="Roster is full: waive someone first"' : ''}>Offer</button>`}</td></tr>` }).join('')}</tbody></table></div>
-<p class="gx-sub">Asking price: the minimum plus about $4M a year per point of impact above +0.25. New signings play ${SIGN_MPG} minutes a night and can't be traded for 90 days. Waived players stay on your cap.</p>`, `<span class="gx-sub">${D.fa.filter(f => !f.signed).length} unsigned</span>`);
+<p class="gx-sub">Asking price: the minimum plus about $4M a year per point of impact above +0.25. New signings play ${SIGN_MPG} minutes a night and can't be traded for 3 months. Waived players stay on your cap.</p>`, `<span class="gx-sub">${D.fa.filter(f => !f.signed).length} unsigned</span>`);
 }
 
 // ---------- Schedule ----------
@@ -1737,7 +1740,7 @@ function render(keepScroll) {
   try { tips() } catch (e) { }
 }
 // ---------- 12/6 first run: 3 quick tips, once per device, never again after "Got it" or Skip
-const TIPS = [['.gx-id', '👋 This is your team', () => `You run the ${NM[G.team]} until the Feb 4 deadline. Your plan: ${GOAL_SHORT[T0.stance].toLowerCase()}. You're graded on that plan.`],
+const TIPS = [['.gx-id', '👋 This is your team', () => `You run the ${NM[G.team]} until the ${fmtD(DEADLINE)} deadline. Your plan: ${GOAL_SHORT[T0.stance].toLowerCase()}. You're graded on that plan.`],
   ['[data-tab="trade"]', '🔁 Make moves here', () => 'Trade for anyone. Teams also call you with offers, and they land in your Inbox on Home. Every move is final.'],
   ['[data-act="week"]', '▶️ Play it out', () => 'Sim a week at a time. Games get played, other teams trade, and your grade shows up at the deadline.']];
 let tipI = null;
@@ -1893,8 +1896,8 @@ const DLESSON = {
   exp: ['Expiring contracts', 'An expiring contract ends this season. Whoever holds it pays the rest of this year, then the money comes off the books and turns into cap room. Contenders like long deals for good players; rebuilders take expirings instead, and ask for a pick to take on this year\'s money.'],
   young: ['Rookie scale contracts', 'First round picks sign rookie scale contracts: set salaries for up to four years, well below what good players earn. When the deal ends, the team can match any offer in restricted free agency. That is why a good young player on a rookie deal is the most valuable contract in a trade.'],
   picks: ['Trading future picks', 'Teams can trade picks up to seven drafts out, but the Stepien rule says a team can never be without a 1st in two straight future drafts. Teams get around it with protections (the pick only moves if it lands outside the top so many) and swaps (the right to trade places with another team).'],
-  cons: ['Aggregation', 'Combining two or more contracts to match one bigger salary is called aggregation. It is how teams consolidate depth into a star. Teams over the 2nd apron cannot do it, and a player acquired by trade cannot be combined with other salary for 60 days.'],
-  bench: ['Aggregation', 'A team can combine several contracts to match one bigger salary. That is called aggregation, and it is how contenders turn bench pieces into one better player. Teams over the 2nd apron cannot do it, and a player acquired by trade cannot be combined with other salary for 60 days.'],
+  cons: ['Aggregation', 'Combining two or more contracts to match one bigger salary is called aggregation. It is how teams consolidate depth into a star. Teams over the 2nd apron cannot do it, and a player acquired by trade cannot be combined with other salary for two months.'],
+  bench: ['Aggregation', 'A team can combine several contracts to match one bigger salary. That is called aggregation, and it is how contenders turn bench pieces into one better player. Teams over the 2nd apron cannot do it, and a player acquired by trade cannot be combined with other salary for two months.'],
   over: ['Contract value', 'A contract is worth what a player produces minus what he is paid, for every year left. Long deals for older players lose value as they age, which is why teams attach picks to move them, or take back a shorter deal to clear the money sooner.'],
   sell: ['Draft picks and the Stepien rule', 'A team can never be without a 1st round pick in two drafts in a row (the Stepien rule), and picks can carry protections, like top 10 protected, that keep them home if they land high. That is why a rebuilder\'s haul often mixes protected firsts, seconds and pick swaps.'],
   a1: ['1st apron', `Over the 1st apron (${m1(D.a1 || 0)}) a team can't take back more salary than it sends in a trade, can't sign a bought out player who made more than the mid-level exception, and gets a smaller mid-level. Getting under it opens those doors.`],
@@ -1904,7 +1907,7 @@ const DLESSON = {
   up: ['Salary matching', 'Over the cap, a team has to send out salary close to what it takes in. That is why upgrading a starter usually costs a rotation player\'s contract plus a sweetener, not just a pick.'],
   shoot: ['Trade exceptions', 'When a team sends out more salary than it takes back, it can create a trade exception for the difference. For one year it can use it to take in a player without sending salary back, as long as his salary fits. It can\'t be combined with other contracts, and using one hard caps a team at the 1st apron for the rest of the season.'],
   center: ['Salary matching tiers', 'Over the cap, how much salary you can take back depends on how much you send. Small contracts can bring back about double, middle ones a fixed amount more, and big ones about 125%. The tiers grow with the cap. Teams over the 1st apron can only take back what they send, which is why backup bigs on cheap deals are so valuable.'],
-  stop: ['Recently signed players', 'A free agent who signs in the summer can\'t be traded until December 15, or three months after signing if that is later. Some players who re-signed with their own team on a big raise have to wait until January 15. That is why the trade market really opens in mid December.'],
+  stop: ['Recently signed players', 'A free agent who signs in the summer can\'t be traded until December 15, or three months after signing if that is later. Some players who re-signed with their own team on a big raise (above 20%, from a team over the cap) have to wait until January 15. That is why the trade market really opens in mid December.'],
   star: ['Trade requests and salary matching', 'A star who wants out loses you leverage, since everyone knows you have to move him. Teams over the cap also have to send back salary close to what they take in, so a star trade usually brings back several contracts, not just picks.'] };
 // 12/6 Jacob: "there needs to be a ton" of situations, and practice must never hand you the daily. Candidates now: up to 3 trade
 // requests a team (80+ overall), a budget cut for every team not over the tax, tax and apron trouble, and a lineup upgrade for teams with

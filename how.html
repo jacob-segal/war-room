@@ -72,7 +72,7 @@ footer{max-width:900px;margin:56px auto 0;padding:18px 20px 40px;display:flex;fl
 <div class="hw-short"><h3>The short version</h3><ul>
 <li>🏀&nbsp; Take over any team on Dec 4. Your owner sets the plan: win now, stay flexible or build for later.</li>
 <li>🔁&nbsp; Trade, sign, waive and set minutes. Every team answers by its own plan and says why.</li>
-<li>📅&nbsp; Sim to the Feb 4 deadline. The other 29 teams trade too, and some will call you.</li>
+<li>📅&nbsp; Sim to the Feb 11 deadline. The other 29 teams trade too, and some will call you.</li>
 <li>🎯&nbsp; Your score blends this season and the long term by your plan, plus 3 owner goals. 100 is rare.</li>
 <li>📊&nbsp; Overall's box score counts for team strength (half, with impact). Trade answers run on impact and contracts.</li>
 <li>🟢&nbsp; <b>Simple view</b> is on by default: it hides the Cap, Stats and Schedule tabs and folds the cap math away. Same game, same rules. Flip the Simple switch off for every number.</li>
@@ -82,24 +82,24 @@ footer{max-width:900px;margin:56px auto 0;padding:18px 20px 40px;display:flex;fl
 <nav class="hw-toc" aria-label="On this page"><a href="#cba">📜&nbsp; CBA guide</a><a href="#ovr">Overall</a><a href="#imp">Impact</a><a href="#value">Player value</a><a href="#fit">Team fit</a><a href="#trade">Trade answers</a><a href="#rules">Special rules</a><a href="#talks">Patience and calls</a><a href="#league">League trades</a><a href="#games">Games and box scores</a><a href="#rot">Rotation</a><a href="#grade">Grade and score</a><a href="#tests">Backtests</a><button type="button" class="hw-all" id="hw-all">Open all</button></nav></section>
 
 <section id="cba" class="hw-s"><details class="hw-d"><summary><h2>CBA guide</h2></summary>
-<p>Every rule of the NBA's collective bargaining agreement that can come up between Dec 4 and the Feb 4 deadline is in the game. Run into one and you earn its card. 2026-27 numbers.</p>
+<p>Every rule of the NBA's collective bargaining agreement that can come up between Dec 4 and the Feb 11 deadline is in the game. Run into one and you earn its card. 2026-27 numbers.</p>
 <h3>💵 The money lines</h3>
 <ul class="hw-cba">
 <li><b>Salary cap: $165.0M.</b> Under it, you can sign or trade for players with cap room.</li>
 <li><b>Luxury tax: $200.4M.</b> Every $1 over costs $1 or more in tax. The rate jumps to $3.50 about $12M over, and repeat taxpayers start at $3.</li>
 <li><b>1st apron: $209.0M.</b> Over it: trades can't take back more salary than they send, no sign and trades, smaller mid-level.</li>
 <li><b>2nd apron: $221.7M.</b> Over it: no combining salaries, no cash in trades, and the 1st round pick 7 years out can't be traded.</li>
-<li><b>Salary floor: $148.5M.</b> Teams below it pay the gap to their players at season end.</li>
+<li><b>Salary floor: $148.5M.</b> Teams are checked on opening day. Any gap goes to the NBA and is split among all 30 teams.</li>
 </ul>
 <h3>🤝 Trades</h3>
 <ul class="hw-cba">
 <li><b>Salary matching.</b> Over the cap, you send salary to take salary back. Under the 1st apron you can take back up to 125% (plus $250K, more for small salaries). Over it, only 100%.</li>
 <li><b>Hard caps.</b> Taking back more salary than you send hard caps you at the 1st apron for the rest of the season. Combining salaries hard caps you at the 2nd. A hard cap holds for everything, even minimum deals, so the game won't let you make a trade that leaves you under 14 players without room under it to sign back up.</li>
-<li><b>Aggregation and the 60 day rule.</b> Combining 2 or more salaries to take back a bigger one is banned over the 2nd apron. A player you just traded for can't be combined with other salary for 60 days.</li>
+<li><b>Aggregation and the two month rule.</b> Combining 2 or more salaries to take back a bigger one is banned over the 2nd apron. A player you just traded for can't be combined with other salary for two months. If you got him by Dec 16, the wait ends the day before the deadline. A player you took into cap room has no wait.</li>
 <li><b>Trade exceptions.</b> Send out more salary than you take back and you get a credit for the difference, good for a year. Use it to take in a player without sending salary back.</li>
 <li><b>Cash.</b> Up to $8.5M a season can go in trades. Not allowed over the 2nd apron.</li>
 <li><b>Picks.</b> Picks can be traded up to 7 drafts out. The Stepien rule: you can't leave yourself without a 1st in back to back years. Picks can be protected (they stay home if they land in the protected range) or swapped (the other team gets the better of two picks).</li>
-<li><b>Newly signed players.</b> Players who signed this offseason can't be traded until Dec 15. Players signed during the season wait 3 months.</li>
+<li><b>Newly signed players.</b> Players who signed this offseason can't be traded until Dec 15. If his own team was over the cap and gave him a raise above 20%, it's Jan 15. Players signed during the season wait 3 months.</li>
 <li><b>Trade kickers.</b> Some players get a bonus when traded: a percent of what's left on their deal (option years left out), at most 15%. The team trading him pays it, his salary goes up for the team getting him, and that team has to match the bigger number. Max salary players' kickers don't count this season. Kickers show as 💰 in trade lists. This season's:
 <div class="hw-kick"><span>Nickeil Alexander-Walker 7.5%</span><span>OG Anunoby 15%</span><span>Bradley Beal 15%</span><span>Devin Booker 10%</span><span>Mikal Bridges 5.69%</span><span>Jalen Brunson 15%</span><span>Clint Capela 5%</span><span>Tari Eason 10%</span><span>Anthony Edwards 15%</span><span>Shai Gilgeous-Alexander 15%</span><span>Rudy Gobert 7.5%</span><span>Aaron Gordon 3%</span><span>Draymond Green 15%</span><span>Tyrese Haliburton 15%</span><span>James Harden 15%</span><span>Isaiah Hartenstein 15%</span><span>Al Horford 15%</span><span>Kyrie Irving 15%</span><span>LeBron James 15%</span><span>Ty Jerome 15%</span><span>Derrick Jones Jr. 5%</span><span>Walker Kessler 15%</span><span>Naji Marshall 5%</span><span>CJ McCollum 7.5%</span><span>Jordan Miller 3%</span><span>Klay Thompson 15%</span><span>Myles Turner 15%</span><span>Peyton Watson 7.5%</span><span>Derrick White 15%</span></div><small>Source: Hoops Rumors' 2026-27 trade kicker list.</small></li>
 </ul>
@@ -215,7 +215,7 @@ footer{max-width:900px;margin:56px auto 0;padding:18px 20px 40px;display:flex;fl
 </details></section>
 
 <section id="report" class="hw-s"><details class="hw-d"><summary><h2>After every move and every sim</h2></summary>
-<ul><li><b>Every trade, signing and waiver</b> opens a box with the CBA rules it used, in plain words: salary matching, cap room, hard caps, the 60 day rule, tax and apron lines crossed, pick rules, roster size. Each rule you hit earns its CBA card.</li>
+<ul><li><b>Every trade, signing and waiver</b> opens a box with the CBA rules it used, in plain words: salary matching, cap room, hard caps, the two month rule, tax and apron lines crossed, pick rules, roster size. Each rule you hit earns its CBA card.</li>
 <li><b>Every sim</b> (a game, a week or to the deadline) opens a report: your games, your players' averages over that stretch against their season, every league trade, CBA changes (players becoming tradable, new cards) and where your goals stand.</li>
 <li><b>Answering a call</b> lets you accept, decline, or counter by asking for one more thing, same as offers in your inbox.</li>
 <li><b>What they offer.</b> A team calling you looks at several packages it could build, throws in a cheap 2nd or two when it still comes out ahead, and opens with the one that's best for you that it would still sign off on. Their opening offer is a real offer, not a lowball, so countering usually only squeezes a little more.</li></ul>

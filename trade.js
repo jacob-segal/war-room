@@ -218,7 +218,7 @@ function evaluate(st) {
     if (incM > 1e-9 && after > D.cap && usedOut.length >= 2 && incM > Math.max(...usedOut.map(p => p.sal)) + D.buffer) {
       if (afterA > D.a2) add('bad', 'Over the 2nd apron after: can\'t combine two or more salaries to take back a bigger one.', 'agg');
       else { add('warn', 'Combines two or more salaries to match: that hard caps them at the 2nd apron for the rest of the season.', 'hard2'); hard = Math.min(hard || 1e9, D.a2) }
-      usedOut.filter(p => p.agg && p.agg > st.date).forEach(p => add('bad', `${esc(p.name)} was acquired by trade in the last 60 days: he can be traded alone but not combined with other salary until ${p.agg}.`, 'agg60'));
+      usedOut.filter(p => p.agg && p.agg > st.date).forEach(p => add('bad', `${esc(p.name)} was acquired by trade in the last two months: he can be traded alone but not combined with other salary until ${p.agg}.`, 'agg60'));
     }
     if (hard && afterA >= hard - 1e-9) add('bad', `Hard capped at ${m1(hard)}${T.hard_cap ? ' (Spotrac: already hard capped this season, from signings or earlier trades)' : ''} and ${xa > .05 ? 'apron ' : ''}payroll after would be ${m1(afterA)}.`, 'hard');
     if (absorbedP && outM > 0 && incM <= 1e-9) add('info', `Sending ${m1(outM)} out without taking salary back for it creates a new ${m1(outM)} trade exception for a year (not tracked here).`);
@@ -235,7 +235,7 @@ function evaluate(st) {
     const ros = T.roster - s.outP.length + s.inP.length;
     const MX = Math.max(15, T.ros_max || 15); if (ros > MX) add('warn', `Roster goes to ${ros} standard contracts: must waive ${ros - MX} first.`, 'ros+');   // 12/4: a team that started over 15 (hardship spots) keeps that count as its limit
     if (ros < 14) add('warn', `Roster drops to ${ros}: must sign back to 14 within two weeks (a minimum deal works).`, 'ros-');
-    if (after < D.min_team) add('info', `Below the salary floor (${m1(D.min_team)}): pays the gap to its players at season end.`);
+    if (after < D.min_team) add('info', `Below the salary floor (${m1(D.min_team)}): teams are checked on opening day, and any gap then goes to the NBA and is split among all 30 teams.`);
     if (!T.verified) add('info', 'Exceptions and hard cap not verified for this team.');
     const firstsOut = s.pkOut.filter(e => e.p.rd === 1 && e.kind === 'pick');
     if (firstsOut.length && T.stance === 'Buy' && T.buy_level !== 'firsts') add('warn', `Plan says buy cheap: one good player adds only ${(T.d_title * 100).toFixed(1)} points of title odds here (firsts OK at ${Math.round(D.cuts.title_first * 100)}+).`, 'plan');
@@ -345,7 +345,7 @@ function panels() {
     const T = D.teams[t], ps = PL[t] || [], pk = (D.picks[t] || []);
     const rows = ps.map(p => {
       const k = key('p', t + '~' + p.name), on = S.sel[k] ? ' checked' : '';
-      const fl = [p.elig && p.elig > S.date ? `<span class="flag p-lean" title="Signed as a free agent this offseason">tradeable ${p.elig.slice(5).replace('-', '/')}</span>` : '', p.agg && p.agg > S.date ? `<span class="flag p-lean" title="Acquired by trade within 60 days: can be traded alone but not combined with other salary">alone only until ${p.agg.slice(5).replace('-', '/')}</span>` : '', p.opt ? `<span class="flag" title="Option on next season">${p.opt} opt</span>` : '', p.ntc ? `<span class="flag p-lean" title="Can veto any trade: ${NTC_WHY[p.ntc]}">can veto</span>` : ''].join('');
+      const fl = [p.elig && p.elig > S.date ? `<span class="flag p-lean" title="Signed as a free agent this offseason">tradeable ${p.elig.slice(5).replace('-', '/')}</span>` : '', p.agg && p.agg > S.date ? `<span class="flag p-lean" title="Acquired by trade within two months: can be traded alone but not combined with other salary">alone only until ${p.agg.slice(5).replace('-', '/')}</span>` : '', p.opt ? `<span class="flag" title="Option on next season">${p.opt} opt</span>` : '', p.ntc ? `<span class="flag p-lean" title="Can veto any trade: ${NTC_WHY[p.ntc]}">can veto</span>` : ''].join('');
       return `<tr class="${on ? 'selrow' : ''}"><td><input type="checkbox" data-k="${esc(k)}"${on} aria-label="Trade ${esc(p.name)}"></td><td class="nm">${esc(p.name)} ${fl}${destSel(k, t)}</td><td>${m1(p.sal)}</td>${three ? '' : `<td>${p.years}y</td>`}<td>${p.age ? Math.round(p.age) : '—'}</td><td class="${p.imp > .5 ? 'pos' : p.imp < -.5 ? 'neg' : ''}">${f1(p.imp)}</td>${three ? '' : `<td class="${p.surplus > 2 ? 'pos' : p.surplus < -2 ? 'neg' : ''}">${sm(p.surplus)}</td>`}</tr>`
     }).join('');
     const prow = pk.map(p => {
