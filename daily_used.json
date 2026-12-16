@@ -21,5 +21,7 @@
  "DAL:depth": 9,
  "CHI:young": 9,
  "key:10": "star:CLE:Jarrett Allen:0",
- "CLE:star": 10
+ "CLE:star": 10,
+ "key:11": "depth:NYK::4",
+ "NYK:depth": 11
 }
