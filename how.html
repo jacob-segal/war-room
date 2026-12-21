@@ -79,7 +79,7 @@ footer{max-width:900px;margin:56px auto 0;padding:18px 20px 40px;display:flex;fl
 <li>ⓘ&nbsp; Tap the small <b>i</b> next to a CBA term (tax, aprons, salary matching, dead money) for a two line explainer and a link to the full guide below.</li>
 <li>📅&nbsp; Short on time? The <b>Daily challenge</b> is 3 multiple choice rounds, about a minute, and teaches one CBA rule a day.</li>
 </ul></div>
-<nav class="hw-toc" aria-label="On this page"><a href="#cba">📜&nbsp; CBA guide</a><a href="#ovr">Overall</a><a href="#imp">Impact</a><a href="#value">Player value</a><a href="#fit">Team fit</a><a href="#trade">Trade answers</a><a href="#rules">Special rules</a><a href="#talks">Patience and calls</a><a href="#league">League trades</a><a href="#games">Games and box scores</a><a href="#rot">Rotation</a><a href="#grade">Grade and score</a><a href="#tests">Backtests</a><button type="button" class="hw-all" id="hw-all">Open all</button></nav></section>
+<nav class="hw-toc" aria-label="On this page"><a href="#cba">📜&nbsp; CBA guide</a><a href="#wins">What wins</a><a href="#ovr">Overall</a><a href="#imp">Impact</a><a href="#value">Player value</a><a href="#fit">Team fit</a><a href="#trade">Trade answers</a><a href="#rules">Special rules</a><a href="#talks">Patience and calls</a><a href="#league">League trades</a><a href="#games">Games and box scores</a><a href="#rot">Rotation</a><a href="#grade">Grade and score</a><a href="#tests">Backtests</a><button type="button" class="hw-all" id="hw-all">Open all</button></nav></section>
 
 <section id="cba" class="hw-s"><details class="hw-d"><summary><h2>CBA guide</h2></summary>
 <p>Every rule of the NBA's collective bargaining agreement that can come up between Dec 4 and the Feb 11 deadline is in the game. Run into one and you earn its card. 2026-27 numbers.</p>
@@ -121,6 +121,18 @@ footer{max-width:900px;margin:56px auto 0;padding:18px 20px 40px;display:flex;fl
 <p>Offseason and multi-season rules: Bird rights, re-signing your own free agents, extensions, two-way contracts, the draft and summer free agency. The game ends at the deadline, so they never come up.</p>
 </details></section>
 
+<section id="wins" class="hw-s"><details class="hw-d"><summary><h2>What wins games</h2></summary>
+<ul>
+<li><b>Talent times minutes.</b> A team's ten best players split the 240 minutes by rank: 34 for the best, 8 for the 10th. Better players in more minutes means a better team.</li>
+<li><b>Upgrades at the top count most.</b> On an average rotation, making the best player 4 overall better adds about 2.1 wins over a full season. The 5th man adds about 1.4 and the 10th man about 0.5.</li>
+<li><b>Stars or balance?</b> Whichever puts more talent in your top five. Turn your 2nd and 3rd best players (an 86 and an 83) into an 89 and a 70, and an average team loses about 2 wins a season.</li>
+<li><b>Overall isn't everything.</b> Impact counts too, so two players with the same overall can move your wins differently.</li>
+<li><b>Fit and positions don't change wins.</b> They're there to help you judge a deal.</li>
+<li><b>Each game.</b> 1 point per 100 better is about 2.6% more likely to win, or about 2 wins over 82 games. The rest is home court and luck.</li>
+</ul>
+<p>Every trade in Deadline Run shows the wins it should add or cost over your remaining games. That number is an average. Any one season can land a few wins either side.</p>
+</details></section>
+
 <section id="ovr" class="hw-s"><details class="hw-d"><summary><h2>Overall rating</h2></summary>
 <p>The overall is a 0 to 99 number for how good a player is, built from Basketball Reference box scores. It's for display and sorting, and its box score quality is half of team strength (title odds and wins, see Impact). Trade answers don't use it (they use impact and contracts, below).</p>
 <div class="hw-f">quality = BPM (pulled toward −2 by 400 minutes) + 0.3 × (points per game − 10) + 0.08 × (minutes per game − 15)</div>
@@ -137,7 +149,7 @@ footer{max-width:900px;margin:56px auto 0;padding:18px 20px 40px;display:flex;fl
 
 <section id="imp" class="hw-s"><details class="hw-d"><summary><h2>Impact</h2></summary>
 <p>Impact is my own RAPM model: a ridge regression on every possession of last season, solving for how many points per 100 possessions each player adds with the other nine players on the floor held fixed. It's shrunk by playing time: impact × min(possessions, 4,000) ÷ 4,000, so a 600 possession sample counts for 15%.</p>
-<p>When players move, the team's rating changes by its full rotation's strength after the move minus before it. The rotation is rebuilt the way the Roster page suggests minutes: the top 10 players by overall, each getting 70% from a minutes ladder (34 for the best down to 8 for the 10th) and 30% from his real minutes, scaled to 240. So the players you get step into the minutes the players you sent out leave behind. That change is "on paper, per 100".</p>
+<p>When players move, the team's rating changes by its full rotation's strength after the move minus before it. The rotation is rebuilt the way the Roster page suggests minutes: the top 10 players by overall split the 240 minutes by rank (34, 33, 32, 31, 30, 24, 20, 16, 12 and 8). So the players you get step into the minutes the players you sent out leave behind. That change is "on paper, per 100".</p>
 <p><b>Team strength</b> is half impact and half box score quality (the number behind the overall), both ranked against rotation players and put on the impact scale. So star power counts: Anthony Davis is about 0 by impact but +2.2 by team strength.</p>
 <p class="hw-n"><b>Tested 12/5:</b> for 120 team seasons (2021-22 to 2024-25), I predicted each team's net rating from the season before's player numbers, weighted by the minutes they really played, scoring each season with a model fit on the others. Typical miss: impact only 3.34 points per 100, box score only 3.25, half and half 3.04. Half and half won 3 of 4 seasons and 99.75% of 4,000 resamples.</p>
 </details></section>

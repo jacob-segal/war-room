@@ -546,6 +546,7 @@ details.gx-db-why summary{cursor:pointer;font-weight:700;font-size:13px;color:va
 .gx-legal{border-radius:12px;padding:10px 12px;font-size:13px;display:grid;gap:4px}.gx-legal.ok{background:var(--good-bg)}.gx-legal.ok b{color:var(--good)}.gx-legal.bad{background:var(--bad-bg)}.gx-legal.bad b{color:var(--bad)}
 .gx-legal span{color:var(--muted);font-size:12.5px}.gx-legal ul,.gx-bad{margin:4px 0 0;padding-left:18px;font-size:12.5px}.gx-legal li.bad,.gx-bad li{color:var(--bad)}.gx-legal li.warn{color:var(--warn)}
 .gx-ans{border:1px solid var(--l2);border-radius:12px;padding:12px}.gx-ans.me{opacity:.92}
+.gx-winrow{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin-top:10px;padding-top:10px;border-top:1px solid var(--l2);font:700 13.5px var(--sans)}.gx-winrow b{margin-left:auto}.gx-winrow small{flex-basis:100%;font:400 12px var(--sans);color:var(--muted)}
 .gx-meter{display:grid;gap:6px}.gx-mtop{display:flex;justify-content:space-between;align-items:baseline;font:700 13.5px var(--sans)}
 .gx-mtop b{font:900 15px var(--sans)}.gx-mtop b.yes{color:var(--good)}.gx-mtop b.close{color:var(--warn)}.gx-mtop b.no{color:var(--bad)}
 .gx-mbar{position:relative;display:flex;height:12px;border-radius:999px;overflow:visible;background:rgba(255,255,255,.05)}
@@ -705,6 +706,18 @@ function whyLines(r, t) {
   return L.sort((a, b) => Math.abs(b.v) - Math.abs(a.v));
 }
 const zoneOf = v => v >= 0 ? 'yes' : v >= -E.CLOSE ? 'close' : 'no';
+// 12/21 (Chris Bubernak couldn't tell what wins games): every trade shows its win change, from the same formula the sim plays games with
+const gamesLeft = t => Math.max(0, 82 - D.teams[t].w - D.teams[t].l);
+const winsOf = (r, t) => r.dNet * D.wpp * gamesLeft(t);
+const winTxt = v => Math.abs(v) < .05 ? 'no change in wins' : `${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(1)} win${Math.abs(v).toFixed(1) === '1.0' ? '' : 's'}`;
+const winShort = r => DAILY ? '' : ` · ${winTxt(winsOf(r, G.team))}`;
+const WINNOTE = `<details class="gx-whyd gx-wwin"><summary>🏀 What wins games?</summary><ul class="gx-notes2">
+<li><b>Talent times minutes.</b> Your ten best players split the 240 minutes: 34 for the best, 8 for the 10th.</li>
+<li><b>Upgrades at the top count most.</b> Make your best player 4 overall better and you win about 2 more games a season. Your 10th man? About half a win.</li>
+<li><b>Stars or balance?</b> Whichever adds more talent to your top five. Turn two good starters into one star and a deep bench player, and you usually lose games.</li>
+<li><b>Overall isn't everything.</b> Impact counts too, so two players with the same overall can move your wins differently.</li>
+<li><b>Fit and positions don't change wins here.</b> Use them to judge a deal, not to predict the standings.</li></ul></details>`;
+const winRow = r => { if (DAILY) return ''; const v = winsOf(r, G.team), n = gamesLeft(G.team); return `<div class="gx-winrow"><span>Wins this season</span><b class="${v >= .05 ? 'pos' : v <= -.05 ? 'neg' : ''}">${Math.abs(v) < .05 ? 'No change' : winTxt(v)}</b><small>expected over your last ${n} games</small></div>` };
 function meter(v, label, mine) {   // where a team sits between "no way" and "yes", by its own goal
   const pos = Math.max(0, Math.min(1, (v + 1.2) / 1.7)), z = zoneOf(v), c = chance(v);
   return `<div class="gx-meter"><div class="gx-mtop"><span>${label}</span><b class="${z}">${mine ? dealWord(v)[0].toUpperCase() + dealWord(v).slice(1) : `${c > .99 ? '99' : c < .01 ? '<1' : Math.round(c * 100)}% yes chance`}</b></div>
@@ -726,7 +739,7 @@ function deepHtml(r, t) {
     return `<b>${verb} ${esc(p.name)}</b>` + sub([`Role: ${role(p)} (${p.mpg ? p.mpg.toFixed(0) : 0} min a night)`, sk.good.length && `Good at: ${sk.good.slice(0, 3).map(skl).join(', ')}`, sk.bad.length && `Weak at: ${sk.bad.slice(0, 2).map(skl).join(', ')}`, p.box && p.box.ts && `Shooting: ${Math.round(p.box.ts * 100)}% TS, ${tsW(p.box.ts)} (league ≈ 57%)`, `Impact: ${pts(p.imp)} per 100 possessions`]) };
   s.outP.forEach(p => B.push(desc(p, me ? 'Out:' : 'Out:')));
   s.inP.forEach(p => B.push(desc(p, 'In:')));
-  if (s.inP.length || s.outP.length) B.push(`<b>Net: ${pts(r.dNet)} per 100 for ${me ? 'you' : 'them'}</b>` + sub(['Weighted by the minutes each player would play', '1 point per 100 ≈ 2 to 3 wins over a season']));
+  if (s.inP.length || s.outP.length) B.push(`<b>Net: ${pts(r.dNet)} per 100 for ${me ? 'you' : 'them'}</b>` + sub(['Weighted by the minutes each player would play', '1 point per 100 ≈ 2 wins over a season']));
   else B.push('No players move: the team on the floor stays the same.');
   B.push('<b>What is impact?</b>' + sub(['Plus/minus, adjusted for teammates and opponents (RAPM)', 'Catches defense, spacing and screens that box scores miss', 'Front offices trust it more than points per game']));
 
@@ -938,7 +951,7 @@ function counterOn(o, j, drop) {   // o: an offer (inbox or the call you answere
 function callHtml(o) {
   const opts = o._opts = o._opts || counterOpts(o), me = G.team; let res; try { res = E.evaluate(o.st) } catch (e) { return '' }
   return `<div class="gx-reply close gx-call"><div class="gx-callh">📞 <b>${esc(NM[o.from])} GM:</b> "We want ${esc(o.player)}. Here's our offer."</div>
-${o.reply ? `<p class="gx-gmsay">💬 ${esc(o.reply)}</p>` : ''}${meter(res[me].gain.total, 'Good for you?', true)}
+${o.reply ? `<p class="gx-gmsay">💬 ${esc(o.reply)}</p>` : ''}${meter(res[me].gain.total, 'Good for you?', true)}${winRow(res[me])}
 <div class="gx-row"><button class="gx-btn pri" type="button" data-act="ca">✅ Accept as is</button><button class="gx-btn ghost" type="button" data-act="cdec">Decline</button></div>
 <div class="gx-cpanel"><b>↩️ Counter: ask for one more thing</b>${opts.length ? opts.map((c, j) => `<button class="gx-btn" type="button" data-act="cc" data-j="${j}">+ ${esc(c.label)} <small>${TIERW[tierOf(c.r[o.from])]}</small></button>`).join('') : '<p class="gx-sub">Nothing more they could add that keeps it legal.</p>'}<button class="gx-btn gx-own" type="button" data-act="ownc">✏️ Make your own counter</button><small class="gx-sub">${patBar(o.from)} · insulting asks end the call</small></div></div>`;
 }
@@ -1188,7 +1201,7 @@ async function findAway(name) {
   found.sort((x, y) => y.r[me].gain.total - x.r[me].gain.total).splice(5);
   window.__shop = found;
   finderOut = found.length ? `<div class="gx-offers">${found.map((o, i) => { const s = o.r[me].s, get = s.inP.map(x => `${x.name} (${ov(x)})`).concat(s.pkIn.map(e => shortPick(e.label))).join(' + ');
-    return `<div class="gx-offer"><span class="gx-logo sm">${o.b}</span><span><b>${esc(get)}</b><small>from ${esc(NM[o.b])} · ${dealWord(o.r[me].gain.total)} for you</small></span><button class="gx-btn" type="button" data-act="shopload" data-i="${i}">Put on the table</button></div>` }).join('')}</div>` : `<div class="gx-none"><b>No trades found</b><p class="gx-sub">Nobody has an offer for ${esc(p.name)} that works for both sides right now.</p></div>`;
+    return `<div class="gx-offer"><span class="gx-logo sm">${o.b}</span><span><b>${esc(get)}</b><small>from ${esc(NM[o.b])} · ${dealWord(o.r[me].gain.total)} for you${winShort(o.r[me])}</small></span><button class="gx-btn" type="button" data-act="shopload" data-i="${i}">Put on the table</button></div>` }).join('')}</div>` : `<div class="gx-none"><b>No trades found</b><p class="gx-sub">Nobody has an offer for ${esc(p.name)} that works for both sides right now.</p></div>`;
   render(true);
 }
 async function shopHim(name) {
@@ -1205,7 +1218,7 @@ async function shopHim(name) {
     if (found.length >= 3) break;
   }
   shopOut = found.length ? `<div class="gx-offers">${found.map((o, i) => { const s = o.r[me].s, get = s.inP.map(x => `${x.name} (${ov(x)})`).concat(s.pkIn.map(e => shortPick(e.label))).join(' + ') || 'cap relief';
-    return `<div class="gx-offer"><span class="gx-logo sm">${o.b}</span><span><b>${esc(get)}</b><small>${dealWord(o.r[me].gain.total)} for you${DAILY ? ` (${vm(o.r[me].gain.total)})` : ''} · payroll ${sm(o.r[me].after - D.teams[me].pay)} · ${o.b} would say yes</small></span><button class="gx-btn" type="button" data-act="shopload" data-i="${i}">Put on the table</button></div>` }).join('')}</div>` : `<p class="gx-sub">Nobody has a legal offer that works for them right now.</p>`;
+    return `<div class="gx-offer"><span class="gx-logo sm">${o.b}</span><span><b>${esc(get)}</b><small>${dealWord(o.r[me].gain.total)} for you${DAILY ? ` (${vm(o.r[me].gain.total)})` : ''}${winShort(o.r[me])} · payroll ${sm(o.r[me].after - D.teams[me].pay)} · ${o.b} would say yes</small></span><button class="gx-btn" type="button" data-act="shopload" data-i="${i}">Put on the table</button></div>` }).join('')}</div>` : `<p class="gx-sub">Nobody has a legal offer that works for them right now.</p>`;
   window.__shop = found; render(true);
 }
 
@@ -1267,7 +1280,7 @@ function fixIdeas(res) {
   const why = [];
   if (!legal) why.push('<b>Not legal yet:</b> the cap rules block it (see the red lines above)');
   if (told) others.forEach(t => { if (res[t].gain.total < 0) why.push(`<b>${t} wants more:</b> ${worthWords(res[t].gain.total)}`) });
-  return `<div class="gx-fix"><h5>🔧 How to make it work</h5><ul class="gx-why">${why.map(x => `<li>${x}</li>`).join('')}</ul>${top.length ? `<div class="gx-fixl">${top.map((f, i) => `<div class="gx-fixi"><span><b>${esc(f.label)}</b><small>${f.lg ? '✓ legal' : '✕ still not legal'}${told ? ' · ' + others.map(t => `${t} ${TIERW[tierOf(f.r[t])]}`).join(' · ') : ''} · ${dealWord(f.mine)} for you</small></span><button class="gx-btn" type="button" data-act="fix" data-i="${i}">Try it</button></div>`).join('')}</div>` : '<p class="gx-sub">No single change fixes it. Try a bigger piece, or a different player.</p>'}</div>`;
+  return `<div class="gx-fix"><h5>🔧 How to make it work</h5><ul class="gx-why">${why.map(x => `<li>${x}</li>`).join('')}</ul>${top.length ? `<div class="gx-fixl">${top.map((f, i) => `<div class="gx-fixi"><span><b>${esc(f.label)}</b><small>${f.lg ? '✓ legal' : '✕ still not legal'}${told ? ' · ' + others.map(t => `${t} ${TIERW[tierOf(f.r[t])]}`).join(' · ') : ''} · ${dealWord(f.mine)} for you${winShort(f.r[me])}</small></span><button class="gx-btn" type="button" data-act="fix" data-i="${i}">Try it</button></div>`).join('')}</div>` : '<p class="gx-sub">No single change fixes it. Try a bigger piece, or a different player.</p>'}</div>`;
 }
 // "Find deals with a team": packages for the players on their roster that fit you best
 function findTeamDeals(t) {
@@ -1283,7 +1296,7 @@ function teamDealsHtml(t) {
   if (!teamDeals.list.length) return `<p class="gx-sub">No legal deal gets ${t} to a yes without your firsts. Try building one by hand.</p>`;
   const me = G.team;
   return `<div class="gx-offers">${teamDeals.list.map((d, i) => { const s = d.r[me].s; const send = s.outP.map(p => `${p.name} (${ov(p)})`).concat(s.pkOut.map(e => shortPick(e.label))).join(' + ') || 'nothing (into your trade exception)';
-    return `<div class="gx-offer">${badge(d.p)}<span><b>Get ${esc(d.p.name)} for ${esc(send)}</b>${needTags(d.p)}<small>${t} would say yes · ${dealWord(d.r[me].gain.total)} for you · fit ${Math.round(fitOf(d.p, me) * 100)}</small></span><button class="gx-btn" type="button" data-act="tdload" data-i="${i}">Put on the table</button></div>` }).join('')}</div>`;
+    return `<div class="gx-offer">${badge(d.p)}<span><b>Get ${esc(d.p.name)} for ${esc(send)}</b>${needTags(d.p)}<small>${t} would say yes · ${dealWord(d.r[me].gain.total)} for you${winShort(d.r[me])} · fit ${Math.round(fitOf(d.p, me) * 100)}</small></span><button class="gx-btn" type="button" data-act="tdload" data-i="${i}">Put on the table</button></div>` }).join('')}</div>`;
 }
 function tradeBoard() {
   desk.date = G.date;
@@ -1311,7 +1324,7 @@ ${tpes.length ? `<label class="gx-sub">Take a player into a trade exception <sel
 <div class="gx-tgets">${desk.teams.map(t => `<div class="gx-recv" style="--tc:${tLift(t)}"><h4>${t === me ? 'You get' : `${t} gets`}</h4>${trayItems(res, t)}</div>`).join('')}</div>
 ${any ? `<div class="gx-row gx-tact"><button class="gx-btn pri big" type="button" data-act="propose"${legal ? '' : ' disabled'}>${legal ? 'Propose trade' : 'Not legal yet'}</button><button class="gx-btn ghost" type="button" data-act="clear">Clear</button><span class="gx-legal-chip ${legal ? 'ok' : 'bad'}">${legal ? '✓ legal' : '✕ cap rules'}</span></div>` : '<p class="gx-sub gx-empty">Tap players and picks on either side to build a deal.</p>'}
 <div id="gm-answer">${G.answer || ''}${G.answer && !/gx-hang/.test(G.answer) ? `<div class="gx-patrow">${desk.teams.filter(t => t !== G.team).map(t => `${esc(nick(t))} ${patBar(t)}`).join(' · ')}</div>` : ''}</div>
-${any ? `<div class="gx-ans me">${meter(res[me].gain.total, 'Good for you?', true)}<details class="gx-whyd"><summary>Why</summary>${reasonHtml(res[me], me)}</details></div>
+${any ? `<div class="gx-ans me">${meter(res[me].gain.total, 'Good for you?', true)}${winRow(res[me])}<details class="gx-whyd"><summary>Why</summary>${reasonHtml(res[me], me)}</details>${WINNOTE}</div>
 ${!legal || told ? fixIdeas(res) : ''}
 <details class="gx-checks"${legal ? '' : ' open'}><summary>⚖️ Cap check: ${legal ? 'legal' : `${bad.filter(([, x]) => x.kind === 'bad').length} problem${bad.filter(([, x]) => x.kind === 'bad').length === 1 ? '' : 's'}`}</summary><div class="gx-bals">${desk.teams.map(balance).join('')}<small>Green = most salary each team can take back</small></div><div class="gx-legal ${legal ? 'ok' : 'bad'}"><span>${desk.teams.map(t => `${t}: ${sal(t)}`).join(' · ')}</span>${bad.length ? `<ul>${bad.map(([t, x]) => `<li class="${x.kind}">${t ? t + ': ' : ''}${tiT(x.txt)}</li>`).join('')}</ul>` : ''}</div></details>` : ''}
 ${more}</div>`;
@@ -1381,7 +1394,7 @@ function dealBox(st, res, how) {
   const why = t => { const R = res[t], L = whyLines(R, t).slice(0, 4); return `<div class="gx-db-why"><h5>Why ${esc(NM[t])} said yes <span class="gx-tag ${R.gain.stance}">${{ Buy: 'win now', Hold: 'stay flexible', Sell: 'build for later' }[R.gain.stance] || ''}</span></h5>
 <ul>${L.map(x => `<li><span class="${x.v >= 0 ? 'pos' : 'neg'}">${x.v >= 0 ? '▲' : '▼'} ${x.k}</span> ${esc(x.t)}</li>`).join('') || '<li>It fit what they wanted.</li>'}</ul>
 ${meter(R.gain.total, `How ${esc(nick(t))} saw it`)}<div class="gx-db-full">${reasonHtml(R, t)}</div>
-<p class="gx-sub">By their own goals they come out ${vm(R.gain.total)} (${dealWord(R.gain.total)} for them). On paper they get ${f1(R.dNet)} per 100.</p></div>` };
+<p class="gx-sub">By their own goals they come out ${vm(R.gain.total)} (${dealWord(R.gain.total)} for them). On paper they get ${f1(R.dNet)} per 100${DAILY ? '' : ` (${winTxt(winsOf(R, t))} the rest of the way)`}.</p></div>` };
   const cashNet = r.cash || 0, cost = r.after - r.before + r.taxA - r.taxB - cashNet;
   const money = `<div class="gx-kv"><span>Payroll</span><b>${m1(r.before)} → ${m1(r.after)}</b><span>Status</span><b>${E.status(r.before, r.xa)} → ${stI(r.after, r.xa)}</b><span>Luxury tax bill${ti('tax')}</span><b>${m1(r.taxB)} → ${m1(r.taxA)}</b>${cashNet ? `<span>Cash</span><b>${cashNet > 0 ? 'you get ' : 'you send '}${m1(Math.abs(cashNet))}</b>` : ''}<span>This season's cost</span><b class="${cost > .05 ? 'neg' : cost < -.05 ? 'pos' : ''}">${cost > .05 ? 'you spend ' + m1(cost) : cost < -.05 ? 'you save ' + m1(-cost) : 'about even'}</b><span>Roster</span><b>${D.teams[me].roster} of 15</b></div>
 <ul class="gx-notes2"><li>Salary in ${m1(r.s.inP.reduce((a, p) => a + p.sal, 0))}, salary out ${m1(r.s.outP.reduce((a, p) => a + p.sal, 0))}. ${r.after + (r.xa || 0) > D.a1 ? 'Over the 1st apron, you can only take back as much salary as you send.' : r.after > D.tax ? 'Over the tax, every $1 over costs $1 or more.' : 'Under the tax, so no tax bill from this.'}</li>${r.after + (r.xa || 0) > D.a2 ? '<li>⛔ Over the 2nd apron: no combining salaries or sending cash in later trades.</li>' : ''}${r.cut && r.cut.length ? `<li>✂️ Over 15 now: you'll need to waive ${r.cut.map(c => esc(c.name)).join(', ')} or another player.</li>` : ''}</ul>`;
@@ -1391,7 +1404,7 @@ ${meter(R.gain.total, `How ${esc(nick(t))} saw it`)}<div class="gx-db-full">${re
 <div class="gx-db-sides">${st.teams.map(t => `<div><h5><span class="gx-logo sm">${t}</span> ${t === me ? 'You get' : esc(NM[t]) + ' gets'}</h5><ul class="gx-db-list">${gets(t)}</ul></div>`).join('')}</div>
 ${rulesHtml(tradeRules(r, st))}
 ${others.map(why).join('')}
-<div class="gx-db-why"><h5>For you</h5><p>${dealWord(r.gain.total)[0].toUpperCase() + dealWord(r.gain.total).slice(1)} by your goals (${vm(r.gain.total)}). On paper you get ${f1(r.dNet)} per 100${Math.abs(r.dNet) >= .3 ? `, about ${Math.abs(r.dNet * 82 * D.wpp * ((D.left_frac ?? .6))).toFixed(1)} ${r.dNet > 0 ? 'more' : 'fewer'} wins the rest of the way` : ''}. Your grade still waits for the deadline.</p></div>
+<div class="gx-db-why"><h5>For you</h5><p>${dealWord(r.gain.total)[0].toUpperCase() + dealWord(r.gain.total).slice(1)} by your goals (${vm(r.gain.total)}). On paper you get ${f1(r.dNet)} per 100${!DAILY && Math.abs(winsOf(r, me)) >= .05 ? `, about ${Math.abs(winsOf(r, me)).toFixed(1)} ${r.dNet > 0 ? 'more' : 'fewer'} wins the rest of the way` : ''}. Your grade still waits for the deadline.</p></div>
 ${SIMPLE ? `<details class="gx-db-why"><summary>Cap details</summary>${money}</details>` : `<div class="gx-db-why"><h5>How the money works</h5>${money}</div>`}</div>`;
   o.className = 'on';
 }
@@ -2604,7 +2617,7 @@ function findPackages() {
     if (!ds.length) { out.innerHTML = `<div class="gx-none"><b>No trades found</b></div><p class="gx-sub">No legal package gets ${tgt.team} to a yes${firsts ? '' : ' without your firsts (try allowing them)'}. ${tgt.elig && tgt.elig > G.date ? `He can't be traded until ${fmtD(tgt.elig)}. ` : ''}You can still build one by hand: pick ${esc(NM[tgt.team])} below.</p>`; return }
     window.__pk = ds;
     out.innerHTML = '<div class="gx-offers">' + ds.map((d, i) => { const s = d.r[me].s; const send = s.outP.map(p => `${p.name} (${ov(p)})`).concat(s.pkOut.map(e => shortPick(e.label))).join(' + ') || 'nothing (into your trade exception)';
-      return `<div class="gx-offer"><span class="gx-logo sm">${tgt.team}</span><span><b>You send ${esc(send)}</b><small>${tgt.team} would say yes · ${dealWord(d.r[me].gain.total)} for you</small></span><button class="gx-btn" type="button" data-pk="${i}">Put on the table</button></div>` }).join('') + '</div>';
+      return `<div class="gx-offer"><span class="gx-logo sm">${tgt.team}</span><span><b>You send ${esc(send)}</b><small>${tgt.team} would say yes · ${dealWord(d.r[me].gain.total)} for you${winShort(d.r[me])}</small></span><button class="gx-btn" type="button" data-pk="${i}">Put on the table</button></div>` }).join('') + '</div>';
     out.querySelectorAll('[data-pk]').forEach(b => b.onclick = () => { desk = Object.assign(blankSt(me, tgt.team), E.clone(window.__pk[+b.dataset.pk].st)); desk.cashTo = desk.cashTo || {}; G.answer = ''; render(); window.scrollTo(0, 0) });
   }, 20);
 }
