@@ -140,6 +140,7 @@ function gainOf(t, r) {
     ['Money (tax saved + cash)', g.money * mon / FIRST_M, sm(mon)]];
   // plan clash (game rule from Jacob 12/4, NOT backtested: real rebuilders take older players about as often as anyone, usually with picks).
   // A rebuilder swapping its young main piece (25 or under) for a 30+ main piece with no picks coming back says yes about 1 time in 10
+  if (r.opin) parts.push(['Their read on the players', r.opin, `${fu(r.opin)} of a 1st`]);   // 12/21: this team rates someone higher or lower than you do (GM mode sets TE.opinion)
   const big = a => a.length ? [...a].sort((x, y) => y.sal - x.sal)[0] : null, bi = big(r.s.inP), bo = big(r.s.outP);
   let tot = parts.reduce((a, x) => a + x[1], 0);
   if (T.stance === 'Sell' && bi && bo && (bi.age || 27) >= 30 && (bo.age || 27) <= 25.5 && r.pkv <= 0.1 && tot > -0.3) { parts.push(['Plan clash', -0.3 - tot, 'young for old']); tot = -0.3 }
@@ -257,10 +258,11 @@ function evaluate(st) {
     if (T.roster - s.outP.length + s.inP.length > Math.max(15, T.ros_max || 15)) { const n = T.roster - s.outP.length + s.inP.length - Math.max(15, T.ros_max || 15);
       [...mine.filter(p => !outN.has(p.name)), ...s.inP].sort((a, b) => (a.value ?? 0) - (b.value ?? 0)).slice(0, n).forEach(p => { const pay = p.sal * ((D.left_frac ?? .5) + Math.max(0, (p.years || 1) - 1)); cut.push({ name: p.name, cost: Math.max(0, eff(p, rA) + pay) }) }) }
     const sur2 = sur - cut.reduce((a, c) => a + c.cost, 0);
+    const opF = window.TE && window.TE.opinion, opin = opF ? Math.max(-.35, Math.min(.35, s.inP.reduce((a, p) => a + opF(t, p, st), 0) - s.outP.reduce((a, p) => a + opF(t, p, st), 0))) : 0;
     const pkv = s.pkIn.reduce((a, e) => a + e.v, 0) - s.pkOut.reduce((a, e) => a + e.v, 0);
     const nxt = s.inP.reduce((a, p) => a + p.next, 0) - s.outP.reduce((a, p) => a + p.next, 0);
     const w = [3, 2, 1], nd = T.needs; const fit = s.inP.map(p => { let a = 0, b = 0; nd.forEach((n, i) => { if (p.skills[n.need] != null) { a += w[i] * p.skills[n.need]; b += w[i] } }); return b ? a / b : null });
-    res[t] = { s, before, after, xa, beforeA: before + xa, afterA, R, legal: !R.some(r => r.kind === 'bad'), taxB: tax(before - D.tax, repOf(t, st)), taxA: tax(after - D.tax, repOf(t, st)), dNet, sur: sur2, pkv, nxt, fit, cut, yes: yesParts(t, s), cash: s.cashIn - s.cashOut - s.kickPaid, ros, bench };
+    res[t] = { s, before, after, xa, beforeA: before + xa, afterA, R, legal: !R.some(r => r.kind === 'bad'), taxB: tax(before - D.tax, repOf(t, st)), taxA: tax(after - D.tax, repOf(t, st)), dNet, sur: sur2, opin, pkv, nxt, fit, cut, yes: yesParts(t, s), cash: s.cashIn - s.cashOut - s.kickPaid, ros, bench };
     res[t].gain = gainOf(t, res[t]);
   });
   return res;
