@@ -924,7 +924,7 @@ function counterOn(o, j, drop) {   // o: an offer (inbox or the call you answere
   const me = G.team, b = o.from, opts = o._opts || counterOpts(o), c = opts[j], call = o === G.callO; if (!c) return;
   o.rounds = (o.rounds || 0) + 1;
   const tier = tierOf(c.r[b]);
-  const yes = tier !== 'insult' && rngf(hashStr(G.seed + G.date + b + c.label))() < chance(c.r[b].gain.total);
+  const yes = tier !== 'insult' && mindOf(b, c.r[b].s) < chance(c.r[b].gain.total);
   if (yes) { drop(); if (call) { G.callO = null; G.answer = '' } commitTrade(c.st, `Countered ${b}'s offer (asked for ${c.label}) and they said yes.`); unlockCard('first'); toast(`🤝 ${nick(b)} said yes to ${c.label}. Deal done.`, 'good'); return }
   if (usePat(b, tier)) { drop(); if (call) { G.callO = null; desk = null; G.answer = hangHtml(b, tier === 'insult') } save(); toast(tier === 'insult' ? `📵 ${nick(b)} hung up: "That's insulting." Offer gone.` : `📵 ${nick(b)} hung up. Out of patience this week.`, 'bad'); render(true); return }
   const mid = opts.filter(x => x !== c && E.okFor(x.r, b) && x.r[me].gain.total > E.evaluate(o.st)[me].gain.total).sort((x, y) => y.r[me].gain.total - x.r[me].gain.total)[0];
@@ -1339,20 +1339,23 @@ function usePat(t, tier) {   // returns true if they hang up
 }
 const patBar = t => { const left = Math.max(0, PAT - patOf(t).used); return `<span class="gx-pat" title="How many more lowball offers they'll take this week">😤 Patience ${'●'.repeat(Math.ceil(left))}${'○'.repeat(PAT - Math.ceil(left))}</span>` };
 const hangHtml = (t, insult) => `<div class="gx-reply no gx-hang"><b>📵 ${esc(NM[t])} hung up.</b><p>${insult ? '"That\'s insulting. We\'re done here."' : '"We\'ve heard enough offers this week."'}</p><ul class="gx-notes2"><li>They won't take your calls until next week</li><li>${insult ? 'Offers way under value end talks on the spot' : 'Lowball offers use up patience. Close ones barely do'}</li></ul></div>`;
+// 12/21: a team makes up its mind once per main swap (its biggest player in, biggest player out). Asking again tomorrow or adding junk
+// doesn't get a new roll; only a better offer moves the yes chance past where they stand
+const topOf = a => a.length ? a.reduce((x, y) => y.sal > x.sal ? y : x).name : '';
+const mindOf = (t, s) => rngf(hashStr([G.seed, t, topOf(s.inP) || s.pkIn.map(e => e.k).sort().join(), topOf(s.outP) || s.pkOut.map(e => e.k).sort().join()].join('|')))();
 function offer(st) {
   if (dGuard()) return;
   const me = G.team, res = E.evaluate(st), others = st.teams.filter(t => t !== me);
-  const dk = JSON.stringify([Object.keys(st.sel).sort(), st.prot, st.swap, st.cash, st.tpe, st.dest, G.date]);
   const mad = others.filter(madAt); if (mad.length) { G.answer = mad.map(t => hangHtml(t, false).replace('hung up.', 'isn\'t taking your calls.')).join(''); render(true); return }
   const pc = window.__counter; if (pc && pc.st && selKey(pc.st) === selKey(st) && pc.st.teams.join() === st.teams.join()) { window.__counter = null; G.answer = ''; commitTrade(st, `${others.join(' and ')} countered and you made their deal.`); toast(`Deal done: ${describeTrade(st, res)}`, 'good'); return }   // 12/6 Jacob: building their counter yourself must get the same yes
   if (st.theirs && st.theirs === Object.keys(st.sel).sort().join('|')) { G.answer = ''; commitTrade(st, `Accepted ${others.join(' and ')}'s offer.`); toast(`Deal done: ${describeTrade(st, res)}`, 'good'); return }   // their own offer, as is
   const blk = userBlock(st, res); if (blk) { G.answer = blk; render(true); return }   // 12/4 "make it harder": the same realism rules AI deals follow
-  const no = others.filter(t => rngf(hashStr(G.seed + t + dk))() >= chance(res[t].gain.total));   // same deal, same day: same answer
+  const no = others.filter(t => mindOf(t, res[t].s) >= chance(res[t].gain.total));   // same swap, same answer until you improve it
   const hung = no.filter(t => usePat(t, tierOf(res[t])));
   if (hung.length) { G.answer = hung.map(t => hangHtml(t, tierOf(res[t]) === 'insult')).join(''); save(); render(true); return }
   if (!no.length) { G.answer = ''; commitTrade(st, `${others.join(' and ')} said yes.`); toast(`Deal done: ${describeTrade(st, res)}`, 'good'); return }
   const far = no.filter(t => res[t].gain.total < -E.CLOSE);
-  if (!far.length && no.every(t => E.okFor(res, t))) { G.answer = `<div class="gx-reply close"><b>${no.map(t => esc(NM[t])).join(' and ')}: "We like it, but we're passing for now."</b><p class="gx-sub">It was a fair deal for them (${no.map(t => `${Math.round(chance(res[t].gain.total) * 100)}% yes chance`).join(', ')}), and this time they said no. Sweeten it a little${DAILY ? '' : ', or try again after you advance a week'}.</p></div>`; render(true); return }
+  if (!far.length && no.every(t => E.okFor(res, t))) { G.answer = `<div class="gx-reply close"><b>${no.map(t => esc(NM[t])).join(' and ')}: "We like it, but we're passing for now."</b><p class="gx-sub">It was a fair deal for them (${no.map(t => `${Math.round(chance(res[t].gain.total) * 100)}% yes chance`).join(', ')}), and this time they said no. Sweeten it a little. Asking again won\'t change their mind.</p></div>`; render(true); return }
   if (!far.length) {
     const c = counter(st);
     if (c) { window.__counter = c; G.answer = `<div class="gx-reply close"><b>${no.join(' and ')} counter${no.length > 1 ? '' : 's'}:</b> "${esc(c.add)} and we have a deal."<p class="gx-sub">With it: ${others.map(t => `${t} ${vm(c.r[t].gain.total)}`).join(', ')}, you ${vm(c.r[me].gain.total)} by your goal.</p><div class="gx-row"><button class="gx-btn pri" type="button" data-act="acc">Accept the counter</button><button class="gx-btn ghost" type="button" data-act="dec">Keep working</button></div></div>`; render(true); return }

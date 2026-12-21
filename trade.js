@@ -127,6 +127,7 @@ function yesParts(t, side) {
 const FIRST_M = 20;                                   // $20M of contract value or money = one average first
 const GW = { Buy: { title: .2, top6: .03, sur: .5, pick: .7, money: .5 }, Hold: { title: .2, top6: .03, sur: 1, pick: 1, money: .5 }, Sell: { title: 0, top6: 0, sur: 1, pick: 1.25, money: .5 } };
 const DEPTH_K = 10, DEPTH_LAM = 0.4;                // rotation size, and how much a bench bargain's surplus counts
+const SIM_MAX = 0.5;                                  // similar players: only a deal within half a first of even is a real toss up
 const CLOSE = 0.25;                                   // within a quarter of a first: a 2nd or two closes it
 function gainOf(t, r) {
   const T = D.teams[t], g = GW[T.stance] || GW.Hold, k = r.dNet / 2;
@@ -154,8 +155,10 @@ function gainOf(t, r) {
   if (bi && bo && Math.abs(ovOf(bi) - ovOf(bo)) <= 3 && bi.sal / Math.max(bo.sal, .5) >= .7 && bi.sal / Math.max(bo.sal, .5) <= 1.43 && !prosVet) {
     // 12/10 Jacob (George for Zion: New Orleans went from -0.30 to -1.96 when it GOT a 1st): the lift used to need a deal with no picks, so a pick switched it off.
     // Picks coming in never turn it off; picks going out come off the floor, so sending one still costs you
-    const floor = -0.3 + Math.min(0, g.pick * r.pkv);
-    if (tot < floor) { parts.push(['Similar players', floor - tot, `close call · ${fu(tot)} without this`]); lift = floor - tot; tot = floor } }
+    // 12/21 (Chris Bubernak dumped long deals on rebuilders): the lift had no limit, so a deal 3 firsts short still got a 10% yes.
+    // Now it only helps a deal that is already within SIM_MAX of even (before picks going out)
+    const pkO = Math.min(0, g.pick * r.pkv), floor = -0.3 + pkO;
+    if (tot < floor && tot >= -SIM_MAX + pkO) { parts.push(['Similar players', floor - tot, `close call · ${fu(tot)} without this`]); lift = floor - tot; tot = floor } }
   // core players (12/5 Jacob: no more "not available"; you have to overpay). GM mode sets TE.coreCost: the extra, in firsts, a team wants
   // before it moves one of its cornerstones in a deal with you. AI to AI deals still never move them
   const cp = window.TE && window.TE.corePlayers ? window.TE.corePlayers(t, r.s.outP) : [], cf = cp.length ? window.TE.coreCost(t, r.s.outP) : 0, cprem = cp.reduce((a, p) => a + window.TE.corePrem(p), 0);
