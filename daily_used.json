@@ -37,5 +37,7 @@
  "key:16": "over:MIA:Andrew Wiggins:2",
  "MIA:over": 16,
  "key:17": "roster:CLE::2",
- "CLE:roster": 17
+ "CLE:roster": 17,
+ "key:18": "picks:HOU::0",
+ "HOU:picks": 18
 }
