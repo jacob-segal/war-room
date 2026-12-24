@@ -39,5 +39,7 @@
  "key:17": "roster:CLE::2",
  "CLE:roster": 17,
  "key:18": "picks:HOU::0",
- "HOU:picks": 18
+ "HOU:picks": 18,
+ "key:19": "bench:BOS:Sam Hauser:3",
+ "BOS:bench": 19
 }
