@@ -41,5 +41,7 @@
  "key:18": "picks:HOU::0",
  "HOU:picks": 18,
  "key:19": "bench:BOS:Sam Hauser:3",
- "BOS:bench": 19
+ "BOS:bench": 19,
+ "key:20": "cons:LAL::2",
+ "LAL:cons": 20
 }
