@@ -70,11 +70,11 @@ footer{max-width:900px;margin:56px auto 0;padding:18px 20px 40px;display:flex;fl
 <nav class="wr-nav" aria-label="Pages"><a href="./">Home</a><a href="daily">Daily<span class=wr-lg> challenge</span></a><a href="play">Deadline Run</a><a href="how" class=on aria-current=page>How<span class=wr-lg> it works</span></a><a href="about">About</a></nav></div></header><main class="hw">
 <section class="hw-hero"><h1>How it works</h1><p>Every number in War Room comes from a model, and every model is written out here. Where a rule was tested against real NBA history, the test and the result are listed. Where a rule is a game design choice and not a tested one, it says so.</p>
 <div class="hw-short"><h3>The short version</h3><ul>
-<li>🏀&nbsp; Take over any team on Dec 4. Your owner sets the plan: win now, stay flexible or build for later.</li>
+<li>🏀&nbsp; Take over any team as it stands today. Your owner sets the plan: win now, stay flexible or build for later.</li>
 <li>🔁&nbsp; Trade, sign, waive and set minutes. Every team answers by its own plan and says why.</li>
 <li>📅&nbsp; Sim to the Feb 11 deadline. The other 29 teams trade too, and some will call you.</li>
 <li>🎯&nbsp; Your score blends this season and the long term by your plan, plus 3 owner goals. 100 is rare.</li>
-<li>📊&nbsp; Overall's box score counts for team strength (half, with impact). Trade answers run on impact and contracts.</li>
+<li>📊&nbsp; Overall's box score counts for team strength (half, with impact). Trade answers run on talent, age and what each team is trying to do.</li>
 <li>🟢&nbsp; <b>Simple view</b> is on by default: it hides the Cap, Stats and Schedule tabs and folds the cap math away. Same game, same rules. Flip the Simple switch off for every number.</li>
 <li>ⓘ&nbsp; Tap the small <b>i</b> next to a CBA term (tax, aprons, salary matching, dead money) for a two line explainer and a link to the full guide below.</li>
 <li>📅&nbsp; Short on time? The <b>Daily challenge</b> is 3 multiple choice rounds, about a minute, and teaches one CBA rule a day.</li>
@@ -82,7 +82,7 @@ footer{max-width:900px;margin:56px auto 0;padding:18px 20px 40px;display:flex;fl
 <nav class="hw-toc" aria-label="On this page"><a href="#cba">📜&nbsp; CBA guide</a><a href="#wins">What wins</a><a href="#ovr">Overall</a><a href="#imp">Impact</a><a href="#value">Player value</a><a href="#fit">Team fit</a><a href="#trade">Trade answers</a><a href="#rules">Special rules</a><a href="#talks">Patience and calls</a><a href="#league">League trades</a><a href="#games">Games and box scores</a><a href="#rot">Rotation</a><a href="#grade">Grade and score</a><a href="#tests">Backtests</a><button type="button" class="hw-all" id="hw-all">Open all</button></nav></section>
 
 <section id="cba" class="hw-s"><details class="hw-d"><summary><h2>CBA guide</h2></summary>
-<p>Every rule of the NBA's collective bargaining agreement that can come up between Dec 4 and the Feb 11 deadline is in the game. Run into one and you earn its card. 2026-27 numbers.</p>
+<p>Every rule of the NBA's collective bargaining agreement that can come up before the Feb 11 deadline is in the game. Run into one and you earn its card. 2026-27 numbers.</p>
 <h3>💵 The money lines</h3>
 <ul class="hw-cba">
 <li><b>Salary cap: $165.0M.</b> Under it, you can sign or trade for players with cap room.</li>
@@ -134,17 +134,18 @@ footer{max-width:900px;margin:56px auto 0;padding:18px 20px 40px;display:flex;fl
 </details></section>
 
 <section id="ovr" class="hw-s"><details class="hw-d"><summary><h2>Overall rating</h2></summary>
-<p>The overall is a 0 to 99 number for how good a player is, built from Basketball Reference box scores. It's for display and sorting, and its box score quality is half of team strength (title odds and wins, see Impact). Trade answers don't use it (they use impact and contracts, below).</p>
-<div class="hw-f">quality = BPM (pulled toward −2 by 400 minutes) + 0.3 × (points per game − 10) + 0.08 × (minutes per game − 15)</div>
+<p>The overall is a 0 to 99 number for how good a player is, built from Basketball Reference box scores. It's the starting point for what a player is worth in a trade, and its box score quality is half of team strength (title odds and wins, see Impact).</p>
+<div class="hw-f">quality = BPM (pulled toward −2 by 400 minutes) + 0.2 × (points per game − 10) + 0.1 × (minutes per game − 15)</div>
 <ul>
-<li><b>Career first.</b> The baseline averages his past seasons, weighted 1, 0.6, 0.36, 0.22, 0.13, 0.08 going back, each scaled by minutes up to 2,000, and pulled toward −2 by 400 minutes. Then it's 85% that average and 15% his best full season of the last three.</li>
-<li><b>Then this season.</b> First its share by minutes: minutes ÷ (minutes + 800 + 0.4 × career minutes, capped at 6,000), so a rookie moves fast and a ten year vet barely moves. Then this season takes half of what's left, once he's played 12 games (less before that: after 1 game it's a twelfth of the half, so one game back from an injury can't sink a player). Scaling by games beat scaling by minutes in the same test. Tested 12/4: standing on Dec 3 of last season with only the games played by then, this predicted the rest of the season best (error 2.15 down to 1.87 across 322 players). It also catches role changes: a vet whose minutes collapsed drops, a young guy playing real minutes well rises.</li>
+<li><b>Career first.</b> The baseline averages his past seasons, weighted 1, 0.5, 0.25, 0.12, 0.06, 0.03 going back, each scaled by minutes up to 2,000, and pulled toward −2 by 400 minutes. Then it's 85% that average and 15% his best full season of the last three.</li>
+<li><b>Then this season.</b> First its share by minutes: minutes ÷ (minutes + 800 + 0.4 × career minutes, capped at 6,000), so a rookie moves fast and a ten year vet barely moves. Then this season takes 30% of what's left once he's played 12 games (up to 45% for players 21 and under, less for anyone with fewer games). Tested 12/26: standing on December 25 of 14 straight seasons with only what was known that day, this version beat the old one at predicting the rest of the season and the next one.</li>
 <li><b>Rookies.</b> Draft slot sets a starting point (pick 1 = 80, pick 5 = 76, pick 14 = 72, pick 30 = 69, 2nd round about 67), which still counts some in years 2 and 3.</li>
 <li><b>Age.</b> Past 31 the baseline drops 0.15 × years past 31 + 0.02 × that squared, and this season counts more, so a slow year from a 34 year old is treated as real.</li>
-<li><b>Defense.</b> Box scores barely see defense, so the ranking adds my RAPM's defense part: his points per 100 possessions saved on defense over the last 3 seasons (weighted 1, 0.6, 0.36 by possessions), pulled toward 0 by 3,000 possessions so one noisy year can't swing anyone. Good defense counts the same as a point of quality; bad defense counts a quarter as much, so a scorer isn't sunk by his defense. Herb Jones goes from 71 to 74, Rudy Gobert from 80 to 84, Trae Young from 85 to 84. This is a design choice from 12/5, not a backtested one.</li>
+<li><b>Defense.</b> Box scores barely see defense, so the ranking adds my RAPM's defense part: his points per 100 possessions saved on defense over the last 3 seasons (weighted 1, 0.6, 0.36 by possessions), pulled toward 0 by 3,000 possessions so one noisy year can't swing anyone. Good defense counts half as much as a point of quality, and bad defense an eighth, so a scorer isn't sunk by his defense. How much defense counts is a design choice.</li>
+<li><b>Lost his role.</b> A player who had 20+ minutes a night last season and clearly fewer now loses up to about 2 overall. Without this, players like that were rated a little too high (264 cases).</li>
 <li><b>Scale.</b> Everyone is ranked and mapped to a curve: 1st = 98, 10th = 92, 50th = 85, 100th = 81, 250th = 75, 450th = 69.</li>
 </ul>
-<p class="hw-n"><b>Tested 12/4:</b> should impact (RAPM) be blended into the overall? Adding it made the overall no better at predicting next season's production (it won 26% of 300 resamples), so it stays out. It would help predict next season's impact, which is why trade answers already use impact directly. This is why a player like Hugo González sits at 69 on 15 minutes a night even with a strong impact number.</p>
+<p class="hw-n"><b>Tested 12/4:</b> should impact (RAPM) be blended into the overall? Adding it made the overall no better at predicting next season's production (it won 26% of 300 resamples), so it stays out. Impact still counts in trades through how much a deal helps a team win this season. This is why a player like Hugo González sits at 69 on 15 minutes a night even with a strong impact number.</p>
 </details></section>
 
 <section id="imp" class="hw-s"><details class="hw-d"><summary><h2>Impact</h2></summary>
@@ -154,16 +155,17 @@ footer{max-width:900px;margin:56px auto 0;padding:18px 20px 40px;display:flex;fl
 <p class="hw-n"><b>Tested 12/5:</b> for 120 team seasons (2021-22 to 2024-25), I predicted each team's net rating from the season before's player numbers, weighted by the minutes they really played, scoring each season with a model fit on the others. Typical miss: impact only 3.34 points per 100, box score only 3.25, half and half 3.04. Half and half won 3 of 4 seasons and 99.75% of 4,000 resamples.</p>
 </details></section>
 
-<section id="value" class="hw-s"><details class="hw-d"><summary><h2>Player value and contracts</h2></summary>
+<section id="value" class="hw-s"><details class="hw-d"><summary><h2>What a player is worth</h2></summary>
+<p>There is no single price. The same player is worth different amounts to different teams, and that's why trades happen. Everything is measured in average 1st round picks.</p>
 <ul>
-<li><b>Worth a year.</b> Production is ranked among veterans and priced like the market pays it: what a player like him usually gets on a veteran deal. A player with under 300 possessions of NBA track record is valued near the minimum.</li>
-<li><b>Contract value</b> (surplus) = worth minus pay, for the rest of this season plus every future year. Future years age the worth: 7% a year from 30 to 33, then 15% a year after 33.</li>
-<li><b>Options.</b> A team option is only ever positive (the team declines a bad one). A player option is only ever negative (he leaves if he's underpaid).</li>
-<li><b>Depth.</b> Only a team's top 10 by value play real minutes. A bargain outside that top 10 counts 40%. Five cheap bench guys can't outvalue a starter.</li>
-<li><b>Roster limit.</b> If a trade puts a team over 15, its lowest value players get waived. The team still pays them and loses their value, and that cost is part of the trade.</li>
-<li><b>Draft floor.</b> A player 24 or under is valued at least at a share of what his draft slot is worth: this year's class 100%, then 80%, 60% and 40% for the three classes before. A recent top 10 pick never reads as a salary dump just because he hasn't produced yet.</li>
-<li><b>Older players.</b> Players 34 and up are valued by the role they have now: full value at 20 minutes a game, less below that. Their past seasons can't carry them.</li>
-<li><b>Picks.</b> Each pick is worth a share of an average first (1.00), from where the owner is projected to finish, how far out it is, and any protection. $20M of contract value or cash = one average first.</li>
+<li><b>Six seasons ahead.</b> A team looks at how good he should be this season and the next five. Players hold steady until about 25, then drop, faster every year. Tested on every player since 2011: over three years, a 20 year old gains about 4 overall, a 28 year old loses about 4 and a 33 year old loses about 9.</li>
+<li><b>Stars are worth far more.</b> Every 8 points of overall is about 4 times the price, the same slope real trades show. Since 2020, players 84 and up who are under 30 have cost close to double, so they do here too.</li>
+<li><b>When the team needs to win.</b> A contender counts this season and next the most. A rebuilder counts two to four years from now the most. Teams in between lean one way by the age of their best players.</li>
+<li><b>Contracts matter for role players, not stars.</b> A bad deal hurts a role player's value. That fades out from 82 to 88 overall, except players 31 and up, who always carry some risk. What's fair comes from 839 real free agent deals: about 7% of the cap for a 79, 13% for an 82, 20% for an 85.</li>
+<li><b>Rookies and draft picks.</b> A rookie keeps most of the value of the pick used on him. After that it fades fast, because after year one where a player was drafted says almost nothing his play doesn't.</li>
+<li><b>Depth.</b> The 2nd, 3rd and 4th player in a pile count less and less (92%, 75%, 55%). Five bench guys can't add up to a star.</li>
+<li><b>Roster limit.</b> If a trade puts a team over 15, it has to waive someone, and that counts against the deal.</li>
+<li><b>Picks.</b> Each pick is worth a share of an average 1st (1.00), from where the owner is projected to finish, how far out it is, and any protection. A 1st is worth more to a rebuilder and less to a contender. It's also worth more to a team that has few left (a game rule: real trades didn't show it clearly).</li>
 </ul>
 </details></section>
 
@@ -177,14 +179,16 @@ footer{max-width:900px;margin:56px auto 0;padding:18px 20px 40px;display:flex;fl
 </ul>
 </details></section>
 <section id="trade" class="hw-s"><details class="hw-d"><summary><h2>How a team answers a trade</h2></summary>
-<p>Each team scores a deal by its own goal. The total is its gain, in firsts:</p>
-<div class="hw-f">gain = w<sub>title</sub> × Δ title odds + w<sub>top6</sub> × Δ top 6 odds + w<sub>sur</sub> × Δ contract value ÷ 20 + w<sub>pick</sub> × Δ picks + w<sub>money</sub> × (tax saved + cash) ÷ 20</div>
-<table class="hw-t"><thead><tr><th>Goal</th><th>Title</th><th>Top 6</th><th>Contracts</th><th>Picks</th><th>Money</th></tr></thead><tbody>
-<tr><td>Contending (Buy)</td><td>0.20</td><td>0.03</td><td>0.5</td><td>0.7</td><td>0.5</td></tr>
-<tr><td>Holding</td><td>0.20</td><td>0.03</td><td>1.0</td><td>1.0</td><td>0.5</td></tr>
-<tr><td>Rebuilding (Sell)</td><td>0</td><td>0</td><td>1.0</td><td>1.25</td><td>0.5</td></tr>
+<p>Each team adds up what it gets and what it gives, by its own plan. The total is its gain, in 1sts:</p>
+<div class="hw-f">gain = players + role player contracts + picks + help this season + money + tax and apron room − anything extra it asks for</div>
+<table class="hw-t"><thead><tr><th>Team</th><th>Wants</th><th>Gives up more easily</th></tr></thead><tbody>
+<tr><td>Contending</td><td>Players who help this season and next</td><td>Picks</td></tr>
+<tr><td>Contending with a young core</td><td>A real upgrade</td><td>Picks, not its young players</td></tr>
+<tr><td>Holding</td><td>Fair value, leaning by the age of its best players</td><td>Depends on the deal</td></tr>
+<tr><td>Rebuilding</td><td>Young players and picks</td><td>Players who help now, and room for a bad contract if it comes with something</td></tr>
 </tbody></table>
-<p>Title and top 6 odds come from simulating the season with the deal's on paper change. Title odds never show below 0.1%: even a long shot has some chance. Then the gain turns into a yes chance:</p>
+<p>Saving tax money helps a deal, but it barely moves a star. Teams don't sell their best players over a tax bill.</p>
+<p>Help this season comes from simulating the season with the deal's on paper change. Title odds never show below 0.1%: even a long shot has some chance. Then the gain turns into a yes chance:</p>
 <div class="hw-f">yes chance = 1 ÷ (1 + e<sup>−(gain + 0.08) ÷ 0.1</sup>)</div>
 <p>An even deal is about 70% yes. A couple of 2nds short is about 15%. 0.3 of a first short is about 10%. You only see your own side's verdict before you propose. The other team's answer comes when you make the call.</p>
 <table class="hw-t"><thead><tr><th>Answer</th><th>When</th></tr></thead><tbody>
@@ -196,10 +200,22 @@ footer{max-width:900px;margin:56px auto 0;padding:18px 20px 40px;display:flex;fl
 <section id="rules" class="hw-s"><details class="hw-d"><summary><h2>Special rules</h2></summary>
 <ul>
 <li><b>Plan clash</b> (game rule, not backtested). A rebuilding team trading its young main piece (25 or under) for a 30+ main piece, with no picks coming back, says yes about 1 time in 10. Real rebuilders do take older players about as often as anyone (15% vs 14%), but almost always with picks attached.</li>
+<li><b>Young players.</b> A team never sells a player 24 or under for much less than a rebuilder would pay, even if it's trying to win now. A good one (76+) doesn't go for an older player who is only a little better. Teams with a young core only move prospects for a big upgrade. (Game rule: real trades didn't show this clearly.)</li>
+<li><b>Good players cost a real piece</b> (game rule). A good player (76+) doesn't leave for a much worse one plus cap relief or a pile of 2nds. It takes a 1st or a real prospect, unless his contract is a bad one.</li>
+<li><b>Contenders keep good players who are still young</b> (game rule). They don't swap a 78+ player in his mid 20s for an older one who isn't better.</li>
+<li><b>Franchise icons</b> (game rule). A star with eight or more seasons for his team takes a clear overpay. So does a top five pick in his first two seasons.</li>
+<li><b>Age has a limit</b> (game rule). Unless its core is already 28 or older, a team counts a player nearing 33 or older at about half.</li>
+<li><b>Contenders replace who they send.</b> A contender giving up one of its six best players wants someone close to as good back. When good teams made that trade midseason, 57% got a similar player (46 trades).</li>
+<li><b>No piles for a star.</b> A team giving up the clear best player in a deal (84+) wants about 30% extra when only smaller pieces come back (game rule).</li>
 <li><b>Prospect for a vet</b> (game rule, not backtested). No team trades a first round pick from the last four drafts (24 or under) for a player 31 or older unless a first round pick comes back.</li>
 <li><b>Teams disagree on players</b> (game rule, not backtested). In Deadline Run, every other team has its own read on each player, up to 0.3 of a 1st higher or lower than your numbers. About two thirds is scouting, set at random when your run starts, and a third is need: is he strong where they're weak? It never changes during your run. Look for 📈 and 📉 on the trade screen, or open a player on the Roster page to see who's highest on him. The rest of the league's trades and the daily don't use it.</li>
-<li><b>Similar players</b> (game rule, not backtested). When the main players are within 3 overall and on similar pay, a deal that is already close (within half a 1st) is never below about 10% yes. Front offices disagree about players that close. It doesn't rescue a bad contract.</li>
-<li><b>Cornerstones.</b> A team's two most valuable players, anyone 88+, and young core (24 or under, 80+) never move in league trades. You can trade for one, but his team wants an overpay on top of what he's worth to them. The overpay follows a reverse bell curve by age and overall:<ul><li>Young players with upside cost the most: up to 1.8 of a 1st at 23 and under, fading out by 26, plus 0.5 for a top 5 pick still in his first 4 years.</li><li>90+ overall stars cost a lot at any age: 0.8 of a 1st at 90, plus 0.3 per point (2.3 at 95).</li><li>Everyone else, like a 28 to 32 year old in the mid 80s, costs just 0.3 of a 1st extra.</li></ul>A player who is both young and a star adds half of the smaller part. A team also never treats its own cornerstone as overpaid, so if our contract numbers say he is, they don't count that against him. The trade answer explains all of this. Your offers also follow the other league rules: every team gets something back, at most 3 players and 4 pieces a side, no deal where you come out more than 1.2 firsts ahead, and a team that isn't selling won't take a player it doesn't need (someone not better than its top players at his spot who doesn't fix a weak spot) unless you beat its price by about half a 1st. A like for like swap always fits: if a rotation player goes out who plays within one spot of the incoming player (say a SF for a PF) and isn't more than 5 overall better, the new guy just takes his minutes.</li>
+<li><b>Similar players</b> (game rule, not backtested). When the main players are within 3 overall and on similar pay and close in age, a deal that is already close (within half a 1st) is never below about 10% yes. Front offices disagree about players that close. It doesn't rescue a bad contract.</li>
+<li><b>Years in the league.</b> A role player's room to grow depends on his age and on how long he's been in the league. Players the same age and just as good do a little worse later on for every extra season they've already had, so a 24 year old rookie can have as much ahead of him as a 22 year old in his third season. That comes from 1,918 player seasons since 2011. It fades out for good players, where it isn't clear.</li>
+     <li><b>Young for old.</b> A team won't send out a young player for just an older one who's about as good or a little better. It takes a big upgrade, a 1st or another young player. Only 22 of 106 real in season trades of a young rotation player since 2011 brought back just an older player, and they were mostly young players who hadn't worked out. So a bench player 24 to 26 with four or more seasons behind him is easier to get.</li>
+     <li><b>Recent first round picks.</b> A team won't trade a first round pick in his first three seasons for just a bench player. It takes a clearly better player, a 1st or another young player. Of 75 traded in season since 2011, only 11 brought back just a bench player, and only 2 of those were in their first two seasons.</li>
+     <li><b>Staying put.</b> When it's one player for one player and they're close in age and overall, teams would rather keep the one they have, most of all when both are young. Real teams do the same: only 6 of 785 two team trades since 2011 sent a good player 23 or under each way. Lottery rookies almost never move during their first season either (3 since 2011).</li>
+<li><b>A real piece back.</b> A good player doesn't leave for a much worse one just to save money. It takes a 1st or a real prospect, unless his contract is one nobody would want.</li>
+<li><b>Cornerstones.</b> Core players never move in league trades. You can trade for one, but his team wants an overpay. Franchise players cost the most: anyone 92+, 88+ and 31 or younger, or 80+ and 24 or younger. Their team wants 30 to 40% more than he's worth, plus one real centerpiece coming back. Other core players cost about 12% extra. Your offers also follow the other league rules: every team gets something back, at most 3 players and 4 pieces a side, no deal where you come out more than 1.2 firsts ahead, and a team that isn't selling won't take a player it doesn't need (someone not better than its top players at his spot who doesn't fix a weak spot) unless you beat its price by about half a 1st. A like for like swap always fits: if a rotation player goes out who plays within one spot of the incoming player (say a SF for a PF) and isn't more than 5 overall better, the new guy just takes his minutes.</li>
 <li><b>In trade talks.</b> Players reported as available in real trade talks (right now Anthony Davis, Zion Williamson, Trey Murphy III and Herb Jones) are never part of the core, have at least a 50% chance to be dealt by the deadline, and lead the On the block list.</li>
 </ul>
 </details></section>
@@ -260,7 +276,7 @@ footer{max-width:900px;margin:56px auto 0;padding:18px 20px 40px;display:flex;fl
 <p>Set anyone's minutes on the Roster page. Minutes get scaled to 240, nobody plays over 44.</p>
 <p><b>Suggested minutes and starters.</b> The best players start: the five who fit PG to C with the highest overalls. Suggested minutes go to the 10 best players who are playing, mostly by overall: 70% from a ladder by overall rank (34 minutes for the best, then 33, 32, 31, 30, 24, 20, 16, 12, 8) and 30% from his real minutes this season. Your games use these until you set your own.</p>
 <p><b>Positions.</b> Every player has one main position (PG, SG, SF, PF or C), the spot he has actually played most, from Basketball Reference's play by play position estimates (this season, plus last season at half weight), with a few calls made by hand. A player who spends a quarter or more of his minutes two or more spots away gets that spot too. He can start one spot up or one spot down from it: a small forward can play shooting guard or power forward, not center. A few players break the rule (LeBron can run the point). Start someone further away and the Roster page flags him as out of position.</p>
-<p><b>Hand-set overalls.</b> Overall comes from a formula (box score quality, career weighted, this season mixed in). When the formula clearly misses, usually because one short stretch carries a player, we set his overall by hand. Right now that's just Kevin Porter Jr. (77: one strong half season in Milwaukee carried him to 82, and he's been waived since).</p>
+<p><b>Hand-set overalls.</b> Overall comes from the formula above. The stats don't see everything, so a few are set by hand, each with a reason. The ones that matter most: Jaylen Brown 88 (All-NBA 2nd Team and 6th in MVP voting last season), Derrick White 86, Jaren Jackson Jr. 84, Brandon Ingram 83, Daniss Jenkins 79, Robert Williams 79, Saddiq Bey 78 and Kevin Porter Jr. 77. Nineteen more were moved after a review of this season so far, including Kawhi Leonard 91, Walker Kessler 84, Darius Acuff Jr. 82 and Mikal Bridges 81. A few bench players are too: Clint Capela, Morez Johnson Jr., Bradley Beal and Mouhamed Gueye.</p>
 <div class="hw-f">rotation effect = Σ team strength × (your minutes − normal minutes) ÷ 48, capped at ±3 per 100</div>
 <p>Playing a +2.5 team strength player 10 more minutes in place of a −1 player adds about (2.5 + 1) × 10 ÷ 48 ≈ +0.7 per 100, or about 2% a game. It changes your games, not your grade odds. Overalls don't change with minutes: overall rates how good a player is per minute, and minutes decide how much of that you get.</p>
 </details></section>
@@ -268,14 +284,14 @@ footer{max-width:900px;margin:56px auto 0;padding:18px 20px 40px;display:flex;fl
 <section id="grade" class="hw-s"><details class="hw-d"><summary><h2>Grade and score</h2></summary>
 <ul>
 <li>Your grade compares two versions of the season, each simulated 4,000 times: the league with your moves, and the league with only the AI's moves. Only what you did counts.</li>
-<li>It uses the same goal weights as trade answers. Contenders are judged on title odds, rebuilders on picks and contracts.</li>
+<li>It uses the same goal weights as trade answers. Contenders are judged on title odds, rebuilders on players' long term value and picks.</li>
 <li>Cap goals: if you're over your line, the goal lists who you could move, taking no salary back, to get under: the cheapest to give up first (least value over his contract), and which teams have cap room or a trade exception big enough to absorb him.</li>
 <li>Going all in: a contender can ask the owner to go over its cap line. The owner says yes if your title odds are at least 4% (win now teams) or 5% (middle teams), and never for a rebuilder. A yes swaps the cap goal for a tougher one: raise title odds 4 points (3 for middle teams). A no means ask again next week.</li>
 <li>The grade stays locked until the deadline. Owner goals update as you go, except the two that depend on the grade.</li>
-<li><b>Two grades, blended by plan.</b> The run ends at the deadline, so the grade splits what you did into <b>this season</b> (title odds, top 6 odds, tax and cash) and the <b>long term</b> (player value over every future year of the contracts, and picks). Each goes on the same 0 to 100 curve (−2 firsts = 0, −1 = 20, −0.25 = 50, even = 70, +0.15 = 78, +0.35 = 83, +0.6 = 88, +1.2 = 93, +2 = 96, +4 = 97). Then they're blended by your plan: win now 80% this season and 20% long term, stay flexible 50/50, build for later 20/80. Win now teams still pay some for the future, so dumping every pick isn't free.</li>
+<li><b>Two grades, blended by plan.</b> The run ends at the deadline, so the grade splits what you did into <b>this season</b> (title odds, top 6 odds, tax and cash) and the <b>long term</b> (what your players are worth over the next six seasons, and picks). Each goes on the same 0 to 100 curve (−2 firsts = 0, −1 = 20, −0.25 = 50, even = 70, +0.15 = 78, +0.35 = 83, +0.6 = 88, +1.2 = 93, +2 = 96, +4 = 97). Then they're blended by your plan: win now 80% this season and 20% long term, stay flexible 50/50, build for later 20/80. Win now teams still pay some for the future, so dumping every pick isn't free.</li>
 <li><b>Owner goals add 3 points each</b>, capped at 100, once you've made at least one trade or signing (otherwise standing pat would cash in goals like "don't lose value"). Standing pat scores 70, a C−.</li>
 <li><b>Letter grades use the normal school scale.</b> A+ is only a perfect 100. A is 93 to 99, A− 90 to 92, B+ 87 to 89, B 83 to 86, B− 80 to 82, C+ 77 to 79, C 73 to 76, C− 70 to 72, D+ 67 to 69, D 63 to 66, D− 60 to 62, F under 60.</li>
-<li><b>The report card shows your value change.</b> Player value is worth minus pay over every year left on the contracts you took on and sent away, in dollars and in firsts. Pick value is the picks you got minus the picks you gave, in firsts.</li>
+<li><b>The report card shows your value change.</b> Player value is what the players you got are worth to your team minus the ones you sent, in 1sts. Pick value is the picks you got minus the picks you gave, in firsts.</li>
 <li><b>100 is supposed to be rare.</b> All three goals add 9, so a perfect score needs a blended 91 or better: an A− or better on the plan's main grade and a strong showing on the other. The target is about 3 to 5% of good runs on every plan.</li>
 <li><b>Middle teams pick a direction.</b> A stay flexible team chooses before its first sim or move: go for it (graded and given goals like a win now team), reset (like a rebuilder), or stay flexible. It locks once you start, so you can't wait and pick whichever grades better. Your own trade meters follow the choice too.</li>
 </ul>
@@ -286,11 +302,10 @@ footer{max-width:900px;margin:56px auto 0;padding:18px 20px 40px;display:flex;fl
 <section id="tests" class="hw-s"><details class="hw-d"><summary><h2>Backtests</h2></summary>
 <p>Most rules were tested on real trades from past seasons: for each real trade, does the model rate it better than fake trades built from the same teams? And do picks flow toward the team giving up more value?</p>
 <table class="hw-t"><thead><tr><th>Test</th><th>Result</th><th>Kept?</th></tr></thead><tbody>
-<tr><td>Player value: salary only vs impact only vs box score vs blends</td><td>Blends of impact and box score beat either alone at spotting real trades</td><td>Blend kept</td></tr>
-<tr><td>Aging: 7% after 30 vs 12% vs 15% vs 7% then 15% after 33</td><td>7% then 15% beat the old curve in 93% of resamples</td><td>Yes</td></tr>
-<tr><td>Bench depth discount (40% outside top 10)</td><td>Neutral on real trades, fixes a known exploit</td><td>Yes</td></tr>
+<tr><td>Player value: production minus pay vs talent, age and team plan</td><td>Picking the real trade over fakes (50% is guessing): about 58% vs about 68%. Some settings were tuned on the same trades, so 68% is a little generous</td><td>Talent, age and plan</td></tr>
+<tr><td>Which way value flows between teams on different plans</td><td>Right 58% of the time, 75% when a 1st is involved (67 trades)</td><td>Yes</td></tr>
+<tr><td>Draft position after the rookie year</td><td>Adds almost nothing to predicting the next three seasons (seasons 2 to 4, about 1,300 player seasons)</td><td>Fades fast</td></tr>
 <tr><td>Displacement (a new player pushes someone's minutes down)</td><td>Hurt</td><td>No</td></tr>
-<tr><td>Rebuilders discount older players</td><td>Hurt. Real rebuilders take older players at about the same rate (15% vs 14%)</td><td>No</td></tr>
 <tr><td>This season only discount</td><td>Hurt</td><td>No</td></tr>
 <tr><td>Team strength: impact only vs box score only vs half and half</td><td>Half and half predicted team net rating best (3.04 vs 3.34 typical miss, won 99.75% of resamples)</td><td>Half and half</td></tr>
 <tr><td>Impact blended into overall</td><td>No better at predicting next season's production (won 26% of resamples)</td><td>No</td></tr>

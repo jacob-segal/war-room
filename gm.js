@@ -369,7 +369,7 @@ function runScore() {
   G.events.filter(e => e.mine).forEach(e => { sur += e.mine.sur; pkv += e.mine.pkv; mon += e.mine.mon });
   const dT = (a.title1 - i.title1) * 100, d6 = (a.top6_1 - i.top6_1) * 100;
   const parts = [['Title odds', g.title * dT, `${pc(i.title1)} → ${pc(a.title1)}`], ['Top 6 seed odds', g.top6 * d6, `${Math.round(i.top6_1 * 100)}% → ${Math.round(a.top6_1 * 100)}%`],
-    ['Contracts (worth minus pay)', g.sur * sur / E.FIRST_M, sm(sur)], ['Draft picks', g.pick * pkv, fu(pkv) + ' of a first'], ['Money (tax and cash)', g.money * mon / E.FIRST_M, sm(mon)]];
+    ['Player value', g.sur * sur / E.FIRST_M, fu(sur / E.FIRST_M) + ' of a first'], ['Draft picks', g.pick * pkv, fu(pkv) + ' of a first'], ['Money (tax and cash)', g.money * mon / E.FIRST_M, sm(mon)]];
   const total = parts.reduce((x, y) => x + y[1], 0), season = parts[0][1] + parts[1][1] + parts[4][1], long = parts[2][1] + parts[3][1];
   const sc = { total, season, long, parts, wins0: i.m1, wins1: a.m1, league: (i.title1 - a.title0) * 100, start: a.title0 };
   sc.grade = scoreLetter(scoreOf(sc).total); return sc;
@@ -392,7 +392,7 @@ function scoreOf(sc) {
 }
 function letter(v) { return scoreLetter(curve(v)) }
 const GOAL = { Buy: 'win now: title odds count most, and future value only matters as the price', Hold: 'stay flexible: title odds and future value both count', Sell: 'build for later: picks, good contracts and money count, title odds don\'t' };
-const mineOf = r => ({ sur: r.sur, pkv: r.pkv, mon: (r.taxB - r.taxA) + r.cash });
+const mineOf = r => ({ sur: r.gain.parts.filter(x => x[0] === 'Players' || x[0] === 'Contracts (role players)').reduce((a, x) => a + x[1], 0) * E.FIRST_M, pkv: r.pkv, mon: (r.taxB - r.taxA) + r.cash });
 
 function gmCounter(st) {   // what the other GM asks for on a far off deal: up to 2 changes (your player, your pick, or taking back their bad salary)
   const me = G.team, others = st.teams.filter(t => t !== me);
@@ -702,27 +702,32 @@ const GOAL_SHORT = { Buy: 'Win now', Hold: 'Stay flexible', Sell: 'Build for lat
 const thru = p => p.years > 1 ? `thru ${String(2026 + p.years).slice(2)}` : 'expiring';
 const shortPick = l => l.split(' (')[0].replace(/ · own$/, '');
 function worthWords(v) { v = Math.abs(v); return v < .1 ? 'about a late 2nd round pick' : v < .25 ? 'about one 2nd round pick' : v < .45 ? 'about a couple of 2nds' : v < .75 ? 'about half a first round pick' : v < 1.5 ? 'about one first round pick' : `about ${Math.max(2, Math.round(v))} first round picks` }
-const VAL_NOTE = 'Value is in dollars, judged by each team\'s own goal: players are worth what players like them get paid minus their salary, and title odds, picks and tax savings are converted at about $20M per average first round pick.';
+const VAL_NOTE = 'Value is in dollars, judged by each team\'s own goal: what a player should give this team over the next six seasons, with contracts counting for role players. Everything is converted at about $20M per average first round pick.';
 
 // plain reasons for one team's answer: which players, how much value, in that team's terms
 function whyLines(r, t) {
   const me = t === G.team, who = me ? 'you' : t, g = r.gain, s = r.s, L = [];
   const part = n => (g.parts.find(x => x[0].startsWith(n)) || [0, 0])[1];
-  const pl = a => a.map(p => `${p.name} (${m1(p.sal)} ${thru(p)}, worth ${m1(Math.abs(p.surplus))} ${p.surplus >= 0 ? 'more' : 'less'} than his pay)`).join(' and ');
-  const c = part('Contracts');
+  const tv = p => E.teamVal ? E.teamVal(p, t) : 0, vw = p => { const x = tv(p); return x < -.05 ? `a bad contract to ${who}` : x < .05 ? `worth about nothing to ${who}` : `worth ${x.toFixed(1)} 1sts to ${who}` };
+  const pl = a => a.map(p => `${p.name} (${ov(p)} overall${p.age ? `, ${Math.round(p.age)}` : ''}, ${m1(p.sal)} ${thru(p)}, ${vw(p)})`).join(' and ');
+  const c = part('Players') + part('Contracts');
   if (Math.abs(c) >= .03 || s.inP.length || s.outP.length) {
-    const gin = s.inP.reduce((a, p) => a + p.surplus, 0), gout = s.outP.reduce((a, p) => a + p.surplus, 0);
     const txt = !s.outP.length ? `${me ? 'You get' : `${t} gets`} ${pl(s.inP)} for no players back.` : !s.inP.length ? `${me ? 'You give' : `${t} gives`} up ${pl(s.outP)} and takes no player back.` :
       `${me ? 'You get' : `${t} gets`} ${pl(s.inP)} and ${me ? 'give' : 'gives'} up ${pl(s.outP)}.`;
-    L.push({ v: c, k: 'Players', t: txt + (Math.abs(gin - gout) >= 1 ? ` That's ${m1(Math.abs(gin - gout))} ${gin >= gout ? 'more' : 'less'} value over pay than ${me ? 'you send' : 'it sends'} ($20M counts as one first${g.stance === 'Buy' ? '; a buyer counts this at half' : ''}).` : '') });
+    L.push({ v: c, k: 'Players', t: txt + { Buy: ' A contender cares most about the next two seasons.', Hold: '', Sell: ' A rebuilder cares most about two to four years from now.' }[g.stance] });
   }
   if (s.pkIn.length || s.pkOut.length) {
     const li = s.pkIn.map(e => shortPick(e.label)), lo = s.pkOut.map(e => shortPick(e.label));
-    L.push({ v: part('Draft picks'), k: 'Picks', t: `${li.length ? `${me ? 'You get' : `${t} gets`} ${li.join(', ')}` : ''}${li.length && lo.length ? '; ' : ''}${lo.length ? `${me ? 'you give' : 'gives'} up ${lo.join(', ')}` : ''}: worth ${fu(r.pkv)} of a first${{ Sell: ', and a seller counts picks 25% extra', Buy: ', and a buyer counts picks 30% less' }[g.stance] || ''}.` });
+    L.push({ v: part('Draft picks'), k: 'Picks', t: `${li.length ? `${me ? 'You get' : `${t} gets`} ${li.join(', ')}` : ''}${li.length && lo.length ? '; ' : ''}${lo.length ? `${me ? 'you give' : 'gives'} up ${lo.join(', ')}` : ''}: worth ${fu(r.pkv)} of a first${{ Sell: ', and a rebuilder counts picks extra', Buy: ', and a contender counts picks a little less' }[g.stance] || ''}.` });
   }
-  const ti = part('Title'), t6 = part('Top 6');
-  if (Math.abs(ti + t6) >= .02) L.push({ v: ti + t6, k: 'Winning now', t: `Title odds ${g.parts[0][2]}, top 6 seed odds ${g.parts[1][2]}. ${{ Buy: 'This counts a lot: they are trying to win now.', Hold: 'This counts some.', Sell: 'A seller doesn\'t care about this.' }[g.stance]}`.replace('they are', me ? 'you are' : 'they are') });
-  else if (g.stance === 'Sell' && r.dNet > .3 && !me) L.push({ v: 0, k: 'Winning now', t: `${t} is selling, so getting better this season counts for nothing to them.` });
+  const wn = part('Helps them'); if (Math.abs(wn) >= .02) L.push({ v: wn, k: 'Winning now', t: `${wn > 0 ? 'Helps' : 'Hurts'} ${who} this season.` });
+  const co = part('Core player') + part('Giving up'); if (co) L.push({ v: co, k: 'Best player', t: `${me ? 'You are' : `${t} is`} giving up a key player, so a fair price isn't enough.` });
+  const nh = part('Needs him'); if (nh) L.push({ v: nh, k: 'This season', t: `${me ? 'You need' : `${t} needs`} someone who can replace him right away.` });
+  const rp = part('Wants a real'); if (rp) L.push({ v: rp, k: 'Real piece', t: `${me ? 'You are' : `${t} is`} giving up a good player. That takes a 1st or a good prospect, not salary relief.` });
+  const mo_ = part('Ready to move on'); if (mo_) L.push({ v: mo_, k: 'Fresh start', t: `${me ? 'You have' : t + ' has'} waited years on a young player who still comes off the bench, so moving him is easier.` });
+  const ky = part('Keeps its young'); if (ky) L.push({ v: ky, k: 'Young core', t: `${me ? 'You' : t} would rather keep young players, so they only move for a real upgrade. Picks are easier to get.` });
+  const sp = part('Would rather stay'); if (sp) L.push({ v: sp, k: 'Stay put', t: `These two are close, so ${me ? 'you' : t} would rather keep the player already here unless the deal is clearly better.` });
+  const rm = part('Room'); if (Math.abs(rm) >= .02) L.push({ v: rm, k: 'Tax and aprons', t: rm > 0 ? `Gets ${who} under a tax or apron line.` : `Puts ${who} over a tax or apron line.` });
   const od = part('Their read'); if (od) L.push({ v: od, k: 'Their read', t: `${t} sees ${[...s.inP, ...s.outP].filter(p => opFor(t, p)).map(p => p.name).join(' and ')} differently than your numbers do.` });
   const mo = part('Money');
   if (Math.abs(mo) >= .02) L.push({ v: mo, k: 'Money', t: `${sm((r.taxB - r.taxA) + r.cash)} in luxury tax saved and cash.` });
@@ -772,7 +777,7 @@ function deepHtml(r, t) {
   const pkd = (a, verb) => [1, 2].forEach(rd => { const g2 = a.filter(e => e.p.rd === rd); if (!g2.length) return;
     F.push(`<b>${verb} ${g2.map(x => esc(shortPick(x.label))).join(' and ')}</b>` + sub(rd === 1 ? ['Firsts are the best trade chip in the league', 'An average one becomes a rotation player about half the time', 'Comes on a cheap 4 year rookie deal'] : ['A 2nd becomes a real rotation player about 1 time in 10', 'Mostly used as sweeteners to close deals'])) });
   pkd(s.pkOut, me ? 'You give up' : 'They give up'); pkd(s.pkIn, me ? 'You get' : 'They get');
-  if (Math.abs(r.dNet) > .2) F.push('<b>Playoff picture</b>' + sub([`Title odds: ${g.parts[0][2]}`, `Top 6 seed odds: ${g.parts[1][2]} (a top 6 seed skips the play in)`, { Buy: 'For a contender, this is the whole point', Sell: 'A rebuilder ignores this; losing can even mean a better pick', Hold: 'A middle team counts this a little' }[st]]));
+  if (Math.abs(r.dNet) > .2) F.push('<b>Playoff picture</b>' + sub([`Title odds: ${g.odds[0]}`, `Top 6 seed odds: ${g.odds[1]} (a top 6 seed skips the play in)`, { Buy: 'For a contender, this is the whole point', Sell: 'A rebuilder ignores this; losing can even mean a better pick', Hold: 'A middle team counts this a little' }[st]]));
 
   const sOut = s.outP.reduce((a, p) => a + p.sal, 0), sIn = s.inP.reduce((a, p) => a + p.sal, 0);
   const zone = x => x + (r.xa || 0) > D.a2 ? ['Over the 2nd apron', 'Strictest level: no combining salaries, no cash, no first 7 years out'] : x + (r.xa || 0) > D.a1 ? ['Over the 1st apron', `Can only take back as much salary as ${we} send`] : x > D.tax ? ['Over the tax line', 'Every dollar over costs extra in tax'] : x > D.cap ? ['Over the cap, under the tax', 'Where most teams sit'] : ['Under the cap', 'Cap room can absorb salary'];
@@ -804,7 +809,7 @@ function reasonHtml(r, t) {   // short bullets first; in depth and the math are 
   if (r.bench && r.bench.length) L.push(`<b>🪑 Bench, not rotation:</b> ${r.bench.map(esc).join(', ')}` + sub([`Wouldn't crack ${me ? 'your' : 'their'} top 10`, `Cheap contract only counts ${Math.round(E.DEPTH_LAM * 100)}%: you can't play 15 guys`]));
   const pk = (a, verb) => { if (!a.length) return; const f = a.some(e => e.p.rd === 1); L.push(`<b>${verb} ${a.map(e => esc(shortPick(e.label))).join(', ')}</b>` + sub([f ? 'A first is a real asset, especially to a rebuilder' : '2nds rarely become rotation players: small value'])) };
   pk(s.pkOut, me ? 'You give up' : 'They give up'); pk(s.pkIn, me ? 'You get' : 'They get');
-  if (st === 'Buy' && Math.abs(r.dNet) > .2) L.push(`<b>This season:</b> ${r.dNet > 0 ? 'better' : 'worse'}` + sub([`Title odds ${g.parts[0][2]}`, `Top 6 odds ${g.parts[1][2]}`]));
+  if (st === 'Buy' && Math.abs(r.dNet) > .2) L.push(`<b>This season:</b> ${r.dNet > 0 ? 'better' : 'worse'}` + sub([`Title odds ${g.odds[0]}`, `Top 6 odds ${g.odds[1]}`]));
   if ((r.taxB - r.taxA) > .5) L.push('<b>Money:</b> saves luxury tax'); else if ((r.taxA - r.taxB) > .5) L.push('<b>Money:</b> adds luxury tax');
   const verdict = me ? `<b>Verdict: ${dealWord(tot)} for you</b>` : tot >= 0 ? `<b>Verdict: it works for them</b>` : `<b>Verdict: not enough for them</b>` + sub([`They want ${worthWords(tot)} more`, { Sell: 'Like more picks or a young player on a cheap deal', Buy: 'Like a player who helps now', Hold: '' }[st]]);
   const math = whyLines(r, t);
@@ -1156,11 +1161,11 @@ ${cardsCard()}${mine.length ? card('Your moves', `<div class="gx-feed">${mine.sl
 const ord = n => [11, 12, 13].includes(n % 100) ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th';
 function gradeCard(sc) {
   if (!G.done) return card('Your grade', `<div class="gx-grade"><span class="gx-letter big">🔒</span><div><b>${days(G.date, DEADLINE) > 0 ? 'Revealed at the deadline' : 'The deadline has passed: your grade is ready'}</b><ul class="gx-notes2"><li>Graded on your plan: ${GOAL_SHORT[T0.stance].toLowerCase()}</li><li>Only your moves count</li><li>Score out of 100: beat your friends</li></ul></div></div>${days(G.date, DEADLINE) > 0 ? '' : '<div class="gx-row gx-foot gx-gfoot"><button class="gx-btn pri gx-blink" type="button" data-act="finish">🏁 See your final grade</button></div>'}`);
-  const names = { 'Title odds': 'Title odds', 'Top 6 seed odds': 'Top 6 seed odds', 'Contracts (worth minus pay)': 'Player value', 'Draft picks': 'Draft picks', 'Money (tax and cash)': 'Money' };
+  const names = { 'Title odds': 'Title odds', 'Top 6 seed odds': 'Top 6 seed odds', 'Player value': 'Player value', 'Draft picks': 'Draft picks', 'Money (tax and cash)': 'Money' };
   return card(G.done ? 'Final grade' : 'Your grade so far', `<div class="gx-grade"><span class="gx-letter big g-${sc.grade[0]}">${sc.grade}</span>${(n => `<span class="gx-score sm"><b>${n.total}</b><i>/100</i></span>`)(scoreOf(sc))}<div><b>${sc.total >= .05 ? 'Ahead' : sc.total > -.05 ? 'Even' : 'Behind'}: ${vm(sc.total)} in value</b><ul class="gx-notes2"><li>Graded on your plan: ${GOAL_SHORT[T0.stance].toLowerCase()} (${Math.round((BLEND[T0.stance] ?? .5) * 100)}% this season, ${Math.round((1 - (BLEND[T0.stance] ?? .5)) * 100)}% long term)</li><li>Only your moves count</li><li>C = you stood pat</li></ul></div></div>
 ${(() => { const n = scoreOf(sc), row = p => `<tr><td>${names[p[0]] || p[0]}</td><td class="r">${p[2]}</td><td class="r ${p[1] > .005 ? 'pos' : p[1] < -.005 ? 'neg' : ''}">${vm(p[1])}</td></tr>`, hd = (t, v, w) => `<tr class="gx-th2"><td colspan="2"><b>${t}</b> · counts ${Math.round(w * 100)}%</td><td class="r"><b>${v} (${scoreLetter(v)})</b></td></tr>`;
   return `<table class="gx-t"><tbody>${hd('📅 This season', n.season, n.w)}${[0, 1, 4].map(i => row(sc.parts[i])).join('')}${hd('🔭 Long term', n.long, 1 - n.w)}${[2, 3].map(i => row(sc.parts[i])).join('')}<tr class="gx-th2"><td colspan="2"><b>🎯 Owner goals</b> · ${n.goals} of 3</td><td class="r"><b>+${GOAL_PTS * n.goals}</b></td></tr>${goalList(sc).map(g => `<tr><td>${g[2] >= g[3] ? '✅' : '⬜'} ${esc(g[1])}</td><td class="r" colspan="2">${esc(String(g[4]))}</td></tr>`).join('')}</tbody></table>` })()}
-<details class="gx-math"><summary>How grading works</summary><ul class="gx-why"><li>Sims the season ${NSIM.toLocaleString()} times with and without your moves</li><li>Player value = production minus pay, over the contract</li><li>$20M ≈ one average 1st round pick</li></ul></details>`);
+<details class="gx-math"><summary>How grading works</summary><ul class="gx-why"><li>Sims the season ${NSIM.toLocaleString()} times with and without your moves</li><li>Player value = what they should give your team over the next six seasons</li><li>$20M ≈ one average 1st round pick</li></ul></details>`);
 }
 
 // ---------- Roster ----------
@@ -1360,8 +1365,7 @@ ${more}</div>`;
 const PAT = 3, PCOST = { long: 1, maybe: .5, close: .25, likely: 0 };
 // insulting = lopsided, not just short: they'd get back under 30% of what they give (a 2nd for a 1st), or the gap is enormous.
 // Asking for a 1st on top of a real offer is a long shot, not an insult
-const sideWorth = r => { const s = r.s, pv = a => a.reduce((x, p) => x + Math.max(0, p.surplus), 0) / E.FIRST_M, kv = a => a.reduce((x, e) => x + Math.max(0, e.v), 0);
-  return { get: pv(s.inP) + kv(s.pkIn) + Math.max(0, (r.taxB - r.taxA) + r.cash) / E.FIRST_M, give: pv(s.outP) + kv(s.pkOut) } };
+const sideWorth = r => ({ get: r.gain.get + Math.max(0, (r.taxB - r.taxA) + r.cash) / E.FIRST_M, give: r.gain.give });
 // the core player premium (not the contract floor) makes a deal harder, never insulting: a fair offer for a cornerstone is a long shot, not an insult
 const tierOf = r => { const g = r.gain.total, gx = g + (r.gain.corePrem || 0), w = sideWorth(r);
   if (gx < -2.5 || (gx < -0.5 && w.get < 0.3 * w.give)) return 'insult';
@@ -1809,7 +1813,7 @@ function reportCard() {
   txBox('🧾 Report card', '', `<div class="gx-rc" style="--tc:${TCOL[me] || '#555'}">
 <div class="gx-rc-h"><span class="gx-logo">${me}</span><div><b>${esc(NM[me])}</b><small>${GOAL_SHORT[T0.stance]} · ${fmtD(G.began)} to ${fmtD(G.date)}</small></div><div class="gx-rc-s"><b>${n.total}</b><i>/100</i><span class="g-${L[0]}">${L}</span></div></div>
 <div class="gx-rc-g"><div><span>📅 This season</span><b>${n.season} <small>${scoreLetter(n.season)}</small></b><i>counts ${Math.round(n.w * 100)}%</i></div><div><span>🔭 Long term</span><b>${n.long} <small>${scoreLetter(n.long)}</small></b><i>counts ${Math.round((1 - n.w) * 100)}%</i></div><div><span>🎯 Goals</span><b>${n.goals}/3</b><i>+${GOAL_PTS * n.goals} pts</i></div></div>
-<div class="gx-rc-k"><span>Record</span><b>${T0.w}-${T0.l} → ${T.w}-${T.l}</b><span>Title odds</span><b>${pc(S.ai.title1)} → ${pc(S.all.title1)}</b><span>Projected wins</span><b>${sc.wins0} → ${sc.wins1}</b><span>Payroll</span><b>${m1(T0.pay)} → ${m1(T.pay)}</b><span>Player value</span><b class="${vc(sur)}" title="Worth minus pay over every year left on the contracts you took on and sent away">${sm(sur)} <small>(${ff(sur / E.FIRST_M)})</small></b><span>Pick value</span><b class="${vc(pkv)}" title="Value of the picks you got minus the picks you gave">${ff(pkv)}</b></div>
+<div class="gx-rc-k"><span>Record</span><b>${T0.w}-${T0.l} → ${T.w}-${T.l}</b><span>Title odds</span><b>${pc(S.ai.title1)} → ${pc(S.all.title1)}</b><span>Projected wins</span><b>${sc.wins0} → ${sc.wins1}</b><span>Payroll</span><b>${m1(T0.pay)} → ${m1(T.pay)}</b><span>Player value</span><b class="${vc(sur)}" title="What the players you got are worth to your team minus the ones you sent">${sm(sur)} <small>(${ff(sur / E.FIRST_M)})</small></b><span>Pick value</span><b class="${vc(pkv)}" title="Value of the picks you got minus the picks you gave">${ff(pkv)}</b></div>
 <h5>🎯 Owner goals · ${n.goals} of 3</h5><ul class="gx-rc-l">${gl.map(g => `<li>${g[2] >= g[3] ? '✅' : '⬜'} ${esc(g[1])} <small>${esc(String(g[4]))}</small></li>`).join('')}</ul>
 ${mine.length ? `<h5>Moves</h5><ul class="gx-rc-l">${mine.slice(0, 8).map(e => `<li><small>${fmtD(e.date)}</small> ${gPill(e)}${esc(line(e))}</li>`).join('')}${mine.length > 8 ? `<li class="gx-sub">+${mine.length - 8} more</li>` : ''}</ul>` : '<p class="gx-sub">Stood pat.</p>'}
 <div class="gx-rc-f">🃏 ${got}/${CARDS.length} CBA cards · War Room</div></div>

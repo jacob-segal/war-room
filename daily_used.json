@@ -44,6 +44,7 @@
  "BOS:bench": 19,
  "key:20": "cons:LAL::2",
  "LAL:cons": 20,
- "key:21": "a2:DEN::2",
- "DEN:a2": 21
+ "key:21": "next:CHI::1",
+ "DEN:a2": 21,
+ "CHI:next": 21
 }

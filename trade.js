@@ -129,42 +129,120 @@ const GW = { Buy: { title: .2, top6: .03, sur: .5, pick: .7, money: .5 }, Hold: 
 const DEPTH_K = 10, DEPTH_LAM = 0.4;                // rotation size, and how much a bench bargain's surplus counts
 const SIM_MAX = 0.5;                                  // similar players: only a deal within half a first of even is a real toss up
 const CLOSE = 0.25;                                   // within a quarter of a first: a 2nd or two closes it
+// ---- TEAM VALUE (test copy, 12/25). Research: War Room/Research/trade_value/REPORT.md
+// A team adds up what a player gives it each season for six seasons, weighted by when that team needs to win. Units: average firsts.
+// Stars sit on a steep curve (real trades: 8 overall points = about 4 times the price). Pay only matters for players who aren't stars.
+const TV = { a: -.58, k: 1.45, H: { c: [1, .5, .22, .1, .05, .03], h: [.7, .7, .55, .4, .3, .22], r: [.2, .45, .7, .75, .65, .5] }, pick: { c: .8, r: 1.2 } };
+Object.values(TV.H).forEach(h => { const s = h.reduce((a, x) => a + x, 0); h.forEach((x, i) => h[i] = x / s) });
+const lerp = (x, X, Y) => { if (x <= X[0]) return Y[0]; for (let i = 1; i < X.length; i++) if (x <= X[i]) return Y[i - 1] + (Y[i] - Y[i - 1]) * (x - X[i - 1]) / (X[i] - X[i - 1]); return Y[Y.length - 1] };
+const AGEX = [19, 20.5, 22.5, 24.5, 26.5, 28.5, 30.5, 32.5, 34.5, 37], AGEY = [1.6, 1.5, .8, .2, -.4, -1, -1.6, -1.9, -2.3, -2.9], VARX = [20, 22, 25, 29, 31], VARY = [7, 7, 5, 3, 2];
+const PAYX = [64, 70, 73, 76, 79, 82, 85, 88, 92, 98], PAYY = [.014, .015, .023, .036, .069, .126, .2, .256, .293, .33];   // what free agents got for that overall, share of the cap (839 deals, 2018 to 2026)
+const fairPay = o => lerp(o, PAYX, PAYY) * D.cap, oOf = p => p.ovr ?? 66;
+// how much this team needs to win now, 1 = contender, 0 = rebuilder. An old core pushes a team that isn't winning toward selling
+function coreAge(t) { const L = (PL[t] || []).filter(p => !p.dead).sort((a, b) => oOf(b) - oOf(a)).slice(0, 6); let s = 0, w = 0; L.forEach(p => { const x = Math.max(1, oOf(p) - 72); s += x * (p.age || 27); w += x }); return w ? s / w : 27 }
+function nowOf(t) { const T = D.teams[t], base = T.stance === 'Buy' ? 1 : T.stance === 'Sell' ? 0 : .5; return T.stance === 'Hold' ? Math.max((PL[t] || []).some(p => !p.dead && oOf(p) >= 92 && (p.age || 27) <= 33) ? .55 : .2, Math.min(.7, base - .07 * (coreAge(t) - 27.5))) : base }
+// young core: young on average, or built around a star 24 or under (Flagg, Şengün), whatever vets are next to him
+const youngCore = t => { const L = (PL[t] || []).filter(p => !p.dead).sort((a, b) => oOf(b) - oOf(a)), b = L[0]; return coreAge(t) < 26 || !!b && L.slice(0, 2).some(p => (p.age || 27) <= 24.5 && oOf(p) >= 88) };
+const mixW = (w, c, h, r) => w >= .5 ? h + (w - .5) * 2 * (c - h) : r + w * 2 * (h - r);
+// years in the league count too: at the same age and overall, each extra season costs a young player about two thirds of what a year of age does
+// (1,918 player seasons 2011 to 2023, years.py). So a 24 year old rookie grows like a younger player, and a 22 year old in his 4th season like an older one
+const TYPX = [19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29], TYPY = [1, 1.42, 1.97, 2.34, 2.83, 3.52, 4.23, 5.03, 5.69, 6.63, 7.4];
+const yAge = p => { const a = p.age || 27; return p.exp == null || !p.age ? a : a + Math.max(-1.5, Math.min(1.5, .48 * (p.exp + 1 - lerp(a - .5, TYPX, TYPY)))) * lerp(a, [28, 31], [1, 0]) * lerp(oOf(p), [76, 82], [1, 0]) };   // not clear for good players, so it fades out by 82 (years2.py)
+// how ready a team is to move on from a young player who hasn't worked out: 4+ seasons in, 24 to 26, still only a bench player
+// (the 22 real in season swaps of a young player for just an older one were mostly these; Jacob 12/26: Mathurin for Finney-Smith is a toss up)
+const moveOn = p => { const a = p.age || 27, c01 = x => Math.max(0, Math.min(1, x)); return (p.exp || 0) >= 4 && a <= 26.5 ? c01((yAge(p) - 24.2) / .8) * c01((75 - oOf(p)) / 2) : 0 };
+function playParts(p, w) {
+  let o = oOf(p), a = yAge(p), s2 = 0, v = 0;
+  for (let y = 0; y < 6; y++) { v += mixW(w, TV.H.c[y], TV.H.h[y], TV.H.r[y]) * Math.exp(TV.a + TV.k * (Math.min(o, 99) - 84) / 8 + Math.min(.9, .5 * (TV.k / 8) ** 2 * s2)); o += lerp(a, AGEX, AGEY); s2 += lerp(a, VARX, VARY); a++ }
+  // since 2020 good starters and stars under 30 have cost close to twice what they used to (recent.py)
+  v *= 1 + .8 * Math.min(1, Math.max(0, (oOf(p) - 82) / 3)) * (oOf(p) < 87 ? lerp(p.age || 27, [28, 30], [1, 0]) : lerp(p.age || 27, [29, 33], [1, .3]));   // starters 84 to 86 who are 30+ have gone cheap
+  if (oOf(p) < 71 && (p.age || 27) > 24) v *= .5;                                   // replacement level: anyone can sign this player for the minimum
+  // a rookie keeps most of the value of the pick that got him. After that, draft slot says nothing his play doesn't (1,750 seasons, jacob3.py), so it fades fast,
+  // and by year three only the ones who actually play well keep any (teams still pay a little for a young former lottery pick)
+  if (p.dpk && (p.exp || 0) <= 3) v = Math.max(v, 2.1 * Math.pow(Math.max(0, (32 - p.dpk) / 31), 2.4) * [.68, .42, .3, .2][Math.min(3, p.exp || 0)] * (!p.exp ? Math.max(.35, Math.min(1, (oOf(p) - 62) / 12)) : Math.max(.2, Math.min(1, (oOf(p) - ((p.exp || 0) > 1 ? 67 : 62)) / 10))) * mixW(w, .65, .95, 1.05));
+  const yrs = Math.min(3.5, (p.years || 1) - 1 + (D.left_frac ?? .5)), gap = p.sal - fairPay(oOf(p)), over = (gap > 0 ? Math.max(0, p.sal - 1.1 * fairPay(oOf(p))) : gap) * yrs, f = Math.max((p.age || 27) >= 31 ? .35 : 0, Math.min(1, Math.max(0, (88 - oOf(p)) / 6)));
+  const pay = f * (over > 0 ? -Math.min(1.5, over / 55) * (.6 + .55 * w) : Math.min(.35, -over / 30 * .25));
+  return { v, pay, tot: v + pay } }
+const teamVal = (p, t) => playParts(p, nowOf(t)).tot;
+// a first is worth more to a team that has few left, most of all when few of its own are left (Clippers, Bucks)
+function pickNeed(t) { const F = (D.picks[t] || []).filter(p => p.rd === 1 && !p.frozen), tot = F.reduce((a, p) => a + p.value, 0), own = new Set(F.filter(p => p.orig === t || /\bown\b/i.test(p.label)).map(p => p.year)).size;
+  return 1 + .35 * Math.max(0, 1 - tot / 6) + .35 * Math.max(0, 1 - own / 7) }
+const TIERS = [1, .92, .75, .55, .4];                                               // the third and fourth piece in a pile is worth less than it looks: only so many minutes and roster spots
+const ICON = { 'Stephen Curry': 'GSW', 'Nikola Jokić': 'DEN', 'Jayson Tatum': 'BOS', 'Joel Embiid': 'PHI', 'Devin Booker': 'PHX', 'Jamal Murray': 'DEN', 'Bam Adebayo': 'MIA', 'Damian Lillard': 'POR' };   // stars with 8+ seasons for this team: the fans and the owner come first (Jacob 12/25)
+const age0 = p => p.age || 27;
+const isIcon = (t, p) => ICON[p.name] === t && oOf(p) >= 84;
+function franchise(t, p) { const o = oOf(p); return !p.talk && (o >= 92 || (o >= 88 && (p.age || 27) <= 31) || (o >= 80 && (p.age || 27) <= 24.5) || (p.dpk && p.dpk <= 5 && (p.exp || 0) <= 1 && o >= 72) || isIcon(t, p)) }
 function gainOf(t, r) {
-  const T = D.teams[t], g = GW[T.stance] || GW.Hold, k = r.dNet / 2;
-  const dT = (T.d_title || 0) * k * 100, d6 = (T.d_top6 || 0) * k * 100, mon = (r.taxB - r.taxA) + r.cash;
-  const parts = [
-    ['Title odds', g.title * dT, `${Math.abs(dT) < .05 ? '0.0' : (dT > 0 ? '+' : '−') + Math.abs(dT).toFixed(1)} pts`],
-    ['Top 6 odds', g.top6 * d6, `${Math.abs(d6) < .5 ? '0' : (d6 > 0 ? '+' : '−') + Math.abs(d6).toFixed(0)} pts`],
-    ['Contracts (worth minus pay)', g.sur * r.sur / FIRST_M, sm(r.sur)],
-    ['Draft picks', g.pick * r.pkv, f2(r.pkv)],
-    ['Money (tax saved + cash)', g.money * mon / FIRST_M, sm(mon)]];
-  // plan clash (game rule from Jacob 12/4, NOT backtested: real rebuilders take older players about as often as anyone, usually with picks).
-  // A rebuilder swapping its young main piece (25 or under) for a 30+ main piece with no picks coming back says yes about 1 time in 10
-  if (r.opin) parts.push(['Their read on the players', r.opin, `${fu(r.opin)} of a 1st`]);   // 12/21: this team rates someone higher or lower than you do (GM mode sets TE.opinion)
-  const big = a => a.length ? [...a].sort((x, y) => y.sal - x.sal)[0] : null, bi = big(r.s.inP), bo = big(r.s.outP);
+  const T = D.teams[t], w = nowOf(t), g = GW[T.stance] || GW.Hold, k = r.dNet / 2, mon = (r.taxB - r.taxA) + r.cash, sm1 = v => fu(v);
+  // a team with a young or middle aged core doesn't go all in on a player 33 or older
+  const oldIn = p => (p.age || 27) >= 32.5 && coreAge(t) < 28 ? .55 : 1, inV = r.s.inP.map(p => { const x = playParts(p, w), c = oldIn(p); return c === 1 ? x : { v: x.v * c, pay: x.pay, tot: x.v * c + x.pay } }), outV = r.s.outP.map(p => { const x = playParts(p, w); if (oOf(p) >= 88 && (p.age || 27) <= 24.5) { const m = Math.max(x.v, playParts(p, 0).v, playParts(p, 1).v); return { v: m, pay: x.pay, tot: m + x.pay } }
+    // a team that wants to win now still knows what a rebuilder would pay for its young players, so it won't sell one for less
+    if ((p.age || 27) <= 24.5) { const m = Math.max(x.v, .9 * playParts(p, 0).v); return { v: m, pay: x.pay, tot: m + x.pay } } return x }), S1 = a => a.reduce((x, y) => x + y, 0);
+  const need = pickNeed(t), pm = mixW(w, TV.pick.c, 1, TV.pick.r) * (T.stance === 'Buy' && youngCore(t) ? .85 : 1), pin = r.s.pkIn.map(e => e.v * pm * (e.p && e.p.rd === 1 ? need : 1)), pout = r.s.pkOut.map(e => e.v * pm * (e.p && e.p.rd === 1 ? need : 1));
+  const pile = inV.map(x => x.v).sort((a, b) => b - a), inP = S1(pile.map((x, i) => x * (TIERS[i] ?? .3))), pay = S1(inV.map(x => x.pay)) - S1(outV.map(x => x.pay));
+  // room under the tax and apron lines: worth more to teams trying to win, since it decides what they can do next
+  const room = [[D.tax, .08], [D.a1, .22], [D.a2, .4]].reduce((a, [l, c]) => a + (.5 + w) * (r.beforeA > l && r.afterA <= l ? c : r.beforeA <= l && r.afterA > l ? -c : 0), 0);
+  // saving money moves role players. Teams don't sell their stars over a tax bill
+  const topOut = Math.max(0, ...r.s.outP.map(oOf)), relief = Math.max(.15, Math.min(1, (82 - topOut) / 10)), cut = x => x > 0 ? x * relief : x;
+  const now = w * (.1 * (T.d_title || 0) * 100 * k + .012 * (T.d_top6 || 0) * 100 * k);
+  const parts = [['Players', inP - S1(outV.map(x => x.v)), ''], ['Helps them win now', Math.max(-1, Math.min(1, now)), `${r.dNet > 0 ? '+' : ''}${(+r.dNet).toFixed(1)} per 100`], ['Contracts (role players)', pay, sm(r.sur)], ['Draft picks', S1(pin) - S1(pout), f2(r.pkv)], ['Money (tax saved + cash)', cut(.5 * mon / FIRST_M), sm(mon)]];
+  if (Math.abs(room) > .001) parts.push(['Room under the tax and aprons', cut(room), room > 0 ? 'gets under a line' : 'goes over a line']);
+  if (r.cut && r.cut.length) parts.push(['Roster spots', -.06 * r.cut.length, `must waive ${r.cut.length}`]);
+  if (r.opin) parts.push(['Their read on the players', r.opin, `${fu(r.opin)} of a 1st`]);
+  { const mo = Math.max(0, ...r.s.outP.map(p => r.s.inP.some(q => oOf(q) >= oOf(p)) ? moveOn(p) : 0)); if (mo > .05) parts.push(['Ready to move on', .2 * mo, "he hasn't worked out here"]) }
   let tot = parts.reduce((a, x) => a + x[1], 0);
-  if (T.stance === 'Sell' && bi && bo && (bi.age || 27) >= 30 && (bo.age || 27) <= 25.5 && r.pkv <= 0.1 && tot > -0.3) { parts.push(['Plan clash', -0.3 - tot, 'young for old']); tot = -0.3 }
-  // prospect for a vet (12/4, Jacob OK'd: "the Raptors would never do that"; NOT backtested, the 177 real trades can't tell):
-  // no team sends a recent first round pick (last 4 drafts, 24 and under) for a 31+ player unless a first comes back
-  const pros = r.s.outP.filter(p => p.dpk), vet = r.s.inP.some(p => (p.age || 27) >= 31), firstIn = r.s.pkIn.some(e => e.p && e.p.rd === 1 && e.kind === 'pick');
-  const prosVet = pros.length && vet && !firstIn;
+  // two rules Jacob approved 12/4 (not backtested), kept from the old values
+  const big = a => a.length ? [...a].sort((x, y) => y.sal - x.sal)[0] : null, bi = big(r.s.inP), bo = big(r.s.outP); let clash = false;
+  if (T.stance === 'Sell' && bi && bo && moveOn(bo) < .5 && (bi.age || 27) >= 30 && (bo.age || 27) <= 25.5 && r.pkv <= 0.1 && tot > -0.3) { parts.push(['Plan clash', -0.3 - tot, 'young for old']); tot = -0.3; clash = true }
+  const prosVet = r.s.outP.some(p => p.dpk) && r.s.inP.some(p => (p.age || 27) >= 31) && !r.s.pkIn.some(e => e.p && e.p.rd === 1 && e.kind === 'pick');
   if (prosVet && tot > -0.6) { parts.push(['Prospect for a vet', -0.6 - tot, 'keeps its young pick']); tot = -0.6 }
-  // similar players (game rule from Jacob 12/4, NOT backtested): a swap of main pieces within 3 overall on similar pay
-  // is never a flat no. Front offices disagree about players this close, so the side that loses on our numbers still says yes about 1 in 10
-  const ovOf = p => p.ovr ?? 75;
-  let lift = 0;
-  if (bi && bo && Math.abs(ovOf(bi) - ovOf(bo)) <= 3 && bi.sal / Math.max(bo.sal, .5) >= .7 && bi.sal / Math.max(bo.sal, .5) <= 1.43 && !prosVet) {
-    // 12/10 Jacob (George for Zion: New Orleans went from -0.30 to -1.96 when it GOT a 1st): the lift used to need a deal with no picks, so a pick switched it off.
-    // Picks coming in never turn it off; picks going out come off the floor, so sending one still costs you
-    // 12/21 (Chris Bubernak dumped long deals on rebuilders): the lift had no limit, so a deal 3 firsts short still got a 10% yes.
-    // Now it only helps a deal that is already within SIM_MAX of even (before picks going out)
-    const pkO = Math.min(0, g.pick * r.pkv), floor = -0.3 + pkO;
-    if (tot < floor && tot >= -SIM_MAX + pkO) { parts.push(['Similar players', floor - tot, `close call · ${fu(tot)} without this`]); lift = floor - tot; tot = floor } }
-  // core players (12/5 Jacob: no more "not available"; you have to overpay). GM mode sets TE.coreCost: the extra, in firsts, a team wants
-  // before it moves one of its cornerstones in a deal with you. AI to AI deals still never move them
-  const cp = window.TE && window.TE.corePlayers ? window.TE.corePlayers(t, r.s.outP) : [], cf = cp.length ? window.TE.coreCost(t, r.s.outP) : 0, cprem = cp.reduce((a, p) => a + window.TE.corePrem(p), 0);
+  // cornerstones: a fair price isn't enough. They want more than he's worth, and one real centerpiece coming back
+  const cp = window.TE && window.TE.corePlayers ? window.TE.corePlayers(t, r.s.outP) : r.s.outP.filter(p => franchise(t, p)); let cf = 0;
+  r.s.outP.forEach((p, i) => { const fr = franchise(t, p), core = cp.includes(p); if (!fr && !core) return; const V = outV[i].v; cf += V * (fr ? (T.stance === 'Buy' ? .4 : .3) : .12) + (fr ? .15 : .05) + (isIcon(t, p) ? .25 : 0);
+    if (fr && (p.age || 27) <= 21.5) { const bq = Math.max(0, ...r.s.inP.filter(q => (q.age || 27) <= 28).map(oOf)), f = Math.max(0, Math.min(1, (95 - bq) / 4)); cf += f * (.1 + .75 * V + Math.max(0, S1(inV.map(x => x.v)) - V) * .8) }   // nobody goes all in with a 19 to 21 year old they built around (Jacob 12/25: Boozer)
+    if (fr) { const back = Math.max(0, ...inV.map(x => x.v), S1(pin.filter((x, j) => r.s.pkIn[j].p && r.s.pkIn[j].p.rd === 1))); if (back < .4 * V) cf += .5 * (.4 * V - back) + .3 } });
+  // things a team wants extra for, on top of a fair price. Only the biggest one counts
+  { const o1 = Math.max(0, ...r.s.outP.map(oOf)), i1 = Math.max(0, ...r.s.inP.map(oOf)), asks = [], top6 = (PL[t] || []).filter(p => !p.dead).sort((a, b) => oOf(b) - oOf(a)).slice(0, 6).map(p => p.name);
+    r.s.outP.forEach((p, i) => { const V = Math.max(0, outV[i].v), o = oOf(p);
+      if (o > 82 && i1 < o - 3 && !(age0(p) >= 27 && (p.years || 1) >= 2 && p.sal > 1.55 * fairPay(o))) asks.push([.3 * V * Math.min(1, (o - 82) / 3), 'Giving up the best player', 'they want extra for a pile of smaller pieces']);
+      // good teams that trade a top 6 player in season usually get a similar player right back (57%, 46 trades)
+      if (T.stance === 'Buy' && o >= 78 && i1 < o - 3 && top6.includes(p.name)) asks.push([.25 + .3 * V, 'Needs him this season', 'a contender wants someone who can replace him']);
+      // young teams that win now keep their young players unless it's a big upgrade. They'd rather send picks
+      if (T.stance !== 'Sell' && youngCore(t) && (p.age || 27) <= 23.5 && o >= 68 && !r.s.inP.some(q => oOf(q) >= Math.max(82, o + 10) && (oOf(q) >= 88 || (q.age || 27) <= 33))) asks.push([.35 + .5 * V, 'Keeps its young players', 'only moves them for a big upgrade']);
+      // nobody sells a good young player for an older one who is only a little better
+      if (yAge(p) < 26 && (p.age || 27) < 26 && o >= 76 && !r.s.inP.some(q => oOf(q) >= o + 6 || (oOf(q) >= o - 1 && (q.age || 27) <= Math.max(24.5, (p.age || 27) + 1.5)))) asks.push([(.3 + .4 * V) * Math.min(1, (26 - yAge(p)) / 1.5), 'Keeps its young players', 'he is good already and still improving']);
+      // a good player doesn't leave for a much worse one plus cap relief or a pile of 2nds. It takes a 1st or a real prospect (Jacob 12/25)
+      const age = p.age || 27, bestIn = r.s.inP.filter(q => oOf(q) === i1)[0], older = bestIn && age0(bestIn) >= 30 ? Math.max(0, Math.min(6, age0(bestIn) - age - 2)) * .5 : 0, gap = o - i1 + (o >= i1 ? older : 0), xp = p.sal / fairPay(o), badF = age >= 27 && (p.years || 1) >= 2 ? Math.max(0, Math.min(1, (xp - 1.8) / 1)) : 0;   // 0 = fair enough, 1 = nobody wants the deal (Jacob 12/26: Brooks for Mann, Ingram for Poole)
+      const real = S1(pin.filter((x, j) => r.s.pkIn[j].p && r.s.pkIn[j].p.rd === 1)) + S1(inV.map((x, j) => (r.s.inP[j].age || 27) <= 23.5 && oOf(r.s.inP[j]) >= 72 ? Math.max(0, x.v) : 0));
+      if (o >= 76 && badF < 1 && gap >= (age <= 30 ? 3 : age < 32 && bestIn && age0(bestIn) >= age ? 4 : 5) && age <= 33 && real < V + .1) asks.push([(1 - badF) * (.35 + .5 * V + .03 * Math.max(0, gap - 5)) * Math.max(.3, 1 - real / Math.max(.1, V + .1)), 'Wants a real piece back', 'a 1st or a good prospect, not salary relief and 2nds']);
+      // lottery rookies almost never move during the season (3 since 2011): it takes a real step up (Jacob 12/26)
+      if (p.dpk && p.dpk <= 14 && !(p.exp || 0) && o >= 68 && !r.s.inP.some(q => oOf(q) >= Math.max(84, o + 10) && age0(q) <= 29)) asks.push([.25 + .4 * V, 'Keeps its young players', 'a lottery pick in his first season']);
+      // a first round pick in his first three seasons: of 75 traded in season since 2011, only 11 brought back just a bench vet and 2 of those were in their first two years (recent_firsts.py; Jacob 12/26: Topić for Potter or Bamba)
+      if (p.dpk && p.dpk <= 30 && (p.exp || 0) <= 2 && (p.age || 27) <= 24.5 && !p.talk && real < .3 && !r.s.inP.some(q => oOf(q) >= Math.max(77, o + 5) || (oOf(q) >= Math.max(75, o) && (q.age || 27) <= 26.5) || ((q.age || 27) <= 24.5 && (oOf(q) >= o + 3 || (oOf(q) >= o - 1 && q.dpk && q.dpk <= p.dpk + 8 && (q.exp || 0) <= (p.exp || 0) + 1))))) asks.push([((p.exp || 0) <= 1 ? (p.dpk <= 14 ? .45 : .35) : p.dpk <= 14 ? .25 : .15) * (1 - real / .3) + .3 * V, 'Keeps its young players', 'a recent first round pick for just a bench player']);
+      // a young player for just an older one: 22 of 106 real in season trades of a young rotation player since 2011, mostly former picks who hadn't worked out (Jacob 12/26: Scoot for Strus)
+      if (yAge(p) <= 26 && o >= 67 && !p.talk && bestIn && i1 < o + 9 && !r.s.inP.some(q => (q.age || 27) <= 24.5 && oOf(q) >= o - 4)) { const c01 = x => Math.max(0, Math.min(1, x)), ba = age0(bestIn), ya = yAge(p), old = c01((ba - ya - 3) / 2) * c01((ba - 26) / 2.5) * c01((26 - ya) / 1.2) * c01((o + 9 - i1) / 4) * c01(1 - real / .4) * (1 - moveOn(p)); if (old > .05) asks.push([old * (.2 + .6 * V), 'Keeps its young players', 'only an older player coming back']) }
+      // contenders don't give up a player 27 or under for an older one who isn't better
+      if (T.stance === 'Buy' && o >= 78 && age <= 27.5 && !r.s.inP.some(q => oOf(q) >= o + 3 || (oOf(q) >= o - 2 && (q.age || 27) <= age + 2))) asks.push([.25 + .4 * V, 'Needs him this season', 'he is the best player in the deal and still young']);
+      // and not for two lesser ones either (Jacob 12/26: McDaniels for Hield and Tre Jones, Suggs for Patrick Williams and Tre Jones)
+      if (T.stance === 'Buy' && o >= 80 && age <= 29 && i1 < o && r.s.inP.length > r.s.outP.length && real < .5) asks.push([Math.min(1, .5 + .5 * (o - i1 - 1)) * Math.min(1, (30 - age) / 2) * (.25 + .4 * V) * (1 - real / .5), 'Needs him this season', 'two lesser players do not replace him']);
+      // small savings don't sell a clearly better player who isn't older (Jacob 12/26: Gui Santos for Plowden, Jović for A.J. Green)
+      if (o >= 71 && o < 76 && bestIn && i1 <= o - 4 && age <= 30 && age <= Math.max(25.5, age0(bestIn) + 2) && real < .3) asks.push([(.25 + .04 * Math.min(5, o - i1 - 4) + .5 * V) * (1 - badF) * (1 - real / .3), 'Wants a real piece back', 'he is clearly the better player']);
+      // a useful vet still costs something (McConnell for Batum)
+      if (o >= 75 && age > 33 && bestIn && i1 <= o - 5 && !r.s.pkIn.length) asks.push([.15 + .03 * Math.min(5, o - i1 - 5), 'Wants a real piece back', 'he still helps, so it takes a pick or a better player']) });
+    const q = asks.sort((a, b) => b[0] - a[0])[0]; if (q && cf < q[0]) { parts.push([q[1], cf - q[0], q[2]]); tot -= q[0] - cf } }
+  // one player for one player: teams mostly stay put unless there's a clear reason (Jacob 12/26). Only 6 of 785 real two team trades sent a good player 23 or under each way
+  let stay = 0;
+  { const mainO = r.s.outP.filter(p => oOf(p) >= 72), mainI = r.s.inP.filter(p => oOf(p) >= 72);
+    if (mainO.length === 1 && mainI.length === 1 && oOf(mainO[0]) >= 74 && !mainO[0].talk) { const p = mainO[0], q = mainI[0], V = Math.max(0, outV[r.s.outP.indexOf(p)].v), yng = age0(p) <= 24.5 && age0(q) <= 24.5;
+      const alike = Math.max(0, 1 - Math.abs(age0(p) - age0(q)) / 8) * Math.max(0, 1 - Math.max(0, oOf(q) - oOf(p)) / 6), f1 = S1(pin.filter((x, j) => r.s.pkIn[j].p && r.s.pkIn[j].p.rd === 1));
+      stay = Math.max(0, alike * (yng ? .15 + .3 * V : .06 + .12 * V) - .5 * f1);
+      if (stay > .02) { parts.push(['Would rather stay put', -stay, 'too close to who they already have']); tot -= stay } else stay = 0 } }
   if (cf > 0) { parts.push(['Core player', -cf, 'they want a clear overpay']); tot -= cf }
-  return { total: tot, raw: tot - lift, parts, g, stance: T.stance || 'Hold', clash: parts.some(x => x[0] === 'Plan clash'), similar: parts.some(x => x[0] === 'Similar players'), core: cf, corePrem: cprem, coreP: cp };
+  let lift = 0;
+  // two players this close: front offices disagree, so a deal already within half a first of even is never a flat no
+  if (bi && bo && !cf && !prosVet && !(stay && age0(bi) <= 24.5 && age0(bo) <= 24.5) && bi.sal / Math.max(bo.sal, .5) >= .7 && bi.sal / Math.max(bo.sal, .5) <= 1.43 && oOf(bo) < 88 && Math.abs(oOf(bi) - oOf(bo)) <= 3 && Math.abs((bi.age || 27) - (bo.age || 27)) <= 4) { const pkO = Math.min(0, S1(pin) - S1(pout)), floor = -.3 + pkO; if (tot < floor && tot >= -SIM_MAX + pkO) { parts.push(['Similar players', floor - tot, `close call · ${sm1(tot)} without this`]); lift = floor - tot; tot = floor } }
+  const od = (d, l) => `${d * k * 100 >= 0 ? '+' : '−'}${Math.abs(d * k * 100).toFixed(1)} points`;
+  return { odds: [od(T.d_title || 0), od(T.d_top6 || 0)], total: tot, raw: tot - lift, parts, g, stance: T.stance || 'Hold', now: w, clash, similar: lift > 0, core: cf, corePrem: cf, coreP: cp, get: S1(inV.map(x => Math.max(0, x.v))) + S1(pin), give: S1(outV.map(x => Math.max(0, x.v))) + S1(pout) };
 }
 function dealCheck(res) {
   const ts = Object.keys(res), G = ts.map(t => [t, res[t].gain.total]).sort((a, b) => a[1] - b[1]);
@@ -258,7 +336,7 @@ function evaluate(st) {
     if (T.roster - s.outP.length + s.inP.length > Math.max(15, T.ros_max || 15)) { const n = T.roster - s.outP.length + s.inP.length - Math.max(15, T.ros_max || 15);
       [...mine.filter(p => !outN.has(p.name)), ...s.inP].sort((a, b) => (a.value ?? 0) - (b.value ?? 0)).slice(0, n).forEach(p => { const pay = p.sal * ((D.left_frac ?? .5) + Math.max(0, (p.years || 1) - 1)); cut.push({ name: p.name, cost: Math.max(0, eff(p, rA) + pay) }) }) }
     const sur2 = sur - cut.reduce((a, c) => a + c.cost, 0);
-    const opF = window.TE && window.TE.opinion, opin = opF ? Math.max(-.35, Math.min(.35, s.inP.reduce((a, p) => a + opF(t, p, st), 0) - s.outP.reduce((a, p) => a + opF(t, p, st), 0))) : 0;
+    const opF = window.TE && window.TE.opinion, opin = opF ? Math.max(-.35, Math.min(.35, s.inP.reduce((a, p) => a + opF(t, p, st), 0) - s.outP.reduce((a, p) => { const o = opF(t, p, st); return a + (o < 0 && (p.ovr || 66) >= 78 ? .5 * o : o) }, 0))) : 0;
     const pkv = s.pkIn.reduce((a, e) => a + e.v, 0) - s.pkOut.reduce((a, e) => a + e.v, 0);
     const nxt = s.inP.reduce((a, p) => a + p.next, 0) - s.outP.reduce((a, p) => a + p.next, 0);
     const w = [3, 2, 1], nd = T.needs; const fit = s.inP.map(p => { let a = 0, b = 0; nd.forEach((n, i) => { if (p.skills[n.need] != null) { a += w[i] * p.skills[n.need]; b += w[i] } }); return b ? a / b : null });
@@ -565,7 +643,7 @@ ${line('Cost of the trade', z => per(z, (z, t) => sm(z.r[t].after - z.r[t].befor
   };
 }
 // engine for GM mode (gm.js): same rules, same "would they do it", same simulation
-window.TE = { kickOf, PROT, mate, ev, swapGain, D, PL, PK, TEAMS, reindex, evaluate, dealCheck, okFor, gainOf, simulate, findDeals, findP, key, clone, share, sv, rotStr, rotDelta, tax, status, pickEntry, CLOSE, FIRST_M, GW, DEPTH_K, DEPTH_LAM };
+window.TE = { coreAge, yAge, teamVal, playParts, nowOf, pickNeed, fairPay, kickOf, PROT, mate, ev, swapGain, D, PL, PK, TEAMS, reindex, evaluate, dealCheck, okFor, gainOf, simulate, findDeals, findP, key, clone, share, sv, rotStr, rotDelta, tax, status, pickEntry, CLOSE, FIRST_M, GW, DEPTH_K, DEPTH_LAM };
 if (document.getElementById('tm-controls')) {
 readHash(); controls(); go(true); finder(); savedUI();
 window.addEventListener('hashchange', () => { readHash(); controls(); go(true) });
