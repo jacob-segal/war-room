@@ -2192,20 +2192,20 @@ function pbCheck(d) {   // the accuracy scan for one built situation: every name
   return null }
 async function prebuildRun() {
   try { DUSED = (await (await fetch('daily_used.json', { cache: 'no-store' })).json()) || {} } catch (e) { DUSED = {} }   // 12/7: dailies that already went out stay fixed
-  const out = { asof: D.asof, ran: new Date().toISOString(), ok: [], kinds: {}, fail: {}, errors: [] }, all = dailyCands(), P = all.filter(c => !dIsDaily(c));
+  const out = { asof: D.asof, ran: new Date().toISOString(), ok: [], kinds: {}, fail: {}, errors: [] }, all = dailyCands(), [sh, nsh] = ((/[?&]shard=(\d+)-(\d+)/.exec(location.search) || [0, 0, 1]).slice(1).map(Number)), P = all.filter(c => !dIsDaily(c)).filter((c, i) => i % nsh === sh);   // 12/26: split across browsers
   out.total = all.length; out.practice = P.length; pickDaily.why = {};
   for (const c of P) { const g0 = G, t0 = T0; let d = null;
     try { d = await pickDaily([c], 0, rngf(1), () => { }, true) } catch (e) { out.errors.push(dKey(c) + ': ' + String(e.message).slice(0, 80)) } finally { G = g0; T0 = t0 }
     if (!d) continue; const bad = pbCheck(d); if (bad) { out.fail[bad] = (out.fail[bad] || 0) + 1; continue }
     out.ok.push(dKey(c)); out.kinds[c.kind] = (out.kinds[c.kind] || 0) + 1 }
   out.why = pickDaily.why;
-  out.days = []; const id0 = dailyId();
-  for (let id = id0; id < id0 + 7; id++) { let { tries, rnd } = dailyTries(id), dd = null, chk = 'none built';
+  out.days = []; const id0 = dailyId(), nDays = 0;   // 12/26: the daily is One More now, so only practice situations are built
+  for (let id = id0; id < id0 + nDays; id++) { let { tries, rnd } = dailyTries(id), dd = null, chk = 'none built';
     const used = new Set(out.days.map(x => x.key)), recent = out.days.slice(-3).map(x => x.team); const lastK = out.days.length ? out.days[out.days.length - 1].kind : null; tries = tries.filter(c => !used.has(dKey(c)) && !recent.includes(c.team) && c.kind !== lastK);   /* no repeats: a new situation and a new team each day */
     for (let a = 0; a < 6 && tries.length; a++) { const g0 = G, t0 = T0; try { dd = await pickDaily(tries, id, rnd, () => { }, false) } catch (e) { out.errors.push('daily ' + id + ': ' + e.message); dd = null } finally { G = g0; T0 = t0 }
       if (!dd) break; chk = pbCheck(dd) || 'ok'; if (chk === 'ok') break; const k = dKey(dd); tries = tries.filter(c => dKey(c) !== k); dd = null; rnd = rngf(hashStr('wr-daily-' + id + '-' + a)) }
     out.days.push(dd ? { id, key: dKey(dd), kind: dd.kind, team: dd.team, check: 'ok' } : { id, key: null, check: chk }) }
-  out.daily = out.days[0];
+  out.daily = out.days[0] || null;
   try { await fetch('/prebuild-result', { method: 'POST', body: JSON.stringify(out) }) } catch (e) { }
   document.body.innerHTML = '<pre id="pb">' + esc(JSON.stringify(out)) + '</pre>' }
 function dailyTries(id) { const rnd = rngf(hashStr('wr-daily-' + id)), all = dailyCands();

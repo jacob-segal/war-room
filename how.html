@@ -77,7 +77,7 @@ footer{max-width:900px;margin:56px auto 0;padding:18px 20px 40px;display:flex;fl
 <li>📊&nbsp; Overall's box score counts for team strength (half, with impact). Trade answers run on talent, age and what each team is trying to do.</li>
 <li>🟢&nbsp; <b>Simple view</b> is on by default: it hides the Cap, Stats and Schedule tabs and folds the cap math away. Same game, same rules. Flip the Simple switch off for every number.</li>
 <li>ⓘ&nbsp; Tap the small <b>i</b> next to a CBA term (tax, aprons, salary matching, dead money) for a two line explainer and a link to the full guide below.</li>
-<li>📅&nbsp; Short on time? The <b>Daily challenge</b> is 3 multiple choice rounds, about a minute, and teaches one CBA rule a day.</li>
+<li>📅&nbsp; Short on time? The <b>Daily challenge</b> gives everyone the same team. Trade up until somebody says no. It takes a few minutes, one run a day.</li>
 </ul></div>
 <nav class="hw-toc" aria-label="On this page"><a href="#cba">📜&nbsp; CBA guide</a><a href="#wins">What wins</a><a href="#ovr">Overall</a><a href="#imp">Impact</a><a href="#value">Player value</a><a href="#fit">Team fit</a><a href="#trade">Trade answers</a><a href="#rules">Special rules</a><a href="#talks">Patience and calls</a><a href="#league">League trades</a><a href="#games">Games and box scores</a><a href="#rot">Rotation</a><a href="#grade">Grade and score</a><a href="#tests">Backtests</a><button type="button" class="hw-all" id="hw-all">Open all</button></nav></section>
 
@@ -208,6 +208,9 @@ footer{max-width:900px;margin:56px auto 0;padding:18px 20px 40px;display:flex;fl
 <li><b>Contenders replace who they send.</b> A contender giving up one of its six best players wants someone close to as good back. When good teams made that trade midseason, 57% got a similar player (46 trades).</li>
 <li><b>No piles for a star.</b> A team giving up the clear best player in a deal (84+) wants about 30% extra when only smaller pieces come back (game rule).</li>
 <li><b>Prospect for a vet</b> (game rule, not backtested). No team trades a first round pick from the last four drafts (24 or under) for a player 31 or older unless a first round pick comes back.</li>
+<li><b>Minutes at his spot</b> (game rule). A team only has so many minutes at each position. A player who wouldn't get on the floor adds less to your wins, and a team pays less for a player it has no minutes for.</li>
+<li><b>High picks early on</b> (game rule, not backtested). A lottery pick in his first two seasons who is already good costs more than his numbers say. The price comes down in year three.</li>
+<li><b>Franchise stars</b> (game rule, not backtested). A team that isn't rebuilding wants real picks on top to move a star 27 or younger for someone older or a little worse.</li>
 <li><b>Teams disagree on players</b> (game rule, not backtested). In Deadline Run, every other team has its own read on each player, up to 0.3 of a 1st higher or lower than your numbers. About two thirds is scouting, set at random when your run starts, and a third is need: is he strong where they're weak? It never changes during your run. Look for 📈 and 📉 on the trade screen, or open a player on the Roster page to see who's highest on him. The rest of the league's trades and the daily don't use it.</li>
 <li><b>Similar players</b> (game rule, not backtested). When the main players are within 3 overall and on similar pay and close in age, a deal that is already close (within half a 1st) is never below about 10% yes. Front offices disagree about players that close. It doesn't rescue a bad contract.</li>
 <li><b>Years in the league.</b> A role player's room to grow depends on his age and on how long he's been in the league. Players the same age and just as good do a little worse later on for every extra season they've already had, so a 24 year old rookie can have as much ahead of him as a 22 year old in his third season. That comes from 1,918 player seasons since 2011. It fades out for good players, where it isn't clear.</li>
@@ -222,15 +225,16 @@ footer{max-width:900px;margin:56px auto 0;padding:18px 20px 40px;display:flex;fl
 
 <section id="daily" class="hw-s"><details class="hw-d"><summary><h2>How the daily works</h2></summary>
 <ul>
-<li><b>One a day, the same for everyone.</b> A new daily goes up at 3 AM Pacific. Everyone gets the same team, the same job and the same options.</li>
-<li><b>Your job.</b> Each daily gives you a team and one problem to fix: get under the tax or an apron, cut salary, move a star who wants out, upgrade a weak starter, and more.</li>
-<li><b>3 rounds, 4 choices.</b> Each round you pick one of 3 real trade offers or Stay put. What you pick changes the next round's calls, so there are 64 possible paths.</li>
-<li><b>Plan it or play it blind.</b> Plan it, and you can see what each move opens up, compare up to 3 plans and change your mind before making all 3 moves at once. Play it blind, and every pick is final with no look ahead, which is harder. Your result shows which way you played, and you're compared with simulated GMs who played the same way.</li>
-<li><b>One campaign to 100.</b> One set of moves scores 100, and it is always reachable. Make any of its moves and the rest stay on the table, so the order doesn't matter. Fix the job and you score at least 56. Miss it and the most you can get is 59.</li>
-<li><b>The job isn't handed to you.</b> A trade that does the job usually shows up, but not every round. Pass on it and it may not come back.</li>
-<li><b>Your report.</b> Each round gets a block: 🟩 the best option that round, 🟨 the second best, 🟥 worse. Copy or share your blocks and score, then see the campaign to 100 and the CBA rule behind the day.</li>
-<li><b>Every trade is real.</b> Each offer is one the other team would actually accept, with legal salary matching, and every team gets something back. The options are built and checked the morning before: names on the right teams, nobody hurt coming in, no player in two trades.</li>
-<li><b>Practice.</b> Want more? Practice gives you a random situation in the same format any time, with its own save and nothing to share.</li>
+<li><b>One team a day, the same for everyone.</b> A new daily goes up at 3 AM Pacific. All 30 teams come up before any of them repeats.</li>
+<li><b>Trade up.</b> Each screen shows three trades that make your team better. Pick one and offer it. If they say yes, it's real: your roster, payroll and picks change, and the next three come from the team you have now.</li>
+<li><b>One no and you're done.</b> You get one run a day and up to 10 trades. You keep the wins you added. The first trades are easy to get a yes on, and they get harder as you go.</li>
+<li><b>Read the other team.</b> Contenders want help now. Rebuilding teams want young players and picks. Teams short on 1sts pay more for them. Teams hold on to their young players and their best players, and a trade can change what a team is trying to do.</li>
+<li><b>Your score is wins.</b> It's how many wins the trades add to your season. It depends on your roster, so a third center who won't play adds very little.</li>
+<li><b>The money move.</b> Every screen has one. The other team always says yes, and it always costs you wins. It clears payroll or gets you picks to trade. Sometimes you need it to keep going, and sometimes it's a trap.</li>
+<li><b>Locked trades.</b> A trade that breaks a cap rule still shows up, with the rule that blocks it. If all three are locked, you can stop, or make the money move and keep going.</li>
+<li><b>Your result.</b> 🟩 is a yes, 🟦 is a money move, 🟥 is the no that ended it and 🔒 means you got locked out. You also see how you did against simulated GMs and the best path anyone could have taken that day.</li>
+<li><b>Streaks.</b> Play every day to keep yours going. It's saved in your browser.</li>
+<li><b>Practice.</b> <a href="daily?practice">Practice</a> gives you a random team with a problem to fix, any time, with nothing to share.</li>
 </ul>
 </details></section>
 

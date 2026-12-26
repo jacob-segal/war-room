@@ -93,13 +93,19 @@ function sv(p) { let s = p.str != null ? p.str : (p.imp || 0); SVF = SVF || svFi
 // suggests minutes: top 10 players who play, by overall; each gets 70% from a ladder (34 for the best down to 8 for the 10th) and
 // 30% from his real minutes, scaled to 240, max 40. A move's on paper change = strength after minus strength before
 const ROT_LADDER = [34, 33, 32, 31, 30, 24, 20, 16, 12, 8];
-function rotStr(ps) {
-  const play = ps.filter(p => !p.dead && (p.mpg || 0) > 0).sort((a, b) => (b.ovr || 0) - (a.ovr || 0) || (b.mpg || 0) - (a.mpg || 0)).slice(0, 10);
-  if (!play.length) return 0;
-  const w = play.map((p, i) => ROT_LADDER[i]);   // 12/7: minutes by rotation slot only. Using a newcomer's old team minutes let a 10th man
-  // who played 18 a night elsewhere take normalized minutes from the stars, so adding a better bench player could lower a team
-  const k = 240 / w.reduce((a, b) => a + b, 0); return play.reduce((a, p, i) => a + sv(p) * Math.min(40, w[i] * k) / 48, 0);
-}
+// 12/26 Jacob (Sengun, Davis, Clingan and Queta together graded as a great team): only so many minutes exist at each spot. 48 a night at
+// each of the five, and players slide to any spot they've really played (10%+ of their minutes, posmix.py), so lineups reshuffle to fit. Down the list by overall, each player takes the next
+// slot as far as his spot has room. What he can't use goes to the next man who fits
+const spotsOf = p => p.omsp || ({ PG: 1, SG: 2, SF: 4, PF: 8, C: 16 })[p.pp] || 31, N1 = [...Array(32)].map((_, i) => [1, 2, 4, 8, 16].filter(b => i & b).length);
+function rotMin(ps) {   // [player, minutes, minutes he'd get if position didn't matter]
+  const L = ps.filter(p => !p.dead && (p.mpg || 0) > 0).sort((a, b) => (b.ovr || 0) - (a.ovr || 0) || (b.mpg || 0) - (a.mpg || 0)), load = Array(32).fill(0), out = []; if (!L.length) return out;
+  const n = Math.min(10, L.length), k = 240 / ROT_LADDER.slice(0, n).reduce((a, b) => a + b, 0), 
+    // the most minutes he can get if everyone else is allowed to slide to another spot they play: for every group of spots, players who can only play there can't pass 48 a spot
+    free = p => { const m = spotsOf(p); let f = 48; for (let S = 1; S < 32; S++) if ((S & m) === m) f = Math.min(f, 48 * N1[S] - load[S]); return f }, use = (p, x) => { const m = spotsOf(p); for (let S = 1; S < 32; S++) if ((S & m) === m) load[S] += x }; let slot = 0, tot = 0, carry = 0;
+  L.forEach((p, i) => { const full = i < n ? Math.min(40, ROT_LADDER[i] * k) : 0; if (slot >= n) { if (full) out.push([p, 0, full]); return } const want = Math.min(38, ROT_LADDER[slot] * k + carry), m = Math.max(0, Math.min(want, free(p))); if (m < 6) { if (full) out.push([p, 0, full]); return } use(p, m); out.push([p, m, full]); tot += m; carry = Math.max(0, ROT_LADDER[slot] * k + carry - m); slot++ });
+  for (const r of [...out].reverse()) { if (tot >= 239.9) break; if (!r[1]) continue; const a = Math.max(0, Math.min(38 - r[1], free(r[0]), 240 - tot)); r[1] += a; tot += a; use(r[0], a) }
+  if (tot < 239.9 && L.length > 5) out.push([null, 240 - tot, 0]); return out }
+function rotStr(ps) { const R = rotMin(ps); return R.reduce((a, [p, m]) => a + (p ? sv(p) : Math.min(-.6, SVF && SVF.ok ? SVF.R : -1)) * m / 48, 0) }
 // change in a team's strength when players leave and join it
 function rotDelta(t, inP, outP) { const out = new Set(outP.map(p => p.name)), cur = (PL[t] || []).filter(p => !p.dead);
   return rotStr([...cur.filter(p => !out.has(p.name)), ...inP]) - rotStr(cur) }
@@ -171,7 +177,7 @@ const TIERS = [1, .92, .75, .55, .4];                                           
 const ICON = { 'Stephen Curry': 'GSW', 'Nikola Jokić': 'DEN', 'Jayson Tatum': 'BOS', 'Joel Embiid': 'PHI', 'Devin Booker': 'PHX', 'Jamal Murray': 'DEN', 'Bam Adebayo': 'MIA', 'Damian Lillard': 'POR' };   // stars with 8+ seasons for this team: the fans and the owner come first (Jacob 12/25)
 const age0 = p => p.age || 27;
 const isIcon = (t, p) => ICON[p.name] === t && oOf(p) >= 84;
-function franchise(t, p) { const o = oOf(p); return !p.talk && (o >= 92 || (o >= 88 && (p.age || 27) <= 31) || (o >= 80 && (p.age || 27) <= 24.5) || (p.dpk && p.dpk <= 5 && (p.exp || 0) <= 1 && o >= 72) || isIcon(t, p)) }
+function franchise(t, p) { const o = oOf(p); return !p.talk && (o >= 92 || (o >= 88 && (p.age || 27) <= 31) || (o >= 86 && (p.age || 27) <= 26.9) || (o >= 80 && (p.age || 27) <= 24.5) || (p.dpk && p.dpk <= 5 && (p.exp || 0) <= 1 && o >= 72) || isIcon(t, p)) }
 function gainOf(t, r) {
   const T = D.teams[t], w = nowOf(t), g = GW[T.stance] || GW.Hold, k = r.dNet / 2, mon = (r.taxB - r.taxA) + r.cash, sm1 = v => fu(v);
   // a team with a young or middle aged core doesn't go all in on a player 33 or older
@@ -188,6 +194,7 @@ function gainOf(t, r) {
   const parts = [['Players', inP - S1(outV.map(x => x.v)), ''], ['Helps them win now', Math.max(-1, Math.min(1, now)), `${r.dNet > 0 ? '+' : ''}${(+r.dNet).toFixed(1)} per 100`], ['Contracts (role players)', pay, sm(r.sur)], ['Draft picks', S1(pin) - S1(pout), f2(r.pkv)], ['Money (tax saved + cash)', cut(.5 * mon / FIRST_M), sm(mon)]];
   if (Math.abs(room) > .001) parts.push(['Room under the tax and aprons', cut(room), room > 0 ? 'gets under a line' : 'goes over a line']);
   if (r.cut && r.cut.length) parts.push(['Roster spots', -.06 * r.cut.length, `must waive ${r.cut.length}`]);
+  { const outN = new Set(r.s.outP.map(p => p.name)), aft = rotMin([...(PL[t] || []).filter(p => !outN.has(p.name)), ...r.s.inP]); let c = 0; r.s.inP.forEach((p, i) => { const z = aft.find(x => x[0] === p); if (z && z[2] >= 14) c += Math.max(0, 1 - z[1] / z[2] - .15) * Math.max(0, inV[i].v) * (.25 + .35 * w) }); if (c > .02) parts.push(['No minutes at his spot', -Math.min(1.2, c), 'they already have players there']) }
   if (r.opin) parts.push(['Their read on the players', r.opin, `${fu(r.opin)} of a 1st`]);
   { const mo = Math.max(0, ...r.s.outP.map(p => r.s.inP.some(q => oOf(q) >= oOf(p)) ? moveOn(p) : 0)); if (mo > .05) parts.push(['Ready to move on', .2 * mo, "he hasn't worked out here"]) }
   let tot = parts.reduce((a, x) => a + x[1], 0);
@@ -198,21 +205,39 @@ function gainOf(t, r) {
   if (prosVet && tot > -0.6) { parts.push(['Prospect for a vet', -0.6 - tot, 'keeps its young pick']); tot = -0.6 }
   // cornerstones: a fair price isn't enough. They want more than he's worth, and one real centerpiece coming back
   const cp = window.TE && window.TE.corePlayers ? window.TE.corePlayers(t, r.s.outP) : r.s.outP.filter(p => franchise(t, p)); let cf = 0;
-  r.s.outP.forEach((p, i) => { const fr = franchise(t, p), core = cp.includes(p); if (!fr && !core) return; const V = outV[i].v; cf += V * (fr ? (T.stance === 'Buy' ? .4 : .3) : .12) + (fr ? .15 : .05) + (isIcon(t, p) ? .25 : 0);
+  r.s.outP.forEach((p, i) => { const fr = franchise(t, p), core = cp.includes(p); if (!fr && !core) return; const V = outV[i].v; cf += V * (fr ? (T.stance === 'Buy' ? .4 : .3) : .12) + (fr ? .15 : .05) + (isIcon(t, p) ? .7 + .5 * V : 0);
     if (fr && (p.age || 27) <= 21.5) { const bq = Math.max(0, ...r.s.inP.filter(q => (q.age || 27) <= 28).map(oOf)), f = Math.max(0, Math.min(1, (95 - bq) / 4)); cf += f * (.1 + .75 * V + Math.max(0, S1(inV.map(x => x.v)) - V) * .8) }   // nobody goes all in with a 19 to 21 year old they built around (Jacob 12/25: Boozer)
+    // a star is never one of many: without a real centerpiece back they keep him (89+ since 2011: an 84 back and two 1sts, middle case)
+    if (fr && T.stance !== 'Sell' && oOf(p) >= 88) { const gp = oOf(p) - Math.max(0, ...r.s.inP.map(oOf)); if (gp > 5) cf += Math.min(1, (gp - 5) / 6) * (.3 + .4 * V) }
     if (fr) { const back = Math.max(0, ...inV.map(x => x.v), S1(pin.filter((x, j) => r.s.pkIn[j].p && r.s.pkIn[j].p.rd === 1))); if (back < .4 * V) cf += .5 * (.4 * V - back) + .3 } });
   // things a team wants extra for, on top of a fair price. Only the biggest one counts
-  { const o1 = Math.max(0, ...r.s.outP.map(oOf)), i1 = Math.max(0, ...r.s.inP.map(oOf)), asks = [], top6 = (PL[t] || []).filter(p => !p.dead).sort((a, b) => oOf(b) - oOf(a)).slice(0, 6).map(p => p.name);
+  { const o1 = Math.max(0, ...r.s.outP.map(oOf)), i1 = Math.max(0, ...r.s.inP.map(oOf)), asks = [], rk = (PL[t] || []).filter(p => !p.dead).sort((a, b) => oOf(b) - oOf(a)).map(p => p.name), top6 = rk.slice(0, 6), top8 = rk.slice(0, 8), f1 = S1(pin.filter((x, j) => r.s.pkIn[j].p && r.s.pkIn[j].p.rd === 1)), raw1 = r.s.pkIn.reduce((a, e) => a + (e.p && e.p.rd === 1 ? e.v : 0), 0);
     r.s.outP.forEach((p, i) => { const V = Math.max(0, outV[i].v), o = oOf(p);
       if (o > 82 && i1 < o - 3 && !(age0(p) >= 27 && (p.years || 1) >= 2 && p.sal > 1.55 * fairPay(o))) asks.push([.3 * V * Math.min(1, (o - 82) / 3), 'Giving up the best player', 'they want extra for a pile of smaller pieces']);
       // good teams that trade a top 6 player in season usually get a similar player right back (57%, 46 trades)
       if (T.stance === 'Buy' && o >= 78 && i1 < o - 3 && top6.includes(p.name)) asks.push([.25 + .3 * V, 'Needs him this season', 'a contender wants someone who can replace him']);
+      // contenders don't sell the players they win with for picks: 0 of 33 did it in season since 2011 (contend.py). Fading players on bad deals are the exception (Odom, Granger)
+      { const gp = o - i1, xc = p.sal / fairPay(o), fade = Math.max(age0(p) >= 27 && (p.years || 1) >= 2 ? Math.max(0, Math.min(1, (xc - 1.6) / .8)) : 0, age0(p) >= 31 && xc > 1.25 ? .5 : 0);
+        if (T.stance === 'Buy' && o >= 77 && top8.includes(p.name) && gp > 1.5) asks.push([(1 - .65 * fade) * (lerp(gp, [1.5, 3, 6], [.3, .75, 1]) * (.45 + .8 * V) + lerp(gp, [2, 4], [0, .75]) * f1), 'Needs him this season', 'contenders do not sell a rotation player for picks']);
+        // a good player on a tiny deal can't be replaced by a team over the tax (Jacob 12/26: Pritchard, Queta)
+        if (T.stance === 'Buy' && r.beforeA > D.tax - 6 && o >= 79 && xc < .5 && i1 < o + 2) asks.push([.2 + .5 * V + (o >= i1 ? .1 : 0), 'Needs him this season', 'they could never replace him at that price']);
+        // good starters in their prime cost 3 to 6 firsts lately (Bane, Bridges, Jackson), not one
+        if (o >= 83 && age0(p) <= 28.5 && xc < 1.6 && gp > 3.5) asks.push([(o >= 85 && age0(p) <= 27 ? 1.7 : 1) * (.5 + .6 * V) * lerp(gp, [3.5, 7], [0, 1]) * lerp(raw1, o >= 85 && age0(p) <= 27 ? [1.5, 3.5] : [1.1, 2], [1, .1]), 'Wants a real piece back', 'a good starter in his prime takes several 1sts or a real player']);
+        if (o >= 84 && gp > 8 && T.stance !== 'Sell') asks.push([(1 - .7 * fade) * (.2 + .35 * V) * lerp(gp, [8, 14], [0, 1]), 'Wants a real piece back', 'nobody close to him is coming back']) }
+      // a good player 25 or under is worth more to his team than one or two picks: a player close to him, or a real haul of 1sts (Jacob 12/26: Clingan for Capela, Smart and picks)
+      if (o >= 82 && age0(p) <= 25.5 && !p.talk) { const bk = Math.max(0, ...r.s.inP.map(q => oOf(q) - Math.max(0, age0(q) - 28) * .8)), gp = o - bk; if (gp > 2) asks.push([(.9 + 1.1 * V) * lerp(gp, [2, 5], [0, 1]) * lerp(raw1, [1.5, 5], [1, .1]), 'Keeps its young players', 'it takes a player close to him, or a real haul of 1sts']) }
+      // lottery picks in their first or second year cost the most, even from a rebuilding team; a third year player some (Jacob 12/26: Acuff and Ace Bailey need more than two 1sts, Keyonte George doesn't)
+      if (o >= 75 && age0(p) <= 24.5 && p.dpk && p.dpk <= 14 && p.exp != null && p.exp <= 2 && !p.talk) { const gp = o - Math.max(0, ...r.s.inP.map(q => oOf(q) - Math.max(0, age0(q) - 23) * .8)); if (gp > 0) asks.push([[1, 1, .4][p.exp] * lerp(o, [75, 78], [.8, 2.4]) * lerp(gp, [0, 3], [0, 1]) * lerp(raw1, [2, 4], [1, .1]), 'Keeps its young players', 'he was a lottery pick a year or two ago, and they are building around him']) }
+      // a young star for a slightly worse, older one: close, but it takes two 1sts on top, not one (Jacob 12/26: Mobley for Morant)
+      if (T.stance !== 'Sell' && o >= 86 && age0(p) <= 27 && !p.talk && r.s.inP.length) { const b2 = [...r.s.inP].sort((x, y) => oOf(y) - oOf(x))[0], gp = o - oOf(b2) + Math.max(0, age0(b2) - age0(p)) * .25; if (gp > 1) asks.push([1.4 * lerp(gp, [1, 2.2], [0, 1]), 'Keeps its young players', 'he is better and younger, so one 1st on top is not enough']) }
+      // a team built on young players doesn't give a good one 27 or under for someone 33 or older, unless he's a star (Jacob 12/26: Vassell for Harden)
+      if (T.stance !== 'Sell' && age0(p) <= 27.5 && o >= 76 && coreAge(t) < 27.5 && r.s.inP.length && !p.talk && !r.s.inP.some(q => (age0(q) < 32.5 && oOf(q) >= o - 1) || (oOf(q) >= 90 && oOf(q) >= o + 6))) { const b1 = [...r.s.inP].sort((a, b) => oOf(b) - oOf(a))[0]; if (age0(b1) >= 32) asks.push([Math.min(1, age0(b1) - 32) * (.8 + .6 * V), 'Keeps its young players', 'too young a team to trade him for a player that old']) }
       // young teams that win now keep their young players unless it's a big upgrade. They'd rather send picks
       if (T.stance !== 'Sell' && youngCore(t) && (p.age || 27) <= 23.5 && o >= 68 && !r.s.inP.some(q => oOf(q) >= Math.max(82, o + 10) && (oOf(q) >= 88 || (q.age || 27) <= 33))) asks.push([.35 + .5 * V, 'Keeps its young players', 'only moves them for a big upgrade']);
       // nobody sells a good young player for an older one who is only a little better
       if (yAge(p) < 26 && (p.age || 27) < 26 && o >= 76 && !r.s.inP.some(q => oOf(q) >= o + 6 || (oOf(q) >= o - 1 && (q.age || 27) <= Math.max(24.5, (p.age || 27) + 1.5)))) asks.push([(.3 + .4 * V) * Math.min(1, (26 - yAge(p)) / 1.5), 'Keeps its young players', 'he is good already and still improving']);
       // a good player doesn't leave for a much worse one plus cap relief or a pile of 2nds. It takes a 1st or a real prospect (Jacob 12/25)
-      const age = p.age || 27, bestIn = r.s.inP.filter(q => oOf(q) === i1)[0], older = bestIn && age0(bestIn) >= 30 ? Math.max(0, Math.min(6, age0(bestIn) - age - 2)) * .5 : 0, gap = o - i1 + (o >= i1 ? older : 0), xp = p.sal / fairPay(o), badF = age >= 27 && (p.years || 1) >= 2 ? Math.max(0, Math.min(1, (xp - 1.8) / 1)) : 0;   // 0 = fair enough, 1 = nobody wants the deal (Jacob 12/26: Brooks for Mann, Ingram for Poole)
+      const age = p.age || 27, bestIn = r.s.inP.filter(q => oOf(q) >= i1 - 1).sort((a, b) => age0(a) - age0(b))[0], older = bestIn && age0(bestIn) >= 30 ? Math.max(0, Math.min(6, age0(bestIn) - age - 2)) * .5 : 0, gap = o - i1 + (o >= i1 ? older : 0), xp = p.sal / fairPay(o), badF = age >= 27 && (p.years || 1) >= 2 ? Math.max(0, Math.min(1, (xp - 1.8) / 1)) : 0;   // 0 = fair enough, 1 = nobody wants the deal (Jacob 12/26: Brooks for Mann, Ingram for Poole)
       const real = S1(pin.filter((x, j) => r.s.pkIn[j].p && r.s.pkIn[j].p.rd === 1)) + S1(inV.map((x, j) => (r.s.inP[j].age || 27) <= 23.5 && oOf(r.s.inP[j]) >= 72 ? Math.max(0, x.v) : 0));
       if (o >= 76 && badF < 1 && gap >= (age <= 30 ? 3 : age < 32 && bestIn && age0(bestIn) >= age ? 4 : 5) && age <= 33 && real < V + .1) asks.push([(1 - badF) * (.35 + .5 * V + .03 * Math.max(0, gap - 5)) * Math.max(.3, 1 - real / Math.max(.1, V + .1)), 'Wants a real piece back', 'a 1st or a good prospect, not salary relief and 2nds']);
       // lottery rookies almost never move during the season (3 since 2011): it takes a real step up (Jacob 12/26)
@@ -228,7 +253,9 @@ function gainOf(t, r) {
       // small savings don't sell a clearly better player who isn't older (Jacob 12/26: Gui Santos for Plowden, Jović for A.J. Green)
       if (o >= 71 && o < 76 && bestIn && i1 <= o - 4 && age <= 30 && age <= Math.max(25.5, age0(bestIn) + 2) && real < .3) asks.push([(.25 + .04 * Math.min(5, o - i1 - 4) + .5 * V) * (1 - badF) * (1 - real / .3), 'Wants a real piece back', 'he is clearly the better player']);
       // a useful vet still costs something (McConnell for Batum)
-      if (o >= 75 && age > 33 && bestIn && i1 <= o - 5 && !r.s.pkIn.length) asks.push([.15 + .03 * Math.min(5, o - i1 - 5), 'Wants a real piece back', 'he still helps, so it takes a pick or a better player']) });
+      if (o >= 75 && (age > 33 || (o < 76 && age > 30)) && bestIn && i1 <= o - 5 && !r.s.pkIn.length) asks.push([.15 + .03 * Math.min(5, o - i1 - 5), 'Wants a real piece back', 'he still helps, so it takes a pick or a better player']) });
+    // nobody gives a useful player on a fair deal away for nothing, or for a much worse player on the same bad kind of deal
+    if (!r.s.pkIn.length) r.s.outP.forEach((p, i) => { const o = oOf(p), xp = p.sal / fairPay(o); if (o >= 74 && !r.s.inP.length && xp < 1.6) asks.push([.2 + .04 * Math.min(6, o - 74) + .3 * Math.max(0, outV[i].v), 'Wants a real piece back', 'he can still play, so it takes at least a 2nd']); if (o >= 74 && o < 78 && age0(p) <= 24.5 && r.s.inP.length && i1 <= o - 3) asks.push([.45 + .5 * Math.max(0, outV[i].v), 'Keeps its young players', 'he is better and younger than what comes back']) });
     const q = asks.sort((a, b) => b[0] - a[0])[0]; if (q && cf < q[0]) { parts.push([q[1], cf - q[0], q[2]]); tot -= q[0] - cf } }
   // one player for one player: teams mostly stay put unless there's a clear reason (Jacob 12/26). Only 6 of 785 real two team trades sent a good player 23 or under each way
   let stay = 0;
@@ -643,7 +670,7 @@ ${line('Cost of the trade', z => per(z, (z, t) => sm(z.r[t].after - z.r[t].befor
   };
 }
 // engine for GM mode (gm.js): same rules, same "would they do it", same simulation
-window.TE = { coreAge, yAge, teamVal, playParts, nowOf, pickNeed, fairPay, kickOf, PROT, mate, ev, swapGain, D, PL, PK, TEAMS, reindex, evaluate, dealCheck, okFor, gainOf, simulate, findDeals, findP, key, clone, share, sv, rotStr, rotDelta, tax, status, pickEntry, CLOSE, FIRST_M, GW, DEPTH_K, DEPTH_LAM };
+window.TE = { coreAge, yAge, teamVal, playParts, nowOf, pickNeed, fairPay, kickOf, PROT, mate, ev, swapGain, D, PL, PK, TEAMS, reindex, evaluate, dealCheck, okFor, gainOf, simulate, findDeals, findP, key, clone, share, sv, rotStr, rotMin, rotDelta, tax, status, pickEntry, CLOSE, FIRST_M, GW, DEPTH_K, DEPTH_LAM };
 if (document.getElementById('tm-controls')) {
 readHash(); controls(); go(true); finder(); savedUI();
 window.addEventListener('hashchange', () => { readHash(); controls(); go(true) });
