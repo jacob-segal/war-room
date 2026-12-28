@@ -1,4 +1,4 @@
-<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>War Room · Daily challenge</title><meta name="description" content="Run an NBA front office to the trade deadline. Every answer tells you why."><meta name="claude:viewport-fit-sides" content="cover"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap"><style>
+<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>War Room · Daily Challenge</title><meta name="description" content="Run an NBA front office to the trade deadline. Every answer tells you why."><meta name="claude:viewport-fit-sides" content="cover"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap"><style>
 /* Layout: analyst console. Sticky tab bar, headline strip, then a two column grid of dense cards. */
 :root{
   --bg:#f4f5f3; --panel:#ffffff; --line:#d9ddd8; --line2:#eceee9;
@@ -202,11 +202,14 @@ header.top::after{display:none}
 .btn{border-radius:999px!important;background:rgba(255,255,255,.04);border-color:var(--line);color:var(--fg)}
 .btn.pri{background:linear-gradient(180deg,#ff9a52,#f07a2a)!important;border-color:#f07a2a!important;color:#1b0e04!important;box-shadow:0 6px 18px rgba(255,138,61,.25)}
 select.jump,input,textarea{background:#0b1222!important;color:var(--fg)!important;border-color:var(--line)!important;border-radius:8px!important}
+/* 12/28 Jacob: every title, tab and button starts each word with a capital. Sentences and descriptions stay normal */
+h1,h2,h3,h4,h5,summary,button,.btn,.gx-btn,.wr-nav a,#om .how b,#om .rib,th,.hw-toc a,.steps .st,.gx-gh b,.gx-mfrom b,body>.on>b{text-transform:capitalize}
+summary small{text-transform:none}
 .pagehead p{color:var(--muted)}
 footer{border-top:1px solid var(--line);color:var(--faint)}
 footer a{color:var(--accent)!important}
 </style><link rel="icon" type="image/svg+xml" href="logo.svg"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#0b1222"><meta property="og:type" content="website"><meta property="og:site_name" content="War Room"><meta property="og:url" content="https://warroomhoops.com/daily"><meta property="og:title" content="War Room Daily #22 · Detroit Pistons"><meta property="og:description" content="Same team for everyone, one run a day. Trade up as far as you can."><meta property="og:image" content="https://warroomhoops.com/daily-card.png?d=22"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="War Room Daily #22 · Detroit Pistons: Trade up. One no and you&#x27;re done."><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="War Room Daily #22 · Detroit Pistons"><meta name="twitter:description" content="Same team for everyone, one run a day. Trade up as far as you can."><meta name="twitter:image" content="https://warroomhoops.com/daily-card.png?d=22"><script>if(location.hostname==='warroomhoops.com'){var s=document.createElement('script');s.type='module';s.src='https://static.cloudflareinsights.com/beacon.min.js';s.setAttribute('data-cf-beacon','{"token":"f0f5b3f96b4543119cede86df40d9d0e"}');document.head.appendChild(s)}</script></head><body data-title="War Room"><header class="top"><div class="wr-bar"><a class="wr-logo" href="./"><svg class="wr-ball" aria-hidden="true" viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" fill="#0b1222" stroke="#ff8a3d" stroke-width="3"/><g fill="none" stroke="#ff8a3d" stroke-width="1.6" opacity=".45"><circle cx="32" cy="32" r="19"/><circle cx="32" cy="32" r="9.5"/><path d="M3 32h58M32 3v58"/></g><path d="M32 32L54.5 13.5A29 29 0 0 1 61 32Z" fill="#ff8a3d" opacity=".32"/><circle cx="44" cy="22" r="6.3" fill="#ff8a3d"/><g fill="none" stroke="#0b1222" stroke-width="1.20" stroke-linecap="round"><path d="M37.7 22h12.6M44 15.7v12.6"/><path d="M40.094 17.086c2.394 2.394 2.394 7.433999999999999 0 9.828M47.906 17.086c-2.394 2.394 -2.394 7.433999999999999 0 9.828"/></g></svg><span>War <b>Room</b></span></a><span class="wr-sub">2026-27 · data through games of Dec 26</span>
-<nav class="wr-nav" aria-label="Pages"><a href="./">Home</a><a href="daily" class=on aria-current=page>Daily<span class=wr-lg> challenge</span></a><a href="play">Deadline Run</a><a href="how">How<span class=wr-lg> it works</span></a><a href="about">About</a></nav></div></header><style>.om-on #gm,.om-on #gx-toast,.om-on #gx-tip1,.om-on .gx-tip,.om-on .pagehead,body:not(.om-on) #om{display:none!important}
+<nav class="wr-nav" aria-label="Pages"><a href="./">Home</a><a href="daily" class=on aria-current=page>Daily<span class=wr-lg> Challenge</span></a><a href="play">Deadline Run</a><a href="how">How<span class=wr-lg> It Works</span></a><a href="about">About</a></nav></div></header><style>.om-on #gm,.om-on #gx-toast,.om-on #gx-tip1,.om-on .gx-tip,.om-on .pagehead,body:not(.om-on) #om{display:none!important}
 #om{font:15px/1.45 var(--sans);color:var(--fg)}
 #om{--bg:#070b16;--panel:#0f1729;--line:#1f2b45;--fg:#e9eef8;--muted:#9aa6bf;--accent:#ff8a3d;--good:#4fd18b;--bad:#ff6b6b;--gold:#f5c96a;--sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:dark}
 #om,#om *{box-sizing:border-box}
@@ -219,7 +222,7 @@ footer a{color:var(--accent)!important}
 #om .id{display:flex;gap:12px;align-items:center;min-width:0}
 #om .id b{display:block;font-size:19px;line-height:1.2}
 #om small{color:var(--muted);font-size:12.5px}
-#om .tg{display:inline-grid;place-items:center;flex:none;width:42px;height:42px;border-radius:11px;background:var(--tc);color:#fff;font-weight:800;font-size:13px;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+#om .tg{display:inline-grid;place-items:center;flex:none;width:42px;height:42px;border-radius:11px;background:var(--tc);color:var(--tt,#fff);font-weight:800;font-size:13px;text-shadow:var(--ts,0 1px 2px rgba(0,0,0,.6))}
 #om .tg.big{width:52px;height:52px;font-size:16px}
 #om .sc{text-align:right}
 #om .sc b{display:block;font-size:34px;line-height:1;font-weight:800;color:var(--good);font-variant-numeric:tabular-nums}
@@ -316,18 +319,21 @@ footer a{color:var(--accent)!important}
 #om .ans.Y{color:var(--good)}
 #om .ans.N{color:var(--bad)}
 #om .ans.K{color:var(--gold)}
-#om .log{margin:0;padding:0;list-style:none}
-#om .log li{display:flex;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}
-#om .log li>b{color:var(--good);min-width:42px}
 #om .ros{margin-top:24px;border:1px solid var(--line);border-radius:14px;padding:12px 16px}
 #om .ros summary{cursor:pointer;font-weight:700}
-#om .rg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 16px;margin-top:10px}
+#om .rgp{display:grid;grid-template-columns:2fr 1fr;gap:20px;margin-top:10px;align-items:start}
+#om .rg{display:grid;grid-template-columns:repeat(2,1fr);gap:4px 16px}
+#om .pks{border-left:1px solid var(--line);padding-left:18px;font-size:13.5px;min-width:0}
+#om .pks .pkh{display:block;margin-bottom:6px}
+#om .pkr{padding:3px 0;color:var(--muted);line-height:1.3}
+#om .pkr.f{color:var(--fg);font-weight:600}
 #om .mk{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:24px;padding:12px 16px;border:1px dashed var(--line);border-radius:14px;color:var(--muted);font-size:14px}
 #om .mk select{font:inherit;padding:7px 10px;border-radius:8px;background:#0b1222;color:var(--fg);border:1px solid var(--line);margin-left:6px}
 #om .lkp{color:var(--muted);margin:-4px 0 12px}
 @media(max-width:760px){#om .cds{grid-template-columns:1fr}
 #om .how li{padding:10px 11px;gap:8px}
 #om .rg{grid-template-columns:1fr}
+#om .rgp{grid-template-columns:1fr 1fr}
 #om .cd header{min-height:0}
 #om .pt{flex-direction:column;gap:2px}
 #om .id b{font-size:17px}
@@ -361,7 +367,6 @@ footer a{color:var(--accent)!important}
 #om .bp h4{margin:12px 0 4px;font-size:18px}
 #om .bp p{margin:0 0 8px;color:var(--muted)}
 #om .bp p b{color:var(--fg)}
-#om .log em{font-style:normal;font-size:12px;font-weight:700;color:#a9caff;margin-left:8px}
 #om .wn{align-items:flex-end}
 #om .wn b,#om .wn span{line-height:1.05}
 @media(max-width:1000px){#om .cds.four{grid-template-columns:repeat(2,1fr)}
@@ -386,7 +391,34 @@ footer a{color:var(--accent)!important}
 #om .rn{margin:8px 0 0;color:var(--muted);font-size:14px}
 #om .rn b{color:var(--fg)}
 #om .btn{display:inline-flex;justify-content:center;text-align:center}
-</style><div class="wrap"><div class="pagehead"><p>Take over any team today. Every trade, signing and waiver uses the real cap rules, the other 29 teams answer like real GMs, and every move is final. You are graded on what your team is actually trying to do.</p></div><main id="om"></main><div id="gm" style="margin-top:12px"></div><footer><span>Sources: NBA play by play and box scores through Dec 26, 2026 · Basketball Reference transactions and contracts · Spotrac cap details · free agent list from the NBA.com tracker via <a href="https://databallr.com">databallr</a>. Player impact is my own RAPM model.</span><span>A personal, non-commercial project. Not affiliated with the NBA, its teams or the NBPA. Cap figures, prorating and dead money are approximate.</span><span>Found a bug? <a href="https://forms.gle/oZWWJWU98XCq8yzN6" target="_blank" rel="noopener">Report it here</a>.</span></footer></div><script>window.GM_PUBLIC=true;window.NAMES={"ATL": "Atlanta Hawks", "BOS": "Boston Celtics", "BKN": "Brooklyn Nets", "CHA": "Charlotte Hornets", "CHI": "Chicago Bulls", "CLE": "Cleveland Cavaliers", "DAL": "Dallas Mavericks", "DEN": "Denver Nuggets", "DET": "Detroit Pistons", "GSW": "Golden State Warriors", "HOU": "Houston Rockets", "IND": "Indiana Pacers", "LAC": "LA Clippers", "LAL": "Los Angeles Lakers", "MEM": "Memphis Grizzlies", "MIA": "Miami Heat", "MIL": "Milwaukee Bucks", "MIN": "Minnesota Timberwolves", "NOP": "New Orleans Pelicans", "NYK": "New York Knicks", "OKC": "Oklahoma City Thunder", "ORL": "Orlando Magic", "PHI": "Philadelphia 76ers", "PHX": "Phoenix Suns", "POR": "Portland Trail Blazers", "SAC": "Sacramento Kings", "SAS": "San Antonio Spurs", "TOR": "Toronto Raptors", "UTA": "Utah Jazz", "WAS": "Washington Wizards"}</script><script>function omOld(){return false}</script><script>function dayv(){return Date.now()<1798455600000&&!/[?&](practice|prebuild)(=|&|$)/.test(location.search)?"_day":""}(function(){function add(src,cb){var s=document.createElement("script");s.src=src;if(cb)s.onload=cb;document.body.appendChild(s)}var om=!/[?&](practice|prebuild)(=|&|$)/.test(location.search)&&!omOld();function rest(){if(om)return add("trade"+dayv()+".js?v=1798426605",function(){add("om"+dayv()+".js?v=1798426605")});add("trade"+dayv()+".js?v=1798426605",function(){add("gm.js?v=1798426605")})}var run=null,snap=null,prc=/[?&]practice(=|&|$)/.test(location.search),dly=/[?&]daily(=|&|$)/.test(location.search)||/\/daily(\.html)?$/.test(location.pathname);try{run=JSON.parse(localStorage.getItem(prc?"dsco-gm-prac-v1":dly?"dsco-gm-daily-v1":"dsco-gm-run-v2")||"null");snap=localStorage.getItem(prc?"dsco-gm-psnap-v1":dly?"dsco-gm-dsnap-v1":"dsco-gm-snap-v2")}catch(e){}if(!om&&run&&snap&&!/[?&]reset(=|&|$)/.test(location.search)){try{window.TD=JSON.parse(snap);rest();return}catch(e){}}add("trade_data"+dayv()+".js?v=1798426605",rest)})();</script><div class="tip" id="tip"></div><script>
+
+#om .rpl{margin:0 0 12px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--muted);font-size:14px}
+#om .rpl b{color:#ff8a3d;margin-right:4px}
+
+#om .log{width:100%;margin:10px 0 0;border-collapse:separate;border-spacing:0;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--panel);table-layout:fixed}
+#om .log th{padding:10px 14px;text-align:left;font-size:12.5px;font-weight:600;color:var(--muted);background:rgba(255,255,255,.03);text-transform:none;letter-spacing:0}
+#om .log th:last-child,#om .log td.wa{width:112px;text-align:center}
+#om .log td{padding:11px 14px;vertical-align:middle;text-align:left;font-family:inherit;white-space:normal;border-top:1px solid var(--line)}
+#om .log td+td,#om .log th+th{border-left:1px solid var(--line)}
+#om .log .bx{display:flex;align-items:center;gap:12px}
+#om .log .tg{flex:none;width:38px;height:28px;border-radius:7px;font-size:11.5px}
+#om .log ul{list-style:none;margin:0;padding:0;min-width:0}
+#om .log li{margin:0;padding:1.5px 0;font-size:14.5px;line-height:1.35;font-weight:600;color:var(--fg);overflow-wrap:anywhere}
+#om .log li.pk{font-weight:500;color:#e9c46a}
+#om .log .wa b{display:block;font-size:19px;color:var(--fg)} #om .log .wa.up b{color:#6fd08c} #om .log .wa.dn b{color:#f0716f}
+#om .log .wa small{display:block;margin-top:2px;font-size:11.5px;color:var(--muted)}
+@media(max-width:600px){#om .log th{padding:8px 8px;font-size:11.5px;white-space:normal;line-height:1.25}#om .log td{padding:9px 8px}#om .log th:last-child,#om .log td.wa{width:62px}#om .log .bx{gap:7px}#om .log .tg{width:31px;height:23px;font-size:9.5px;border-radius:6px}#om .log li{font-size:12.5px}#om .log .wa b{font-size:16px}#om .log .wa small{font-size:10px}}
+
+#om .yv{display:flex;flex-wrap:wrap;gap:3px 12px;margin-top:7px;font-size:12.5px;font-weight:600;color:var(--muted)}
+#om .yv .up{color:#8fd6a5} #om .yv .dn{color:#ef9a98}
+#om .myv{grid-column:1/-1;margin:-4px 0 0;font-size:13.5px;color:var(--muted)}
+
+#om .rvb{margin:22px 0 0;padding:16px;border:1px dashed var(--line);border-radius:14px;text-align:center}
+#om .rvb p{margin:8px 0 0;font-size:13.5px;color:var(--muted)}
+@media(max-width:560px){#om table.log li{font-size:12px;letter-spacing:-.01em}#om table.log td{padding-left:7px;padding-right:7px}#om table.log .bx{gap:6px}}
+@media(max-width:480px){#om .rgp{grid-template-columns:1fr}
+#om .pks{border-left:0;border-top:1px solid var(--line);padding:12px 0 0}}
+</style><div class="wrap"><div class="pagehead"><p>Take over any team today. Every trade, signing and waiver uses the real cap rules, the other 29 teams answer like real GMs, and every move is final. You are graded on what your team is actually trying to do.</p></div><main id="om"></main><div id="gm" style="margin-top:12px"></div><footer><span>Sources: NBA play by play and box scores through Dec 26, 2026 · Basketball Reference transactions and contracts · Spotrac cap details · free agent list from the NBA.com tracker via <a href="https://databallr.com">databallr</a>. Player impact is my own RAPM model.</span><span>A personal, non-commercial project. Not affiliated with the NBA, its teams or the NBPA. Cap figures, prorating and dead money are approximate.</span><span>Found a bug? <a href="https://forms.gle/oZWWJWU98XCq8yzN6" target="_blank" rel="noopener">Report it here</a>.</span></footer></div><script>window.GM_PUBLIC=true;window.NAMES={"ATL": "Atlanta Hawks", "BOS": "Boston Celtics", "BKN": "Brooklyn Nets", "CHA": "Charlotte Hornets", "CHI": "Chicago Bulls", "CLE": "Cleveland Cavaliers", "DAL": "Dallas Mavericks", "DEN": "Denver Nuggets", "DET": "Detroit Pistons", "GSW": "Golden State Warriors", "HOU": "Houston Rockets", "IND": "Indiana Pacers", "LAC": "LA Clippers", "LAL": "Los Angeles Lakers", "MEM": "Memphis Grizzlies", "MIA": "Miami Heat", "MIL": "Milwaukee Bucks", "MIN": "Minnesota Timberwolves", "NOP": "New Orleans Pelicans", "NYK": "New York Knicks", "OKC": "Oklahoma City Thunder", "ORL": "Orlando Magic", "PHI": "Philadelphia 76ers", "PHX": "Phoenix Suns", "POR": "Portland Trail Blazers", "SAC": "Sacramento Kings", "SAS": "San Antonio Spurs", "TOR": "Toronto Raptors", "UTA": "Utah Jazz", "WAS": "Washington Wizards"}</script><script>function omOld(){return false}</script><script>function dayv(){return Date.now()<1798455600000&&!/[?&](practice|prebuild)(=|&|$)/.test(location.search)?"_day":""}(function(){function add(src,cb){var s=document.createElement("script");s.src=src;if(cb)s.onload=cb;document.body.appendChild(s)}var om=!/[?&](practice|prebuild)(=|&|$)/.test(location.search)&&!omOld();function rest(){if(om)return add("trade"+dayv()+".js?v=1798438837",function(){add("om"+dayv()+".js?v=1798438837")});add("trade"+dayv()+".js?v=1798438837",function(){add("gm.js?v=1798438837")})}var run=null,snap=null,prc=/[?&]practice(=|&|$)/.test(location.search),dly=/[?&]daily(=|&|$)/.test(location.search)||/\/daily(\.html)?$/.test(location.pathname);try{run=JSON.parse(localStorage.getItem(prc?"dsco-gm-prac-v1":dly?"dsco-gm-daily-v1":"dsco-gm-run-v2")||"null");snap=localStorage.getItem(prc?"dsco-gm-psnap-v1":dly?"dsco-gm-dsnap-v1":"dsco-gm-snap-v2")}catch(e){}if(!om&&run&&snap&&!/[?&]reset(=|&|$)/.test(location.search)){try{window.TD=JSON.parse(snap);rest();return}catch(e){}}add("trade_data"+dayv()+".js?v=1798438837",rest)})();</script><div class="tip" id="tip"></div><script>
 document.querySelectorAll('table.sortable').forEach(t=>{const hs=t.tHead.rows[0].cells;[...hs].forEach((h,i)=>h.addEventListener('click',()=>{
 const asc=h.getAttribute('aria-sort')==='descending';[...hs].forEach(x=>x.removeAttribute('aria-sort'));h.setAttribute('aria-sort',asc?'ascending':'descending');
 const key=c=>{const s=(c.dataset.v!==undefined?c.dataset.v:c.textContent).replace('−','-').replace(/[$%M,+]/g,'').trim();const n=parseFloat(s);return isNaN(n)?s.toLowerCase():n};

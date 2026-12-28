@@ -110,14 +110,14 @@ function rotStr(ps) { const R = rotMin(ps); return R.reduce((a, [p, m]) => a + (
 // eight grades per player from skill_grades.py (75 = average rotation player). Everything here works on the roster as it is now, so needs change with every trade.
 // Tested on 386 team seasons (War Room/Research/skill_needs/curve.py): at the same talent, extra shot creators overlap (the first one is free, the ones after him take each other's shots) and a team
 // without good passers plays below its talent. Better in 11 of 13 left out seasons, same size in 2014 to 2019 and 2020 to 2026. We use a third of what was measured. Threes, defense and rebounding showed no extra effect
-const SKN = ['inside scoring', 'threes', 'shot creation', 'passing', 'inside defense', 'outside defense', 'offensive rebounding', 'defensive rebounding'], SKTOP = [5, 5, 5, 5, 3, 5, 3, 3], SKG = [45, 56, 66, 75, 83, 90, 95, 99], SKZ = [-2.6, -1.28, -.67, 0, .67, 1.28, 1.88, 2.6];
+const SKN = ['Inside Scoring', '3s', 'Shot Creation', 'Passing', 'Inside Defense', 'Outside Defense', 'Offensive Rebounding', 'Defensive Rebounding'], SKTOP = [5, 5, 5, 5, 3, 5, 3, 3], SKG = [45, 56, 66, 75, 83, 90, 95, 99], SKZ = [-2.6, -1.28, -.67, 0, .67, 1.28, 1.88, 2.6];
 let SKB = null;   // where the 30 teams started: set once when the page loads, so everyone is ranked against the same league
 const skz = (p, i) => lerp(p.sk[i], SKG, SKZ);
 const passTop = R => { const q = R.filter(([p, m]) => p && p.sk && m > 6).map(([p, m]) => skz(p, 3) * Math.min(1, m / 22)).sort((a, b) => b - a); return q.length > 1 ? (q[0] + q[1]) / 2 : null };
 function mixOf(R) { if (!SKB) return { pass: 0, create: 0, tot: 0 }; let sum = 0, top = 0; R.forEach(([p, m]) => { if (p && p.sk && m) { const x = Math.max(0, skz(p, 2) - .67) * m / 48; sum += x; top = Math.max(top, x) } }); const b = passTop(R);
   const pass = b == null ? 0 : .85 * Math.min(0, Math.max(-1.2, b - SKB.pass)), create = -1.1 * Math.min(1.5, sum - top); return { pass, create, tot: pass + create } }
 // how a trade changes those two, in points per 100
-function mixDelta(t, inP, outP) { const out = new Set(outP.map(p => p.name)), cur = (PL[t] || []).filter(p => !p.dead), a = mixOf(rotMin(cur)), b = mixOf(rotMin([...cur.filter(p => !out.has(p.name)), ...inP])); return { pass: b.pass - a.pass, create: b.create - a.create } }
+function mixDelta(t, inP, outP) { const out = new Set(outP.map(p => p.name)), cur = (PL[t] || []).filter(p => !p.dead), a = mixOf(rotMin(cur)), b = mixOf(rotMin([...cur.filter(p => !out.has(p.name)), ...inP])); return { pass: b.pass - a.pass, create: b.create - a.create, was: a, now: b } }
 // a team is as good at a skill as its best few players at it, by how much they play
 const skTeam = ps => { const mn = p => (p.play_frac || 0) >= .25 ? p.mpg0 ?? p.mpg ?? 0 : p.mpg || 0, L = ps.filter(p => !p.dead && p.sk && mn(p) > 0), W = [1, .7, .45, .3, .2];   // an injured player who'll be back this season still counts: nobody replaces a star over a few weeks
   return SKN.map((_, i) => { const q = L.map(p => (p.sk[i] - 60) * Math.min(1, mn(p) / 28)).sort((a, b) => b - a).slice(0, SKTOP[i]); return q.length ? q.reduce((a, x, k) => a + x * W[k], 0) / W.slice(0, q.length).reduce((a, x) => a + x, 0) : 0 }) };
@@ -126,13 +126,14 @@ let skC = new WeakMap();
 function skRanks(t) { const L = PL[t]; if (!SKB || !L) return null; let r = skC.get(L); if (!r) { const v = skTeam(L); r = SKN.map((_, i) => 1 + Object.keys(SKB.V).filter(u => u !== t && SKB.V[u][i] > v[i]).length); skC.set(L, r) } return r }
 // a team's biggest needs right now, worst first: [skill number, rank, how badly 0 to 1]
 const needsOf = t => { const r = skRanks(t); return r ? r.map((x, i) => [i, x, Math.max(0, (x - 16) / 14)]).filter(x => x[2] > 0).sort((a, b) => b[1] - a[1]).slice(0, 3) : [] };
-const goodAt = p => p.sk ? p.sk.map((g, i) => [i, g]).filter(x => x[1] >= 83).sort((a, b) => b[1] - a[1]) : [];
+// what he specializes in: strong for the league AND clearly above the rest of his own game (Jacob 12/27)
+const goodAt = p => { if (!p.sk) return []; const m = p.sk.reduce((a, x) => a + x, 0) / p.sk.length; return p.sk.map((g, i) => [i, g]).filter(x => x[1] >= 83 && x[1] - m >= 8).sort((a, b) => b[1] - a[1]) };
 // does he bring what they lack? About 0 for an ordinary player, up to 1
 const skMatch = (p, N) => p.sk ? Math.max(-1, Math.min(1, N.reduce((a, [i, , n], k) => a + [1, .7, .5][k] * n * Math.max(-.5, Math.min(1, (p.sk[i] - 75) / 18)), 0))) : 0;
 // a tiebreaker, up to a quarter of a 1st. Of 674 traded rotation players since 2014 only 51% went to a team that lacked their best skill, so it never decides a deal that isn't close
 const FITMAX = .25;
 function fitPush(t, inP, outP, w) { const N = needsOf(t); if (!N.length) return { v: 0 }; const f = p => Math.max(0, Math.min(1, (oOf(p) - 66) / 10)) * skMatch(p, N), S = a => a.reduce((x, p) => x + f(p), 0), v = FITMAX * (.2 + .8 * w) * Math.max(-1, Math.min(1, S(inP) - S(outP))), L = v > 0 ? inP : outP;
-  let bi = null, bv = .05; N.forEach(([i, , n], k) => L.forEach(p => { if (p.sk) { const x = n * [1, .7, .5][k] * (p.sk[i] - 75) / 18; if (x > bv) { bv = x; bi = i } } })); return { v, i: bi, skill: bi == null ? null : SKN[bi], who: v > 0 ? 'in' : 'out' } }
+  let bi = null, bv = .05, bn = 0; N.forEach(([i, , n], k) => L.forEach(p => { if (p.sk) { const x = n * [1, .7, .5][k] * (p.sk[i] - 75) / 18; if (x > bv) { bv = x; bi = i; bn = n } } })); return { v, i: bi, big: bn >= .34, skill: bi == null ? null : SKN[bi], who: v > 0 ? 'in' : 'out' } }
 // change in a team's strength when players leave and join it
 function rotDelta(t, inP, outP) { const out = new Set(outP.map(p => p.name)), cur = (PL[t] || []).filter(p => !p.dead);
   return rotStr([...cur.filter(p => !out.has(p.name)), ...inP]) - rotStr(cur) }
