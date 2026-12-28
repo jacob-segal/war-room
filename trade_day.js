@@ -105,7 +105,35 @@ function rotMin(ps) {   // [player, minutes, minutes he'd get if position didn't
   L.forEach((p, i) => { const full = i < n ? Math.min(40, ROT_LADDER[i] * k) : 0; if (slot >= n) { if (full) out.push([p, 0, full]); return } const want = Math.min(38, ROT_LADDER[slot] * k + carry), m = Math.max(0, Math.min(want, free(p))); if (m < 6) { if (full) out.push([p, 0, full]); return } use(p, m); out.push([p, m, full]); tot += m; carry = Math.max(0, ROT_LADDER[slot] * k + carry - m); slot++ });
   for (const r of [...out].reverse()) { if (tot >= 239.9) break; if (!r[1]) continue; const a = Math.max(0, Math.min(38 - r[1], free(r[0]), 240 - tot)); r[1] += a; tot += a; use(r[0], a) }
   if (tot < 239.9 && L.length > 5) out.push([null, 240 - tot, 0]); return out }
-function rotStr(ps) { const R = rotMin(ps); return R.reduce((a, [p, m]) => a + (p ? sv(p) : Math.min(-.6, SVF && SVF.ok ? SVF.R : -1)) * m / 48, 0) }
+function rotStr(ps) { const R = rotMin(ps); return R.reduce((a, [p, m]) => a + (p ? sv(p) : Math.min(-.6, SVF && SVF.ok ? SVF.R : -1)) * m / 48, 0) + mixOf(R).tot }
+// ---------- skills: what players bring and what teams lack (12/27 Jacob: "a team that needs shooting or interior defense") ----------
+// eight grades per player from skill_grades.py (75 = average rotation player). Everything here works on the roster as it is now, so needs change with every trade.
+// Tested on 386 team seasons (War Room/Research/skill_needs/curve.py): at the same talent, extra shot creators overlap (the first one is free, the ones after him take each other's shots) and a team
+// without good passers plays below its talent. Better in 11 of 13 left out seasons, same size in 2014 to 2019 and 2020 to 2026. We use a third of what was measured. Threes, defense and rebounding showed no extra effect
+const SKN = ['Inside Scoring', '3s', 'Shot Creation', 'Passing', 'Inside Defense', 'Outside Defense', 'Offensive Rebounding', 'Defensive Rebounding'], SKTOP = [5, 5, 5, 5, 3, 5, 3, 3], SKG = [45, 56, 66, 75, 83, 90, 95, 99], SKZ = [-2.6, -1.28, -.67, 0, .67, 1.28, 1.88, 2.6];
+let SKB = null;   // where the 30 teams started: set once when the page loads, so everyone is ranked against the same league
+const skz = (p, i) => lerp(p.sk[i], SKG, SKZ);
+const passTop = R => { const q = R.filter(([p, m]) => p && p.sk && m > 6).map(([p, m]) => skz(p, 3) * Math.min(1, m / 22)).sort((a, b) => b - a); return q.length > 1 ? (q[0] + q[1]) / 2 : null };
+function mixOf(R) { if (!SKB) return { pass: 0, create: 0, tot: 0 }; let sum = 0, top = 0; R.forEach(([p, m]) => { if (p && p.sk && m) { const x = Math.max(0, skz(p, 2) - .67) * m / 48; sum += x; top = Math.max(top, x) } }); const b = passTop(R);
+  const pass = b == null ? 0 : .85 * Math.min(0, Math.max(-1.2, b - SKB.pass)), create = -1.1 * Math.min(1.5, sum - top); return { pass, create, tot: pass + create } }
+// how a trade changes those two, in points per 100
+function mixDelta(t, inP, outP) { const out = new Set(outP.map(p => p.name)), cur = (PL[t] || []).filter(p => !p.dead), a = mixOf(rotMin(cur)), b = mixOf(rotMin([...cur.filter(p => !out.has(p.name)), ...inP])); return { pass: b.pass - a.pass, create: b.create - a.create, was: a, now: b } }
+// a team is as good at a skill as its best few players at it, by how much they play
+const skTeam = ps => { const mn = p => (p.play_frac || 0) >= .25 ? p.mpg0 ?? p.mpg ?? 0 : p.mpg || 0, L = ps.filter(p => !p.dead && p.sk && mn(p) > 0), W = [1, .7, .45, .3, .2];   // an injured player who'll be back this season still counts: nobody replaces a star over a few weeks
+  return SKN.map((_, i) => { const q = L.map(p => (p.sk[i] - 60) * Math.min(1, mn(p) / 28)).sort((a, b) => b - a).slice(0, SKTOP[i]); return q.length ? q.reduce((a, x, k) => a + x * W[k], 0) / W.slice(0, q.length).reduce((a, x) => a + x, 0) : 0 }) };
+function skBase() { const ts = Object.keys(PL).filter(t => D.teams[t]); if ((D.players || []).filter(p => p.sk).length < 250) return; const V = {}, P = ts.map(t => passTop(rotMin(PL[t]))).filter(x => x != null).sort((x, y) => x - y); ts.forEach(t => { V[t] = skTeam(PL[t]) }); SKB = { V, pass: P[Math.floor(P.length / 2)] } }
+let skC = new WeakMap();
+function skRanks(t) { const L = PL[t]; if (!SKB || !L) return null; let r = skC.get(L); if (!r) { const v = skTeam(L); r = SKN.map((_, i) => 1 + Object.keys(SKB.V).filter(u => u !== t && SKB.V[u][i] > v[i]).length); skC.set(L, r) } return r }
+// a team's biggest needs right now, worst first: [skill number, rank, how badly 0 to 1]
+const needsOf = t => { const r = skRanks(t); return r ? r.map((x, i) => [i, x, Math.max(0, (x - 16) / 14)]).filter(x => x[2] > 0).sort((a, b) => b[1] - a[1]).slice(0, 3) : [] };
+// what he specializes in: strong for the league AND clearly above the rest of his own game (Jacob 12/27)
+const goodAt = p => { if (!p.sk) return []; const m = p.sk.reduce((a, x) => a + x, 0) / p.sk.length; return p.sk.map((g, i) => [i, g]).filter(x => x[1] >= 83 && x[1] - m >= 8).sort((a, b) => b[1] - a[1]) };
+// does he bring what they lack? About 0 for an ordinary player, up to 1
+const skMatch = (p, N) => p.sk ? Math.max(-1, Math.min(1, N.reduce((a, [i, , n], k) => a + [1, .7, .5][k] * n * Math.max(-.5, Math.min(1, (p.sk[i] - 75) / 18)), 0))) : 0;
+// a tiebreaker, up to a quarter of a 1st. Of 674 traded rotation players since 2014 only 51% went to a team that lacked their best skill, so it never decides a deal that isn't close
+const FITMAX = .25;
+function fitPush(t, inP, outP, w) { const N = needsOf(t); if (!N.length) return { v: 0 }; const f = p => Math.max(0, Math.min(1, (oOf(p) - 66) / 10)) * skMatch(p, N), S = a => a.reduce((x, p) => x + f(p), 0), v = FITMAX * (.2 + .8 * w) * Math.max(-1, Math.min(1, S(inP) - S(outP))), L = v > 0 ? inP : outP;
+  let bi = null, bv = .05, bn = 0; N.forEach(([i, , n], k) => L.forEach(p => { if (p.sk) { const x = n * [1, .7, .5][k] * (p.sk[i] - 75) / 18; if (x > bv) { bv = x; bi = i; bn = n } } })); return { v, i: bi, big: bn >= .34, skill: bi == null ? null : SKN[bi], who: v > 0 ? 'in' : 'out' } }
 // change in a team's strength when players leave and join it
 function rotDelta(t, inP, outP) { const out = new Set(outP.map(p => p.name)), cur = (PL[t] || []).filter(p => !p.dead);
   return rotStr([...cur.filter(p => !out.has(p.name)), ...inP]) - rotStr(cur) }
@@ -195,6 +223,7 @@ function gainOf(t, r) {
   if (Math.abs(room) > .001) parts.push(['Room under the tax and aprons', cut(room), room > 0 ? 'gets under a line' : 'goes over a line']);
   if (r.cut && r.cut.length) parts.push(['Roster spots', -.06 * r.cut.length, `must waive ${r.cut.length}`]);
   { const outN = new Set(r.s.outP.map(p => p.name)), aft = rotMin([...(PL[t] || []).filter(p => !outN.has(p.name)), ...r.s.inP]); let c = 0; r.s.inP.forEach((p, i) => { const z = aft.find(x => x[0] === p); if (z && z[2] >= 14) c += Math.max(0, 1 - z[1] / z[2] - .15) * Math.max(0, inV[i].v) * (.25 + .35 * w) }); if (c > .02) parts.push(['No minutes at his spot', -Math.min(1.2, c), 'they already have players there']) }
+  { const f = r.fitp = fitPush(t, r.s.inP, r.s.outP, w); if (Math.abs(f.v) >= .02) parts.push(['Skill fit', f.v, f.skill ? (f.v > 0 ? `they need ${f.skill}` : `they would lose ${f.skill}`) : f.v > 0 ? 'fits what they need' : 'does not bring what they need']) }
   if (r.opin) parts.push(['Their read on the players', r.opin, `${fu(r.opin)} of a 1st`]);
   { const mo = Math.max(0, ...r.s.outP.map(p => r.s.inP.some(q => oOf(q) >= oOf(p)) ? moveOn(p) : 0)); if (mo > .05) parts.push(['Ready to move on', .2 * mo, "he hasn't worked out here"]) }
   let tot = parts.reduce((a, x) => a + x[1], 0);
@@ -670,7 +699,8 @@ ${line('Cost of the trade', z => per(z, (z, t) => sm(z.r[t].after - z.r[t].befor
   };
 }
 // engine for GM mode (gm.js): same rules, same "would they do it", same simulation
-window.TE = { coreAge, yAge, teamVal, playParts, nowOf, pickNeed, fairPay, kickOf, PROT, mate, ev, swapGain, D, PL, PK, TEAMS, reindex, evaluate, dealCheck, okFor, gainOf, simulate, findDeals, findP, key, clone, share, sv, rotStr, rotMin, rotDelta, tax, status, pickEntry, CLOSE, FIRST_M, GW, DEPTH_K, DEPTH_LAM };
+skBase();
+window.TE = { SKN, needsOf, goodAt, skMatch, skRanks, mixDelta, coreAge, yAge, teamVal, playParts, nowOf, pickNeed, fairPay, kickOf, PROT, mate, ev, swapGain, D, PL, PK, TEAMS, reindex, evaluate, dealCheck, okFor, gainOf, simulate, findDeals, findP, key, clone, share, sv, rotStr, rotMin, rotDelta, tax, status, pickEntry, CLOSE, FIRST_M, GW, DEPTH_K, DEPTH_LAM };
 if (document.getElementById('tm-controls')) {
 readHash(); controls(); go(true); finder(); savedUI();
 window.addEventListener('hashchange', () => { readHash(); controls(); go(true) });
