@@ -2814,7 +2814,7 @@ function omMore(me, rnd) { const T = D.teams[me], out = [], cm = coreOf(me), min
   // who stays unless it's a real step up. A team trying to win will move a young bench player for a better one; it won't move its core
   const keep = (q, p) => q.name === top[0].name || ((q.age || 30) <= 27.9 && ov(q) >= 83) || (cm.has(q.name) && (q.age || 30) < 31) || ((q.age || 30) <= 23.9 && ov(q) >= (buy ? 78 : 75)) || ((q.age || 30) <= 23.9 && ov(q) >= 75 && ov(p) < ov(q) + 3) || (q.dpk && q.dpk <= 14 && (q.exp || 0) <= 2);
   const give = mine.filter(p => !omBad(p)), cash = Math.min(5, D.cash_limit - (T.cash_out || 0)), canCash = cash >= 2 && P <= D.a2, xs = give.map(p => [p]); if (P <= D.a2) give.forEach((p, i) => give.slice(i + 1).forEach(z => xs.push([p, z])));
-  const lad = [{ l: [] }].concat(s2.length ? [{ l: s2.slice(0, 1) }] : [], s2.length > 1 ? [{ l: s2.slice(0, 2) }] : [], canCash ? [{ l: [], cash }] : [], canCash && s2.length ? [{ l: s2.slice(0, 1), cash }] : [], sw.map(q => ({ l: [q], swap: q })), s1.map(q => ({ l: [q] })));
+  const lad = [{ l: [] }].concat(s2.length ? [{ l: s2.slice(0, 1) }] : [], s2.length > 1 ? [{ l: s2.slice(0, 2) }] : [], s2.length > 2 ? [{ l: s2.slice(0, 3) }] : [], canCash ? [{ l: [], cash }] : [], canCash && s2.length ? [{ l: s2.slice(0, 1), cash }] : [], sw.map(q => ({ l: [q], swap: q })), s1.map(q => ({ l: [q] })));
   const run = (b, x, ins, tpe) => { const top1 = x.length ? Math.max(...x.map(ov)) : 0, down = top1 > ov(ins[0]);   // Jacob 12/26 (Reed and Martin for Smart and Bogdanović): if you send the best player, it's him alone for two, with nothing added
     if (down && x.length > 1) return; for (const o of lad) { if ((down && (o.l.length || o.cash)) || (!o.swap && !omFirstOk(x, ins[0], o.l))) continue; if (o.l.some(q => q.rd === 1) && !o.swap && ov(ins[0]) < 80) continue; if (x.length + o.l.length > 4 || (!x.length && !o.l.length && !o.cash)) continue;
       const st = blankSt(me, b); x.forEach(q => { st.sel[E.key('p', me + '~' + q.name)] = 1 }); ins.forEach(q => { st.sel[E.key('p', b + '~' + q.name)] = 1 });
@@ -2895,20 +2895,34 @@ const omBig = (me, path, seed) => { const q = rngf(hashStr(seed + '|big|' + me))
   return i >= 0 && (i === sure || rngf(hashStr(seed + '|big|' + me + '|' + path.join('.')))() < .7) };
 // nobody gives up two solid players who are each as good as the best one coming back, unless a 1st comes with it (Grayson Allen and Naz Reid for Mikal Bridges)
 const omSteal = d => { if (!d.p || !d.p2 || !d.x.length || d.l.some(q => q.rd === 1)) return false; const o = Math.max(...d.x.map(ov)); return Math.min(ov(d.p), ov(d.p2)) >= Math.max(o, 78) };
+// Jacob 12/30 (a 2nd and cash for Ighodaro, a player a few overalls worse straight up): no offer should be insulting, even one that gets a no.
+// How many overalls better their best player can be than your best one going out: 2, plus what makes up for it. About 5 for a 1st, 1 for a 2nd, up to 3 for getting younger, 1 or 2 for getting off a big contract,
+// a little for a good second player. Less when their guy is young and cheap, or when they're the ones adding picks. Sending no player counts as sending a 71. These sizes are design choices, set on his examples
+function omRoomFor(d) { const by = a => a.slice().sort((m, n) => ov(n) - ov(m)), I = by([d.p, d.p2].filter(Boolean)), O = by(d.x), p = I[0], q = O[0], rd = (l, r) => (l || []).filter(k => k.rd === r).length, buy = D.teams[d.b].stance === 'Buy', ap = p.age || 27, sum = a => a.reduce((t, z) => t + z.sal, 0), save = sum(I) - sum(O);
+  let a = 2 + 5 * rd(d.l, 1) * (d.swap ? .3 : 1) + rd(d.l, 2) + (d.cash || 0) / 10 - 4 * rd(d.l2, 1) - rd(d.l2, 2);
+  if (q) a += Math.min(3, Math.max(0, ap - (q.age || 27)) / 3) * (buy ? .5 : 1); else if (ap >= 29) a += 1;
+  if (ap >= 34) a += 1.5; if (save >= 5 && p.sal >= 12) a += save >= 12 ? 2 : 1; if (ap <= 25.9 && ov(p) >= 74 && p.sal <= 6) a -= 1;
+  if (O[1]) a += Math.min(2, Math.max(0, ov(O[1]) - 70) / 4); if (I[1]) a -= Math.min(2.5, Math.max(0, ov(I[1]) - 71) / 3);
+  // without a 1st, nobody gives up someone more than 5 better, or more than 4 better straight up
+  if (!rd(d.l, 1) || d.swap) a = Math.min(a, d.l.length || O[1] ? 5 : 4);
+  return a - (ov(p) - (q ? ov(q) : 71)) }
+const omFair = (d, loose) => !d.p || omRoomFor(d) >= -(loose || 0) - 1e-9;
+// and a no has to be a near miss: short by no more than about 40% of what they'd be giving up
+const omNear = (d, tl) => { if (d.yes || !d.legal) return true; const w = E.nowOf(d.b), v = [d.p, d.p2].filter(Boolean).reduce((a, p) => a + Math.max(0, E.playParts(p, w).tot), 0) + (d.l2 || []).reduce((a, k) => a + k.value, 0); return d.g >= -Math.max(.15, (.4 + .2 * tl) * v) };
 function omCards(me, path, seed) { sixC = {};   // three cards for this turn. Same team + same choices = same cards for everyone
-  const rnd = rngf(hashStr(seed + '|' + me + '|' + path.join('.'))), pl = omPlan(rnd), L0 = omDeals(me, rnd).concat(omSwap(me, rnd, 170)), nY = l => l.filter(d => d.legal && d.yes).length; let L = nY(L0) >= 6 ? L0 : omDeals(me, rnd, 400, 26); if (nY(L) < 3) L = omDeals(me, rnd, 400, 80, true); if (nY(L) < 12) L = L.concat(omMore(me, rnd)); let fitL = L.filter(d => omFit(me, d)); if (nY(fitL) < 5) fitL = fitL.concat(omSwap(me, rnd, 300).filter(d => omFit(me, d))); if (nY(fitL) >= 1) L = fitL;
+  const rnd = rngf(hashStr(seed + '|' + me + '|' + path.join('.'))), pl = omPlan(rnd), L0 = omDeals(me, rnd).concat(omSwap(me, rnd, 170)), fit = d => omFit(me, d) && omFair(d, d.yes ? 0 : 1.5), nY = l => l.filter(d => d.legal && d.yes && omFair(d)).length; let L = nY(L0) >= 6 ? L0 : omDeals(me, rnd, 400, 26); if (nY(L) < 3) L = omDeals(me, rnd, 400, 80, true); if (nY(L) < 12) L = L.concat(omMore(me, rnd)); let fitL = L.filter(fit); if (nY(fitL) < 5) fitL = fitL.concat(omSwap(me, rnd, 300).filter(fit)); if (nY(fitL) >= 1) L = fitL;
  
   // a big yes turn looks at every team when the first search has nothing big (Jacob 12/30)
-  const big0 = omBig(me, path, seed); if (big0 && L.filter(d => d.legal && d.yes && !omSteal(d) && d.w >= .45).length < 4) L = L.concat(omDeals(me, rnd, 400, 26).filter(d => omFit(me, d)));
-  L = L.filter(d => omFree(d) && !(d.yes && omSteal(d))); const Y = shuf(L.filter(d => d.legal && d.yes), rnd), N = shuf(L.filter(d => d.legal && !d.yes && d.g >= -1.6), rnd), K = shuf(L.filter(d => !d.legal && d.yes && d.why && d.w <= 1.1), rnd);
+  const big0 = omBig(me, path, seed); if (big0 && L.filter(d => d.legal && d.yes && !omSteal(d) && omFair(d) && d.w >= .45).length < 4) L = L.concat(omDeals(me, rnd, 400, 26).filter(fit));
+  L = L.filter(d => omFree(d) && !(d.yes && omSteal(d))); let ys = L.filter(d => d.legal && d.yes), yl = [0, 1, 2].find(z => ys.some(d => omFair(d, z))) ?? 2; const Y = shuf(ys.filter(d => omFair(d, yl)), rnd), N = shuf(L.filter(d => d.legal && !d.yes && d.g >= -1.6), rnd), K = shuf(L.filter(d => !d.legal && d.yes && d.why && d.w <= 1.1), rnd);
   if (D.teams[me].stance === 'Sell') { const fv = new Map(Y.map(d => [d, (d.l2 || (d.p.age || 27) <= 25.4 ? 1 : 0) + rnd()])); Y.sort((a, b) => fv.get(b) - fv.get(a)) }   // a rebuild sees young players and picks first
   // picks coming back: about half the screens, more when your team is rebuilding. Sometimes they say no to it, so it's never a free answer
-  const bk = omBack(me, rnd).filter(d => omFit(me, d) && omFree(d)), wantB = rnd() < ({ Sell: .75, Hold: .6 }[D.teams[me].stance] || .5), f1 = rnd() < .5, BY = shuf(bk.filter(d => d.yes), rnd).sort((a, b) => f1 ? (b.l2[0].rd === 1) - (a.l2[0].rd === 1) : 0), BN = shuf(bk.filter(d => !d.yes && d.g >= -1.6), rnd); if (!Y.length) Y.push(...BY); let slot = !wantB ? '' : rnd() < .6 ? 'Y' : 'N';
+  const bk = omBack(me, rnd).filter(d => omFit(me, d) && omFree(d)), wantB = rnd() < ({ Sell: .75, Hold: .6 }[D.teams[me].stance] || .5), f1 = rnd() < .5, BY = shuf(bk.filter(d => d.yes && omFair(d)), rnd).sort((a, b) => f1 ? (b.l2[0].rd === 1) - (a.l2[0].rd === 1) : 0), BN = shuf(bk.filter(d => !d.yes && d.g >= -1.6), rnd); if (!Y.length) Y.push(...BY); let slot = !wantB ? '' : rnd() < .6 ? 'Y' : 'N';
   // every offer sends out someone different when it can, so three cards are three real choices (Jacob 12/27)
   let perTeam = 1, perOut = 1; const used = new Set(), ub = {}, uo = {}, gs = new Set(), ls = new Set(), top1 = L => L.slice().sort((a, b) => ov(b) - ov(a))[0], sk1 = p => { const z = p && E.goodAt(p)[0]; return z ? z[0] : -1 }, gS = d => sk1(top1([d.p].concat(d.p2 || []).filter(Boolean))), lS = d => sk1(top1(d.x)); let dif = 0;
   // dif 2: this offer brings a skill the others don't and costs a skill the others don't (Jacob 12/27: options on which skills you gain or lose). 1: just the one it brings
   // even a no has to be a call a GM would really make (Jacob 12/28: Wiseman for Queta, Anunoby and Bamba for Mobley). Looser only if a screen can't be filled
-  let tl = 0; const real = d => { if (d.yes || !d.p || !d.x.length) return true; if (tl > 1) return Math.max(ov(d.p), d.p2 ? ov(d.p2) : 0) - Math.max(...d.x.map(ov)) <= 9; const p = [d.p, d.p2].filter(Boolean).sort((a, b) => ov(b) - ov(a))[0], f = d.l.filter(q => q.rd === 1).length, gap = ov(p) - Math.max(...d.x.map(ov)), z = tl ? 2 : 0; return d.g >= (tl ? -1.6 : -1) && gap <= (f > 1 ? 10 : f ? 7 : 5) + z && !(ov(p) >= 86 && gap > (f > 1 ? 6 : f ? 3 : 1) + z) };
+  let tl = 0; const real = d => { if (!omFair(d, d.yes && d.legal ? yl : tl * 1.5) || !omNear(d, tl)) return false; if (d.yes || !d.p || !d.x.length) return true; if (tl > 1) return Math.max(ov(d.p), d.p2 ? ov(d.p2) : 0) - Math.max(...d.x.map(ov)) <= 9; const p = [d.p, d.p2].filter(Boolean).sort((a, b) => ov(b) - ov(a))[0], f = d.l.filter(q => q.rd === 1).length, gap = ov(p) - Math.max(...d.x.map(ov)), z = tl ? 2 : 0; return d.g >= (tl ? -1.6 : -1) && gap <= (f > 1 ? 10 : f ? 7 : 5) + z && !(ov(p) >= 86 && gap > (f > 1 ? 6 : f ? 3 : 1) + z) };
   const C = [], ok = d => omFree(d) && real(d) && (dif < 1 || gS(d) < 0 || !gs.has(gS(d))) && (dif < 2 || lS(d) < 0 || !ls.has(lS(d))) && !(d.p && used.has(d.p.name)) && !(d.p2 && used.has(d.p2.name)) && (ub[d.b] || 0) < perTeam && d.x.every(q => (uo[q.name] || 0) < perOut), wide = f => { for (const [o, s] of [[1, 2], [1, 1], [1, 0], [2, 0], [3, 0]]) { perOut = o; dif = s; const d = f(); if (d) { perOut = 1; dif = 0; return d } } perOut = 1; dif = 0 }, take = (d, k) => { gs.add(gS(d)); ls.add(lS(d)); d.x.forEach(q => { uo[q.name] = (uo[q.name] || 0) + 1 }); if (d.p) used.add(d.p.name); if (d.p2) used.add(d.p2.name); ub[d.b] = (ub[d.b] || 0) + 1; C.push(Object.assign(d, { k })) };
   const rn = path.filter(x => String(x)[0] === 'r').length, after = String(path.filter(x => String(x)[0] !== 'n').pop() || '')[0] === 'r';
   const cap = pl.cap;
@@ -2947,7 +2961,7 @@ function omScreen(t, path, cards, no) { omBan = { now: new Set(((no && no.now) |
 // one team a day, the same for everyone. All 30 come up before any repeats
 const omTeam = id => { const L = E.TEAMS.slice().sort().map((t, i) => [(i * 7919 + 13) % 31, t]).sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : 1)).map(x => x[1]); return L[(((id - 21) % L.length) + L.length) % L.length] };
 
-const OM_V = '42ab1d83cbb3';
+const OM_V = '4f35166fb9fb';
 (async function () {
 // ---------- the page ----------
 // REPLAY = an old day's puzzle on its own page (make_replay.py), for creators. As many tries as they want. The best path only shows after "Reveal Best Path", which ends their run for good (Jacob 12/28). It never touches the real daily
