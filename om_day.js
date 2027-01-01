@@ -68,7 +68,7 @@ function applyTrade(st, ai) {
   Object.keys(st.sel).forEach(k => {
     const [kind, id] = k.split(':'), to = destOf(k);
     if (kind === 'p') { const p = E.findP(id.split('~')[0], id.split('~')[1]), kk = E.kickOf(p); if (kk) { p.sal = +(p.sal + kk.now).toFixed(3); if (p.next > 0 && kk.yrs) p.next = +(p.next + kk.later).toFixed(3); p.kick = null }   // trade kicker paid once
-      p.team = to; p.agg = res[to].after <= D.cap + 1e-9 ? null : aggUntil(st.date);   /* taken into cap room: no wait */ if (p.talk) { p.talk = 0; p.tc = Math.min(p.tc || 0, .1) } return }   // 12/5: the new team isn't shopping him
+      p.team = to; p.hold = null; p.agg = res[to].after <= D.cap + 1e-9 ? null : aggUntil(st.date);   /* taken into cap room: no wait */ if (p.talk) { p.talk = 0; p.tc = Math.min(p.tc || 0, .1) } return }   // 12/5: the new team isn't shopping him
     const from = E.PK[id].owner, e = ent[k], q = D.picks[from].find(x => x.id === id);
     if (e.kind === 'swap') {   // the sender keeps its pick but may end up with the worse one; the receiver's own pick gets the upside
       const mt = D.picks[to].find(x => x.id === e.mate.id);
@@ -2961,7 +2961,7 @@ function omScreen(t, path, cards, no) { omBan = { now: new Set(((no && no.now) |
 // one team a day, the same for everyone. All 30 come up before any repeats
 const omTeam = id => { const L = E.TEAMS.slice().sort().map((t, i) => [(i * 7919 + 13) % 31, t]).sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : 1)).map(x => x[1]); return L[(((id - 21) % L.length) + L.length) % L.length] };
 
-const OM_V = '4f35166fb9fb';
+const OM_V = 'fc3656b9cb4f';
 (async function () {
 // ---------- the page ----------
 // REPLAY = an old day's puzzle on its own page (make_replay.py), for creators. As many tries as they want. The best path only shows after "Reveal Best Path", which ends their run for good (Jacob 12/28). It never touches the real daily

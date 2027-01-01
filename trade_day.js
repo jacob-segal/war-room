@@ -206,7 +206,7 @@ const ICON = { 'Stephen Curry': 'GSW', 'Nikola Jokić': 'DEN', 'Jayson Tatum': '
 const age0 = p => p.age || 27;
 const isIcon = (t, p) => ICON[p.name] === t && oOf(p) >= 84;
 function franchise(t, p) { const o = oOf(p); return !p.talk && (o >= 92 || (o >= 88 && (p.age || 27) <= 31) || (o >= 86 && (p.age || 27) <= 26.9) || (o >= 80 && (p.age || 27) <= 24.5) || (p.dpk && p.dpk <= 5 && (p.exp || 0) <= 1 && o >= 72) || isIcon(t, p)) }
-function gainOf(t, r) {
+function gainOf(t, r, date) {
   const T = D.teams[t], w = nowOf(t), g = GW[T.stance] || GW.Hold, k = r.dNet / 2, mon = (r.taxB - r.taxA) + r.cash, sm1 = v => fu(v);
   // a team with a young or middle aged core doesn't go all in on a player 33 or older
   const oldIn = p => (p.age || 27) >= 32.5 && coreAge(t) < 28 ? .55 : 1, inV = r.s.inP.map(p => { const x = playParts(p, w), c = oldIn(p); return c === 1 ? x : { v: x.v * c, pay: x.pay, tot: x.v * c + x.pay } }), outV = r.s.outP.map(p => { const x = playParts(p, w); if (oOf(p) >= 88 && (p.age || 27) <= 24.5) { const m = Math.max(x.v, playParts(p, 0).v, playParts(p, 1).v); return { v: m, pay: x.pay, tot: m + x.pay } }
@@ -242,6 +242,8 @@ function gainOf(t, r) {
   // things a team wants extra for, on top of a fair price. Only the biggest one counts
   { const o1 = Math.max(0, ...r.s.outP.map(oOf)), i1 = Math.max(0, ...r.s.inP.map(oOf)), asks = [], rk = (PL[t] || []).filter(p => !p.dead).sort((a, b) => oOf(b) - oOf(a)).map(p => p.name), top6 = rk.slice(0, 6), top8 = rk.slice(0, 8), f1 = S1(pin.filter((x, j) => r.s.pkIn[j].p && r.s.pkIn[j].p.rd === 1)), raw1 = r.s.pkIn.reduce((a, e) => a + (e.p && e.p.rd === 1 ? e.v : 0), 0);
     r.s.outP.forEach((p, i) => { const V = Math.max(0, outV[i].v), o = oOf(p);
+      // a team that just traded for a good player keeps him for about two months unless the offer is huge (Jacob 12/31: AD, right after the Warriors got him)
+      if (p.hold && p.hold > (date || D.asof) && o >= 76) asks.push([lerp(o, [76, 84], [.4, 1]) * (.8 + .9 * V) * lerp(i1 - o, [-5, -1, 2, 7], [1.6, 1.1, 1, .25]), 'Just traded for him', 'they got him in the last two months and want to keep him']);
       if (o > 82 && i1 < o - 3 && !(age0(p) >= 27 && (p.years || 1) >= 2 && p.sal > 1.55 * fairPay(o))) asks.push([.3 * V * Math.min(1, (o - 82) / 3), 'Giving up the best player', 'they want extra for a pile of smaller pieces']);
       // good teams that trade a top 6 player in season usually get a similar player right back (57%, 46 trades)
       if (T.stance === 'Buy' && o >= 78 && i1 < o - 3 && top6.includes(p.name)) asks.push([.25 + .3 * V, 'Needs him this season', 'a contender wants someone who can replace him']);
@@ -397,7 +399,7 @@ function evaluate(st) {
     const nxt = s.inP.reduce((a, p) => a + p.next, 0) - s.outP.reduce((a, p) => a + p.next, 0);
     const w = [3, 2, 1], nd = T.needs; const fit = s.inP.map(p => { let a = 0, b = 0; nd.forEach((n, i) => { if (p.skills[n.need] != null) { a += w[i] * p.skills[n.need]; b += w[i] } }); return b ? a / b : null });
     res[t] = { s, before, after, xa, beforeA: before + xa, afterA, R, legal: !R.some(r => r.kind === 'bad'), taxB: tax(before - D.tax, repOf(t, st)), taxA: tax(after - D.tax, repOf(t, st)), dNet, sur: sur2, opin, pkv, nxt, fit, cut, yes: yesParts(t, s), cash: s.cashIn - s.cashOut - s.kickPaid, ros, bench };
-    res[t].gain = gainOf(t, res[t]);
+    res[t].gain = gainOf(t, res[t], st.date);
   });
   return res;
 }
